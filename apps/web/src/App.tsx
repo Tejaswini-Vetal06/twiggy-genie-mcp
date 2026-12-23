@@ -773,13 +773,17 @@ export function App() {
                   type="button"
                   onClick={voice.toggleListening}
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
-                    voice.listening
+                    voice.listening || voice.speaking
                       ? 'animate-pulse bg-red-600 text-white'
                       : 'text-[#6B5E53] hover:bg-[#EFE8DD] hover:text-[#1F1915]'
                   }`}
-                  title="Voice ordering (English/Hinglish)"
+                  title={
+                    voice.listening || voice.speaking
+                      ? 'Stop listening and speaking immediately'
+                      : 'Voice ordering (English/Hinglish)'
+                  }
                 >
-                  {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                 </button>
               )}
               <input
