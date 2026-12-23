@@ -1,0 +1,31 @@
+{
+  "name": "twiggy-genie-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Twiggy Genie: AI food ordering platform over MCP with hard server-side guardrails",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@twiggy/server",
+    "dev:web": "npm run dev --workspace=@twiggy/web",
+    "build": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/web && npm run build --workspace=@twiggy/server",
+    "build:server": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/server",
+    "build:web": "npm run build --workspace=@twiggy/web",
+    "start": "node apps/server/dist/index.js",
+    "seed": "tsx apps/server/src/db/seed.ts",
+    "test": "node --import tsx --test tests/guardrails.test.ts tests/integration.test.ts",
+    "eval": "tsx evals/run_eval.ts",
+    "typecheck": "tsc -p packages/shared/tsconfig.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

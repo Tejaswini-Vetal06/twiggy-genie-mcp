@@ -1,0 +1,50 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { createUser, issueApiToken } from '../auth/service.js';
+
+const evalTokenSchema = z.object({
+  diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).default('veg'),
+  allergens: z.array(z.string()).default([]),
+  city: z.string().default('Bengaluru'),
+  budget: z.number().positive().max(100000).optional(),
+  name: z.string().max(120).optional(),
+  address: z.string().max(300).optional(),
+  lat: z.number().optional(),
+  lng: z.number().optional(),
+});
+
+export function createEvalRouter(db: DatabaseSync): Router {
+  const router = Router();
+
+  // Required automated grading contract:
+  // POST /api/eval/token -> creates a fresh isolated user with profile and returns {"token": "..."}
+  router.post('/token', (req, res) => {
+    const parsed = evalTokenSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', issues: parsed.error.flatten() });
+      return;
+    }
+
+    const nonce = crypto.randomBytes(6).toString('hex');
+    const user = createUser(db, {
+      email: `eval_${Date.now()}_${nonce}@eval.twiggy.local`,
+      password: crypto.randomBytes(18).toString('hex'),
+      name: parsed.data.name ?? `Eval Diner (${parsed.data.diet})`,
+      city: parsed.data.city,
+      address: parsed.data.address,
+      lat: parsed.data.lat,
+      lng: parsed.data.lng,
+      diet: parsed.data.diet,
+      allergens: parsed.data.allergens,
+      budget: parsed.data.budget ?? 500,
+      isEval: true,
+    });
+
+    const { token } = issueApiToken(db, user.id, 'eval-bearer');
+    res.status(201).json({ token, user });
+  });
+
+  return router;
+}

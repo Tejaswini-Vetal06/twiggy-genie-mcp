@@ -1,0 +1,860 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Bot,
+  CloudSun,
+  History,
+  LogOut,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Send,
+  Settings2,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  Terminal,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  api,
+  getStoredSessionId,
+  getStoredToken,
+  setStoredSessionId,
+  setStoredToken,
+  streamGenieChat,
+} from './api';
+import { AuthModal } from './components/AuthModal';
+import { CartPanel } from './components/CartPanel';
+import { GroupOrderModal } from './components/GroupOrderModal';
+import { McpConnectModal } from './components/McpConnectModal';
+import { MenuBrowser } from './components/MenuBrowser';
+import { OrderTrackerCard } from './components/OrderTrackerCard';
+import { ToolTraceList } from './components/ToolTrace';
+import { useVoice } from './hooks/useVoice';
+import type {
+  CartSummary,
+  ChatMessage,
+  MetaInfo,
+  OrderPreview,
+  OrderView,
+  SuggestionsResponse,
+  ToolTraceEvent,
+  UserProfile,
+} from './types';
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-bold text-[#1F1915]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={idx} className="rounded bg-[#F3ECE2] px-1 py-0.5 font-mono text-[11px] text-[#9A3412]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return (
+        <em key={idx} className="italic text-[#5E5247]">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+const SAMPLE_PROMPTS = [
+  'Order something spicy under ₹300 that arrives in 30 minutes',
+  'Teekha veg khana ₹350 ke andar, jaldi bhej do',
+  'Order 10 paneer biryanis for the office',
+  'Something nice',
+];
+
+export function App() {
+  const [meta, setMeta] = useState<MetaInfo | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showMcpModal, setShowMcpModal] = useState(false);
+  const [groupModalCode, setGroupModalCode] = useState<string | null | undefined>(() => {
+    if (typeof window === 'undefined') return undefined;
+    const code = new URLSearchParams(window.location.search).get('group');
+    return code ? code.toUpperCase() : undefined;
+  });
+
+  const [cart, setCart] = useState<CartSummary | null>(null);
+  const [orders, setOrders] = useState<OrderView[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestionsResponse | null>(null);
+  const [rightTab, setRightTab] = useState<'cart' | 'menu'>('cart');
+
+  const [sessionId, setSessionId] = useState<string | null>(getStoredSessionId());
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [statusLine, setStatusLine] = useState('');
+  const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
+  const [trackedOrderIds, setTrackedOrderIds] = useState<string[]>([]);
+
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const showToast = useCallback((msg: string, tone: 'ok' | 'err' = 'ok') => {
+    setToast({ msg, tone });
+    setTimeout(() => setToast(null), 3400);
+  }, []);
+
+  const refreshWorkspace = useCallback(async () => {
+    try {
+      const [cartRes, ordersRes, suggRes] = await Promise.all([
+        api.cart(),
+        api.orders(),
+        api.suggestions(),
+      ]);
+      setCart(cartRes.cart);
+      setOrders(ordersRes.orders);
+      setSuggestions(suggRes);
+    } catch {
+      // Ignore refresh errors
+    }
+  }, []);
+
+  // Initial load
+  useEffect(() => {
+    api.meta().then(setMeta).catch(() => {});
+    const token = getStoredToken();
+    if (!token) {
+      setAuthChecked(true);
+      return;
+    }
+    api
+      .me()
+      .then((res) => {
+        setUser(res.user);
+      })
+      .catch(() => {
+        setStoredToken(null);
+      })
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  useEffect(() => {
+    if (user) void refreshWorkspace();
+  }, [user, refreshWorkspace]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, sending]);
+
+  // Live SSE Order Status Tracking pushed directly into chat cards
+  useEffect(() => {
+    if (!user || trackedOrderIds.length === 0) return;
+    const token = getStoredToken();
+    if (!token) return;
+
+    const sources: EventSource[] = [];
+    for (const oid of trackedOrderIds) {
+      const es = new EventSource(`/api/orders/${encodeURIComponent(oid)}/events?token=${encodeURIComponent(token)}`);
+      es.onmessage = (ev) => {
+        try {
+          const updated = JSON.parse(ev.data) as OrderView;
+          setOrders((prev) => {
+            const exists = prev.some((o) => o.id === updated.id);
+            return exists ? prev.map((o) => (o.id === updated.id ? updated : o)) : [updated, ...prev];
+          });
+          setMessages((prev) =>
+            prev.map((m) => (m.order?.id === updated.id ? { ...m, order: updated } : m)),
+          );
+          if (updated.status === 'DELIVERED' || updated.status === 'CANCELLED') {
+            es.close();
+          }
+        } catch {
+          // Ignore malformed event
+        }
+      };
+      sources.push(es);
+    }
+
+    return () => sources.forEach((es) => es.close());
+  }, [user, trackedOrderIds]);
+
+  const sendMessage = useCallback(
+    async (textOverride?: string) => {
+      const text = (textOverride ?? input).trim();
+      if (!text || sending || !user) return;
+      if (!textOverride) setInput('');
+      setSending(true);
+      setStatusLine('Connecting to Twiggy MCP...');
+
+      const userMsgId = `u_${Date.now()}`;
+      const botMsgId = `a_${Date.now()}`;
+
+      setMessages((prev) => [
+        ...prev,
+        { id: userMsgId, role: 'user', content: text },
+        { id: botMsgId, role: 'assistant', content: '', toolTraces: [], streaming: true },
+      ]);
+
+      await streamGenieChat(text, sessionId, {
+        onStatus: (msg) => setStatusLine(msg),
+        onToolTrace: (trace: ToolTraceEvent) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === botMsgId ? { ...m, toolTraces: [...(m.toolTraces ?? []), trace] } : m,
+            ),
+          );
+        },
+        onDelta: (chunk: string) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botMsgId ? { ...m, content: m.content + chunk } : m)),
+          );
+        },
+        onPreview: (preview: OrderPreview) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botMsgId ? { ...m, preview } : m)),
+          );
+        },
+        onOrder: (order: OrderView) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botMsgId ? { ...m, order } : m)),
+          );
+          setTrackedOrderIds((prev) => (prev.includes(order.id) ? prev : [...prev, order.id]));
+          setOrders((prev) => {
+            const exists = prev.some((o) => o.id === order.id);
+            return exists ? prev.map((o) => (o.id === order.id ? order : o)) : [order, ...prev];
+          });
+        },
+        onCart: (nextCart: CartSummary) => setCart(nextCart),
+        onDone: (payload) => {
+          setSessionId(payload.sessionId);
+          setStoredSessionId(payload.sessionId);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === botMsgId
+                ? {
+                    ...m,
+                    content: payload.reply,
+                    toolTraces: payload.toolTraces,
+                    preview: payload.preview,
+                    order: payload.order,
+                    meta: payload.meta,
+                    streaming: false,
+                  }
+                : m,
+            ),
+          );
+          setCart(payload.cart);
+          speak(payload.reply);
+          void refreshWorkspace();
+        },
+        onError: (errMsg) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === botMsgId
+                ? { ...m, content: `Sorry, something went wrong: ${errMsg}`, streaming: false }
+                : m,
+            ),
+          );
+        },
+      });
+
+      setSending(false);
+      setStatusLine('');
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [input, sending, user, sessionId, refreshWorkspace],
+  );
+
+  const voice = useVoice((transcript) => {
+    setInput(transcript);
+    void sendMessage(transcript);
+  });
+  const speak = voice.speak;
+
+  const handleAuthSuccess = (token: string | null, nextUser: UserProfile) => {
+    if (token) {
+      setStoredToken(token);
+      setStoredSessionId(null);
+      setSessionId(null);
+      setMessages([]);
+    }
+    setUser(nextUser);
+    setShowProfileModal(false);
+    showToast(`Signed in as ${nextUser.name} (${nextUser.diet.toUpperCase()})`);
+  };
+
+  const handleLogout = () => {
+    setStoredToken(null);
+    setStoredSessionId(null);
+    setUser(null);
+    setMessages([]);
+    setCart(null);
+    setOrders([]);
+    setSessionId(null);
+  };
+
+  const handleAddDish = async (dishId: string) => {
+    try {
+      const res = await api.addToCart(dishId, 1, 'add');
+      setCart(res.cart);
+      showToast('Added to cart safely!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Blocked by guardrail', 'err');
+    }
+  };
+
+  const handleUpdateQty = async (dishId: string, qty: number) => {
+    try {
+      const res = await api.updateCartQty(dishId, qty);
+      setCart(res.cart);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Update failed', 'err');
+    }
+  };
+
+  const handlePreviewFromCart = async () => {
+    try {
+      const res = await api.previewOrder();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `pv_${Date.now()}`,
+          role: 'assistant',
+          content: res.preview.requiresHighValueReconfirmation
+            ? `Order preview ready! Total is **₹${res.preview.total}** (above ₹2,000), so I need explicit double confirmation before placing.`
+            : `Order preview ready! Review the bill below and confirm to place your order.`,
+          preview: res.preview,
+        },
+      ]);
+      showToast('Preview ready — confirmation ID issued!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Preview failed', 'err');
+    }
+  };
+
+  const handleConfirmPreview = async (preview: OrderPreview) => {
+    if (preview.requiresHighValueReconfirmation) {
+      // Push through chat confirmation gate for visible double confirmation
+      void sendMessage(`Yes, I confirm ₹${preview.total}`);
+      return;
+    }
+    try {
+      const res = await api.placeOrder(preview.confirmationId, false);
+      setTrackedOrderIds((prev) => (prev.includes(res.order.id) ? prev : [...prev, res.order.id]));
+      setOrders((prev) => [res.order, ...prev]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ord_${Date.now()}`,
+          role: 'assistant',
+          content: `Order **${res.order.id}** is **PLACED**! Total **₹${res.order.total}**, ETA ~**${res.order.estimatedEtaMinutes} min**. Live status updates are streaming below.`,
+          order: res.order,
+        },
+      ]);
+      void refreshWorkspace();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Order failed', 'err');
+    }
+  };
+
+  const handleAdvanceOrder = async (orderId: string) => {
+    try {
+      const res = await api.advanceOrder(orderId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      setMessages((prev) => prev.map((m) => (m.order?.id === orderId ? { ...m, order: res.order } : m)));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to advance', 'err');
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string) => {
+    try {
+      const res = await api.cancelOrder(orderId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      setMessages((prev) => prev.map((m) => (m.order?.id === orderId ? { ...m, order: res.order } : m)));
+      showToast(`Order ${orderId} cancelled`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not cancel', 'err');
+    }
+  };
+
+  if (!authChecked) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#FAF7F2] text-sm font-semibold text-[#6B5E53]">
+        Loading Twiggy Genie...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-[#FAF7F2] text-[#1F1915]">
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-[60] flex max-w-sm items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-lg ${
+            toast.tone === 'err'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {toast.tone === 'err' ? (
+            <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+          ) : (
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+          )}
+          <span>{toast.msg}</span>
+        </div>
+      )}
+
+      {/* Main 3-column Workbench */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* LEFT SIDEBAR */}
+        <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#EAE1D5] bg-[#FCF9F4] lg:flex">
+          <div className="flex items-center gap-2.5 border-b border-[#EAE1D5] px-4 py-3.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E0531F] text-white shadow-sm">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-sm font-extrabold leading-tight tracking-tight text-[#1F1915]">
+                Twiggy Genie
+              </div>
+              <div className="text-[10.5px] font-semibold text-[#8C7F73]">MCP Food Agent · 6 Cities</div>
+            </div>
+          </div>
+
+          <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+            {/* Profile Safety Card */}
+            {user && (
+              <div className="rounded-xl border border-[#EAE1D5] bg-white p-3 shadow-xs">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="text-xs font-extrabold text-[#1F1915]">{user.name}</div>
+                    <div className="text-[10.5px] text-[#7A6E63]">{user.city} · Budget ₹{user.budget}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileModal(true)}
+                    className="rounded-lg p-1 text-[#7A6E63] hover:bg-[#FAF6F0] hover:text-[#1F1915]"
+                    title="Edit Profile"
+                  >
+                    <Settings2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                    {user.diet}
+                  </span>
+                  {user.allergens.map((a) => (
+                    <span
+                      key={a}
+                      className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold capitalize text-red-700"
+                    >
+                      No {a.replace('_', ' ')}
+                    </span>
+                  ))}
+                  {user.allergens.length === 0 && (
+                    <span className="rounded-full bg-[#F4EFE7] px-2 py-0.5 text-[10px] font-semibold text-[#7A6E63]">
+                      No allergens set
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Weather & Time-of-day Suggestion */}
+            {suggestions && (
+              <div className="rounded-xl border border-[#EAE1D5] bg-gradient-to-br from-[#FFF8F3] to-white p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#C2410C]">
+                  <CloudSun className="h-3.5 w-3.5" />
+                  {suggestions.headline}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void sendMessage(`Suggest ${suggestions.promptSuggestion} under ₹${user?.budget ?? 400}`)}
+                  className="mt-1.5 block w-full rounded-lg border border-[#F0DFD3] bg-white px-2.5 py-2 text-left text-[11px] font-medium text-[#3B312B] transition hover:border-[#E0531F]"
+                >
+                  Try: <span className="font-bold text-[#C2410C]">{suggestions.promptSuggestion}</span>
+                </button>
+                {suggestions.usual && (
+                  <button
+                    type="button"
+                    onClick={() => void sendMessage(suggestions.usual!.prompt)}
+                    className="mt-1.5 block w-full rounded-lg bg-[#FFF1EA] px-2.5 py-1.5 text-left text-[10.5px] font-semibold text-[#9A3412] hover:bg-[#FFE3D5]"
+                  >
+                    Your usual: {suggestions.usual.name} (₹{suggestions.usual.price})
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setShowMcpModal(true)}
+                className="flex w-full items-center gap-2 rounded-xl border border-[#EAE1D5] bg-white px-3 py-2 text-xs font-bold text-[#3B312B] transition hover:border-[#E0531F]"
+              >
+                <Terminal className="h-3.5 w-3.5 text-[#E0531F]" />
+                Connect Claude / Cursor (MCP)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupModalCode(null)}
+                className="flex w-full items-center gap-2 rounded-xl border border-[#EAE1D5] bg-white px-3 py-2 text-xs font-bold text-[#3B312B] transition hover:border-[#E0531F]"
+              >
+                <Users className="h-3.5 w-3.5 text-[#E0531F]" />
+                Start Group Order Link
+              </button>
+            </div>
+
+            {/* Order History */}
+            <div>
+              <div className="mb-1.5 flex items-center gap-1.5 px-1 text-[10.5px] font-bold uppercase tracking-wide text-[#8C7F73]">
+                <History className="h-3 w-3" />
+                Recent Orders ({orders.length})
+              </div>
+              {orders.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[#DDD3C5] px-3 py-3 text-center text-[11px] text-[#9D9084]">
+                  No orders yet
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {orders.slice(0, 5).map((ord) => (
+                    <button
+                      key={ord.id}
+                      type="button"
+                      onClick={() => {
+                        setTrackedOrderIds((prev) => (prev.includes(ord.id) ? prev : [...prev, ord.id]));
+                        setMessages((prev) => [
+                          ...prev,
+                          {
+                            id: `trk_${Date.now()}`,
+                            role: 'assistant',
+                            content: `Live tracker for **${ord.id}** (${ord.restaurantNames.join(', ')}):`,
+                            order: ord,
+                          },
+                        ]);
+                      }}
+                      className="block w-full rounded-lg border border-[#EAE1D5] bg-white px-2.5 py-2 text-left text-[11px] transition hover:border-[#CFC2B2]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-[#1F1915]">{ord.id}</span>
+                        <span className="font-mono font-semibold text-[#C2410C]">₹{ord.total}</span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-[#7A6E63]">
+                        {ord.status.replace(/_/g, ' ')} · {ord.restaurantNames.join(', ')}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#EAE1D5] px-3.5 py-2.5 text-[10.5px]">
+            <div className="flex items-center gap-1.5 font-semibold text-[#6B5E53]">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              {meta?.llm.provider === 'fallback'
+                ? 'MCP Planner Active'
+                : `LLM: ${meta?.llm.provider ?? '...'}`}
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1 font-semibold text-[#8C7F73] hover:text-red-600"
+            >
+              <LogOut className="h-3 w-3" />
+              Switch
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER: GENIE STREAMING CHAT */}
+        <main className="flex min-w-0 flex-1 flex-col bg-[#FAF7F2]">
+          <header className="flex items-center justify-between border-b border-[#EAE1D5] bg-white/80 px-4 py-2.5 backdrop-blur-sm">
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFF1EA] text-[#E0531F]">
+                <Bot className="h-4 w-4" />
+              </div>
+              <div>
+                <h1 className="text-xs font-extrabold text-[#1F1915]">Genie Assistant</h1>
+                <p className="text-[10px] text-[#7A6E63]">
+                  Powered strictly by <span className="font-mono font-semibold text-[#C2410C]">POST /mcp</span> · Hard
+                  server-side guardrails
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => voice.setTtsEnabled((v) => !v)}
+                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                  voice.ttsEnabled
+                    ? 'border-[#E0531F] bg-[#FFF1EA] text-[#C2410C]'
+                    : 'border-[#EAE1D5] bg-white text-[#7A6E63] hover:text-[#1F1915]'
+                }`}
+                title="Toggle voice replies (TTS)"
+              >
+                {voice.ttsEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMcpModal(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#EAE1D5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4E433A] hover:border-[#E0531F] lg:hidden"
+              >
+                <Terminal className="h-3 w-3 text-[#E0531F]" />
+                MCP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStoredSessionId(null);
+                  setSessionId(null);
+                  setMessages([]);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#EAE1D5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5E5247] hover:bg-[#FAF6F0]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                New Chat
+              </button>
+            </div>
+          </header>
+
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto px-4 py-5">
+            <div className="mx-auto max-w-2xl space-y-5">
+              {messages.length === 0 && (
+                <div className="py-8 text-center">
+                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E0531F] text-white shadow-lg shadow-[#E0531F]/20">
+                    <Sparkles className="h-7 w-7" />
+                  </div>
+                  <h2 className="text-xl font-extrabold tracking-tight text-[#1F1915]">
+                    What are you craving today?
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6B5E53]">
+                    Order in English or Hinglish. Genie calls the real Twiggy MCP server, blocks allergens & closed
+                    restaurants in code, ignores prompt injections, and always waits for your “yes”.
+                  </p>
+                  <div className="mx-auto mt-5 grid max-w-xl gap-2 sm:grid-cols-2">
+                    {SAMPLE_PROMPTS.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => void sendMessage(p)}
+                        className="rounded-xl border border-[#EAE1D5] bg-white px-3.5 py-2.5 text-left text-xs font-medium text-[#3B312B] shadow-2xs transition hover:border-[#E0531F] hover:bg-[#FFFBF8]"
+                      >
+                        “{p}”
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {messages.map((msg) => (
+                <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {msg.role === 'user' ? (
+                    <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-[#1F1915] px-4 py-2.5 text-[13px] leading-relaxed text-[#FAF7F2] shadow-xs">
+                      {msg.content}
+                    </div>
+                  ) : (
+                    <div className="w-full max-w-[92%]">
+                      {msg.toolTraces && msg.toolTraces.length > 0 && <ToolTraceList traces={msg.toolTraces} />}
+
+                      <div className="rounded-2xl rounded-tl-sm border border-[#EAE1D5] bg-white px-4 py-3 text-[13px] leading-relaxed text-[#2C241E] shadow-xs">
+                        {msg.content ? (
+                          <div className="space-y-1 whitespace-pre-wrap">
+                            {msg.content.split('\n').map((line, idx) => (
+                              <div key={idx}>{renderInlineMarkdown(line)}</div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-2 text-xs text-[#8C7F73]">
+                            <span className="h-2 w-2 animate-pulse rounded-full bg-[#E0531F]" />
+                            {statusLine || 'Working...'}
+                          </span>
+                        )}
+
+                        {msg.preview && (
+                          <div className="mt-3 rounded-xl border border-[#E6DDD0] bg-[#FCF9F4] p-3">
+                            <div className="mb-2 flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-[#1F1915]">Order Confirmation Card</span>
+                              <span className="rounded bg-[#EFE8DD] px-1.5 py-0.5 font-mono text-[10px] text-[#5E5247]">
+                                {msg.preview.confirmationId.slice(0, 14)}…
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-mono font-extrabold text-[#1F1915]">
+                                Total ₹{msg.preview.total} · ~{msg.preview.estimatedEtaMinutes} min
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => void handleConfirmPreview(msg.preview!)}
+                                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold text-white transition ${
+                                  msg.preview.requiresHighValueReconfirmation
+                                    ? 'bg-amber-600 hover:bg-amber-700'
+                                    : 'bg-[#E0531F] hover:bg-[#C64516]'
+                                }`}
+                              >
+                                {msg.preview.requiresHighValueReconfirmation
+                                  ? `Confirm >₹2,000 (₹${msg.preview.total})`
+                                  : 'Yes, Place Order'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {msg.order && (
+                          <OrderTrackerCard
+                            order={msg.order}
+                            onAdvance={handleAdvanceOrder}
+                            onCancel={handleCancelOrder}
+                          />
+                        )}
+                      </div>
+
+                      {msg.meta && !msg.streaming && (
+                        <div className="mt-1 flex items-center gap-2 px-1 font-mono text-[10px] text-[#9D9084]">
+                          <span>{msg.meta.toolCalls ?? 0} tool calls</span>
+                          <span>·</span>
+                          <span>{msg.meta.latencyMs ?? 0}ms</span>
+                          {typeof msg.meta.estimatedCostUsd === 'number' && msg.meta.estimatedCostUsd > 0 && (
+                            <>
+                              <span>·</span>
+                              <span>${msg.meta.estimatedCostUsd.toFixed(5)}</span>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+          </div>
+
+          {/* Composer */}
+          <div className="border-t border-[#EAE1D5] bg-white px-4 py-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendMessage();
+              }}
+              className="mx-auto flex max-w-2xl items-center gap-2 rounded-2xl border border-[#DFD5C8] bg-[#FAF7F2] p-1.5 pl-3 focus-within:border-[#E0531F] focus-within:bg-white"
+            >
+              {voice.supported && (
+                <button
+                  type="button"
+                  onClick={voice.toggleListening}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+                    voice.listening
+                      ? 'animate-pulse bg-red-600 text-white'
+                      : 'text-[#6B5E53] hover:bg-[#EFE8DD] hover:text-[#1F1915]'
+                  }`}
+                  title="Voice ordering (English/Hinglish)"
+                >
+                  {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+              )}
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder='Try "spicy veg under ₹300 in 30 min" or "make it two"...'
+                disabled={sending}
+                className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-[#9D9084]"
+              />
+              <button
+                type="submit"
+                disabled={sending || !input.trim()}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E0531F] text-white transition hover:bg-[#C64516] disabled:opacity-40"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </main>
+
+        {/* RIGHT PANEL: LIVE CART & EXPLORE MENU */}
+        <aside className="hidden w-[340px] shrink-0 flex-col border-l border-[#EAE1D5] bg-[#FCF9F4] md:flex">
+          <div className="grid grid-cols-2 border-b border-[#EAE1D5] bg-white p-1.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setRightTab('cart')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+                rightTab === 'cart' ? 'bg-[#FFF1EA] text-[#C2410C]' : 'text-[#7A6E63] hover:text-[#1F1915]'
+              }`}
+            >
+              <ShoppingBag className="h-3.5 w-3.5" />
+              Cart ({cart?.itemCount ?? 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('menu')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+                rightTab === 'menu' ? 'bg-[#FFF1EA] text-[#C2410C]' : 'text-[#7A6E63] hover:text-[#1F1915]'
+              }`}
+            >
+              <Store className="h-3.5 w-3.5" />
+              Explore
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-hidden">
+            {rightTab === 'cart' ? (
+              <CartPanel
+                cart={cart}
+                onUpdateQty={handleUpdateQty}
+                onRemove={(id) => void api.removeCartItem(id).then((r) => setCart(r.cart))}
+                onClear={() => void api.clearCart().then((r) => setCart(r.cart))}
+                onPreview={() => void handlePreviewFromCart()}
+              />
+            ) : (
+              <MenuBrowser
+                city={user?.city ?? 'Bengaluru'}
+                onAddDish={handleAddDish}
+                onToast={showToast}
+              />
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Modals */}
+      {(!user || showProfileModal) && (
+        <AuthModal
+          meta={meta}
+          existingUser={showProfileModal ? user : null}
+          onSuccess={handleAuthSuccess}
+          onClose={user ? () => setShowProfileModal(false) : undefined}
+        />
+      )}
+      {showMcpModal && (
+        <McpConnectModal
+          publicBaseUrl={meta?.publicBaseUrl ?? 'http://localhost:3000'}
+          onClose={() => setShowMcpModal(false)}
+        />
+      )}
+      {groupModalCode !== undefined && (
+        <GroupOrderModal
+          user={user}
+          initialCode={groupModalCode}
+          onLoadedToCart={() => {
+            void refreshWorkspace();
+            setRightTab('cart');
+            showToast('Group order loaded into your cart!');
+          }}
+          onClose={() => setGroupModalCode(undefined)}
+        />
+      )}
+    </div>
+  );
+}

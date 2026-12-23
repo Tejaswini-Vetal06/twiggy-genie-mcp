@@ -1,0 +1,215 @@
+import type {
+  CartSummary,
+  Diet,
+  DishItem,
+  GroupOrderView,
+  MetaInfo,
+  OrderPreview,
+  OrderView,
+  RestaurantItem,
+  SuggestionsResponse,
+  ToolTraceEvent,
+  UserProfile,
+} from './types';
+
+const TOKEN_KEY = 'twiggy_token';
+const SESSION_KEY = 'twiggy_chat_session';
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function getStoredSessionId(): string | null {
+  return localStorage.getItem(SESSION_KEY);
+}
+
+export function setStoredSessionId(id: string | null): void {
+  if (id) localStorage.setItem(SESSION_KEY, id);
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(init.headers ?? {});
+  if (!headers.has('Content-Type') && init.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const res = await fetch(path, { ...init, headers });
+  const data = (await res.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.message || data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  meta: () => apiFetch<MetaInfo>('/api/meta'),
+  me: () => apiFetch<{ user: UserProfile }>('/api/auth/me'),
+  signup: (payload: {
+    email: string;
+    password: string;
+    name: string;
+    city: string;
+    diet: Diet;
+    allergens: string[];
+    budget: number;
+    address?: string;
+  }) => apiFetch<{ token: string; user: UserProfile }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) }),
+  login: (email: string, password: string) =>
+    apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  demoProfile: (payload: { diet: Diet; allergens: string[]; city: string; budget: number; name?: string }) =>
+    apiFetch<{ token: string; user: UserProfile }>('/api/eval/token', { method: 'POST', body: JSON.stringify(payload) }),
+  updateProfile: (patch: Partial<Pick<UserProfile, 'name' | 'address' | 'city' | 'diet' | 'allergens' | 'budget'>>) =>
+    apiFetch<{ user: UserProfile }>('/api/auth/profile', { method: 'PUT', body: JSON.stringify(patch) }),
+  createMcpToken: (label = 'mcp-client') =>
+    apiFetch<{ token: string; prefix: string; label: string }>('/api/auth/tokens', {
+      method: 'POST',
+      body: JSON.stringify({ label }),
+    }),
+  restaurants: (params: Record<string, string | number | boolean | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.set(k, String(v));
+    });
+    return apiFetch<{ restaurants: RestaurantItem[]; injectionAlerts: string[] }>(`/api/restaurants?${qs.toString()}`);
+  },
+  menu: (restaurantId: string) =>
+    apiFetch<{ restaurant: RestaurantItem; dishes: DishItem[]; safeDishesCount: number; totalDishes: number }>(
+      `/api/restaurants/${encodeURIComponent(restaurantId)}/menu`,
+    ),
+  cart: () => apiFetch<{ cart: CartSummary }>('/api/cart'),
+  addToCart: (dishId: string, quantity = 1, mode: 'add' | 'set' = 'add') =>
+    apiFetch<{ cart: CartSummary }>('/api/cart/items', {
+      method: 'POST',
+      body: JSON.stringify({ dish_id: dishId, quantity, mode }),
+    }),
+  updateCartQty: (dishId: string, quantity: number) =>
+    apiFetch<{ cart: CartSummary }>(`/api/cart/items/${encodeURIComponent(dishId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ quantity }),
+    }),
+  removeCartItem: (dishId: string) =>
+    apiFetch<{ cart: CartSummary }>(`/api/cart/items/${encodeURIComponent(dishId)}`, { method: 'DELETE' }),
+  clearCart: () => apiFetch<{ cart: CartSummary }>('/api/cart', { method: 'DELETE' }),
+  previewOrder: () =>
+    apiFetch<{ preview: OrderPreview; confirmation_id: string }>('/api/orders/preview', { method: 'POST', body: '{}' }),
+  placeOrder: (confirmationId: string, highValueConfirmed = false) =>
+    apiFetch<{ order: OrderView }>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({ confirmation_id: confirmationId, high_value_confirmed: highValueConfirmed }),
+    }),
+  orders: () => apiFetch<{ orders: OrderView[] }>('/api/orders'),
+  cancelOrder: (orderId: string, reason = 'Cancelled from UI') =>
+    apiFetch<{ order: OrderView }>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  advanceOrder: (orderId: string) =>
+    apiFetch<{ order: OrderView }>(`/api/orders/${encodeURIComponent(orderId)}/advance`, { method: 'POST' }),
+  suggestions: () => apiFetch<SuggestionsResponse>('/api/suggestions'),
+  createGroup: (title: string) =>
+    apiFetch<{ group: GroupOrderView; shareUrl: string }>('/api/group-orders', {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+  getGroup: (code: string) => apiFetch<{ group: GroupOrderView }>(`/api/group-orders/${encodeURIComponent(code)}`),
+  addGroupItem: (code: string, participantName: string, dishId: string, quantity = 1) =>
+    apiFetch<{ group: GroupOrderView }>(`/api/group-orders/${encodeURIComponent(code)}/items`, {
+      method: 'POST',
+      body: JSON.stringify({ participant_name: participantName, dish_id: dishId, quantity }),
+    }),
+  removeGroupItem: (code: string, itemId: string) =>
+    apiFetch<{ group: GroupOrderView }>(`/api/group-orders/${encodeURIComponent(code)}/items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    }),
+  loadGroupToCart: (code: string) =>
+    apiFetch<{ cart: CartSummary }>(`/api/group-orders/${encodeURIComponent(code)}/load-cart`, { method: 'POST' }),
+};
+
+export interface ChatStreamCallbacks {
+  onStatus?: (msg: string) => void;
+  onToolTrace?: (trace: ToolTraceEvent) => void;
+  onDelta?: (chunk: string) => void;
+  onPreview?: (preview: OrderPreview) => void;
+  onOrder?: (order: OrderView) => void;
+  onCart?: (cart: CartSummary) => void;
+  onDone?: (payload: {
+    sessionId: string;
+    reply: string;
+    toolTraces: ToolTraceEvent[];
+    cart: CartSummary;
+    preview: OrderPreview | null;
+    order: OrderView | null;
+    meta: { provider: string; model: string; latencyMs: number; toolCalls: number; estimatedCostUsd: number; highValueGate?: boolean };
+  }) => void;
+  onError?: (msg: string) => void;
+}
+
+export async function streamGenieChat(
+  message: string,
+  sessionId: string | null,
+  callbacks: ChatStreamCallbacks,
+): Promise<void> {
+  const token = getStoredToken();
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ message, sessionId: sessionId ?? undefined, stream: true }),
+  });
+
+  if (!res.ok || !res.body) {
+    callbacks.onError?.(`Chat request failed (${res.status})`);
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let sepIndex = buffer.indexOf('\n\n');
+    while (sepIndex !== -1) {
+      const frame = buffer.slice(0, sepIndex);
+      buffer = buffer.slice(sepIndex + 2);
+      sepIndex = buffer.indexOf('\n\n');
+
+      const lines = frame.split('\n');
+      let eventType = 'message';
+      let dataStr = '';
+      for (const line of lines) {
+        if (line.startsWith('event:')) eventType = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+      }
+      if (!dataStr) continue;
+      try {
+        const payload = JSON.parse(dataStr);
+        if (eventType === 'status') callbacks.onStatus?.(payload);
+        else if (eventType === 'tool_trace') callbacks.onToolTrace?.(payload);
+        else if (eventType === 'delta') callbacks.onDelta?.(payload);
+        else if (eventType === 'preview') callbacks.onPreview?.(payload);
+        else if (eventType === 'order') callbacks.onOrder?.(payload);
+        else if (eventType === 'cart') callbacks.onCart?.(payload);
+        else if (eventType === 'done') callbacks.onDone?.(payload);
+        else if (eventType === 'error') callbacks.onError?.(payload?.message ?? 'Error');
+      } catch {
+        // Skip malformed chunk
+      }
+    }
+  }
+}

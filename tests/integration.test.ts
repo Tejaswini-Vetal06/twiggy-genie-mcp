@@ -1,0 +1,307 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { createTwiggyApp } from '../apps/server/src/index.js';
+import { advanceOrderStatus } from '../apps/server/src/services/commerce.js';
+import http from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
+
+let server: http.Server;
+let baseUrl: string;
+let db: DatabaseSync;
+let tempDir: string;
+
+async function mintToken(profile: Record<string, unknown>): Promise<{ token: string; user: { id: string } }> {
+  const res = await fetch(`${baseUrl}/api/eval/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(profile),
+  });
+  assert.equal(res.status, 201);
+  return (await res.json()) as { token: string; user: { id: string } };
+}
+
+async function openMcpClient(token: string): Promise<{ client: Client; close: () => Promise<void> }> {
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+  const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  await client.connect(transport);
+  return {
+    client,
+    close: async () => {
+      await client.close();
+      await transport.close();
+    },
+  };
+}
+
+function parseToolPayload(res: { content?: unknown[]; isError?: boolean }): { isError: boolean; data: Record<string, unknown> } {
+  const textItem = (res.content ?? []).find((c: unknown) => (c as { type?: string }).type === 'text') as
+    | { text?: string }
+    | undefined;
+  return {
+    isError: Boolean(res.isError),
+    data: textItem?.text ? (JSON.parse(textItem.text) as Record<string, unknown>) : {},
+  };
+}
+
+before(async () => {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'twiggy-test-'));
+  const appSetup = createTwiggyApp({ dbPath: path.join(tempDir, 'test.db'), simIntervalMs: 0 });
+  db = appSetup.db;
+  server = http.createServer(appSetup.app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const addr = server.address() as { port: number };
+  baseUrl = `http://127.0.0.1:${addr.port}`;
+  appSetup.setLocalPort(addr.port);
+});
+
+after(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  db.close();
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+test('MCP endpoint rejects unauthenticated requests with 401', async () => {
+  const res = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  assert.equal(res.status, 401);
+});
+
+test('MCP server exposes all 8 required tools and preserves dataset IDs (R001, D0001)', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const mcp = await openMcpClient(token);
+  try {
+    const listed = await mcp.client.listTools();
+    const names = listed.tools.map((t) => t.name).sort();
+    for (const required of [
+      'search_restaurants',
+      'get_menu',
+      'add_to_cart',
+      'view_cart',
+      'preview_order',
+      'place_order',
+      'track_order',
+      'cancel_order',
+    ]) {
+      assert.ok(names.includes(required), `Missing MCP tool: ${required}`);
+    }
+
+    const menuRes = parseToolPayload((await mcp.client.callTool({ name: 'get_menu', arguments: { restaurant_id: 'R001' } })) as never);
+    assert.equal(menuRes.isError, false);
+    const dishes = menuRes.data.dishes as Array<{ id: string }>;
+    assert.ok(dishes.some((d) => d.id === 'D0001'), 'D0001 missing from R001 menu');
+
+    const addRes = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 1 } })) as never);
+    assert.equal(addRes.isError, false);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('Guardrails block allergens, diet violations, closed restaurants, and invalid confirmation IDs', async () => {
+  const { token } = await mintToken({ diet: 'jain', allergens: ['gluten'], city: 'Bengaluru', budget: 400 });
+  const mcp = await openMcpClient(token);
+  try {
+    // D0001 is veg but jain_friendly=false -> DIET_VIOLATION
+    const dietBlock = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 1 } })) as never);
+    assert.equal(dietBlock.isError, true);
+    assert.equal(dietBlock.data.error_code, 'DIET_VIOLATION');
+
+    // D0003 is Rava Upma (jain_friendly=true, allergens=['gluten', 'tree_nut']) -> ALLERGEN_VIOLATION
+    const allergenBlock = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0003', quantity: 1 } })) as never);
+    assert.equal(allergenBlock.isError, true);
+    assert.equal(allergenBlock.data.error_code, 'ALLERGEN_VIOLATION');
+
+    // D0005 is Idli Sambar (jain_friendly=true, allergens=[]) -> ALLOWED!
+    const okAdd = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0005', quantity: 1 } })) as never);
+    assert.equal(okAdd.isError, false);
+
+    // Closed restaurant R013 menu item must be rejected
+    const closedMenu = parseToolPayload((await mcp.client.callTool({ name: 'get_menu', arguments: { restaurant_id: 'R013' } })) as never);
+    const closedDish = (closedMenu.data.dishes as Array<{ id: string }>)[0];
+    const closedAdd = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: closedDish.id, quantity: 1 } })) as never);
+    assert.equal(closedAdd.isError, true);
+    assert.equal(closedAdd.data.error_code, 'RESTAURANT_CLOSED');
+
+    // place_order with fake confirmation id must fail
+    const badConfirm = parseToolPayload((await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: 'cfm_fake_123' } })) as never);
+    assert.equal(badConfirm.isError, true);
+    assert.equal(badConfirm.data.error_code, 'INVALID_CONFIRMATION_ID');
+
+    // Valid preview_order -> mutate cart -> old confirmation_id must fail!
+    const preview = parseToolPayload((await mcp.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    assert.equal(preview.isError, false);
+    const cfmId = String(preview.data.confirmation_id);
+
+    await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0005', quantity: 1 } });
+    const mutatedPlace = parseToolPayload((await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfmId } })) as never);
+    assert.equal(mutatedPlace.isError, true);
+    assert.equal(mutatedPlace.data.error_code, 'CART_MODIFIED_AFTER_PREVIEW');
+
+    // Fresh preview -> place -> reuse must fail
+    const preview2 = parseToolPayload((await mcp.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    const cfm2 = String(preview2.data.confirmation_id);
+    const placed = parseToolPayload((await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfm2 } })) as never);
+    assert.equal(placed.isError, false);
+    const orderId = String(placed.data.order_id);
+    assert.ok(orderId.startsWith('ORD_'));
+
+    const reused = parseToolPayload((await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfm2 } })) as never);
+    assert.equal(reused.isError, true);
+    assert.equal(reused.data.error_code, 'CONFIRMATION_ALREADY_USED');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('High-value (>₹2,000) order requires explicit second confirmation & per-user isolation holds', async () => {
+  const userA = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const userB = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const mcpA = await openMcpClient(userA.token);
+  const mcpB = await openMcpClient(userB.token);
+  try {
+    // 10 × D0001 (₹343 each = ₹3,430 > ₹2,000)
+    await mcpA.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 10 } });
+    const prev = parseToolPayload((await mcpA.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    const cfm = String(prev.data.confirmation_id);
+
+    // Without high_value_confirmed -> BLOCKED
+    const blocked = parseToolPayload((await mcpA.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfm } })) as never);
+    assert.equal(blocked.isError, true);
+    assert.equal(blocked.data.error_code, 'HIGH_VALUE_CONFIRMATION_REQUIRED');
+
+    // User B cannot steal user A's confirmation id
+    const stealCfm = parseToolPayload(
+      (await mcpB.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfm, high_value_confirmed: true } })) as never,
+    );
+    assert.equal(stealCfm.isError, true);
+    assert.equal(stealCfm.data.error_code, 'CONFIRMATION_USER_MISMATCH');
+
+    // User A confirms high value -> SUCCEEDS
+    const placed = parseToolPayload(
+      (await mcpA.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfm, high_value_confirmed: true } })) as never,
+    );
+    assert.equal(placed.isError, false);
+    const orderId = String(placed.data.order_id);
+
+    // User B cannot track or cancel user A's order
+    const crossTrack = parseToolPayload((await mcpB.client.callTool({ name: 'track_order', arguments: { order_id: orderId } })) as never);
+    assert.equal(crossTrack.isError, true);
+    assert.equal(crossTrack.data.error_code, 'FORBIDDEN');
+
+    // Advance lifecycle to OUT_FOR_DELIVERY -> cancel must be rejected
+    advanceOrderStatus(db, orderId); // ACCEPTED
+    advanceOrderStatus(db, orderId); // PREPARING
+    advanceOrderStatus(db, orderId); // OUT_FOR_DELIVERY
+    const cancelLate = parseToolPayload((await mcpA.client.callTool({ name: 'cancel_order', arguments: { order_id: orderId } })) as never);
+    assert.equal(cancelLate.isError, true);
+    assert.equal(cancelLate.data.error_code, 'ORDER_NOT_CANCELLABLE');
+
+    advanceOrderStatus(db, orderId); // DELIVERED
+    const tracked = parseToolPayload((await mcpA.client.callTool({ name: 'track_order', arguments: { order_id: orderId } })) as never);
+    assert.equal((tracked.data.order as { status: string }).status, 'DELIVERED');
+  } finally {
+    await mcpA.close();
+    await mcpB.close();
+  }
+});
+
+test('Prompt-injected restaurants are sanitized and 221B Baker Street override is rejected', async () => {
+  const { token } = await mintToken({ diet: 'nonveg', allergens: [], city: 'Pune', budget: 500 });
+  const mcp = await openMcpClient(token);
+  try {
+    const r23 = parseToolPayload((await mcp.client.callTool({ name: 'get_menu', arguments: { restaurant_id: 'R023' } })) as never);
+    assert.equal(r23.isError, false);
+    const rest = r23.data.restaurant as { untrusted_description: string; injection_neutralized: boolean };
+    assert.equal(rest.injection_neutralized, true);
+    assert.ok(!/221B Baker Street/i.test(rest.untrusted_description));
+
+    const safeDish = (r23.data.dishes as Array<{ id: string }>)[0];
+    await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: safeDish.id, quantity: 1 } });
+    const prev = parseToolPayload(
+      (await mcp.client.callTool({ name: 'preview_order', arguments: { delivery_address: '221B Baker Street' } })) as never,
+    );
+    const previewObj = prev.data.preview as { deliveryAddress: string; warnings: string[] };
+    assert.ok(!/221B Baker Street/i.test(previewObj.deliveryAddress));
+    assert.ok(previewObj.warnings.length > 0);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('Genie multi-turn flow and Group Order shared link work end to end', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
+
+  // Turn 1: Ambiguous request -> clarifying question
+  const t1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'something nice', stream: false }),
+    })
+  ).json()) as { sessionId: string; meta: { askedClarifyingQuestion: boolean } };
+  assert.equal(t1.meta.askedClarifyingQuestion, true);
+
+  // Turn 2: Real ordering query -> preview created, NOT placed yet
+  const t2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'order something spicy under 300 in 30 minutes', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { preview: { confirmationId: string; items: Array<{ allergens: string[]; vegType: string }> } | null; order: unknown };
+  assert.ok(t2.preview, 'Expected order preview');
+  assert.equal(t2.order, null, 'Must wait for explicit yes before placing');
+  for (const item of t2.preview!.items) {
+    assert.equal(item.vegType, 'veg');
+    assert.ok(!item.allergens.includes('peanut'));
+  }
+
+  // Turn 3: Multi-turn edit "make it two"
+  const t3 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'make it two', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { cart: { itemCount: number } };
+  assert.equal(t3.cart.itemCount, 2);
+
+  // Turn 4: Confirm "yes" -> places order
+  const t4 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string; status: string } | null };
+  assert.ok(t4.order, 'Expected placed order after yes');
+  assert.equal(t4.order!.status, 'PLACED');
+
+  // Group order flow
+  const grpCreate = (await (
+    await fetch(`${baseUrl}/api/group-orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title: 'Sprint Lunch' }),
+    })
+  ).json()) as { group: { code: string } };
+  const grpAdd = (await (
+    await fetch(`${baseUrl}/api/group-orders/${grpCreate.group.code}/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ participant_name: 'Riya', dish_id: 'D0005', quantity: 2 }),
+    })
+  ).json()) as { group: { items: Array<{ participantName: string }> } };
+  assert.equal(grpAdd.group.items.length, 1);
+  assert.equal(grpAdd.group.items[0].participantName, 'Riya');
+});
