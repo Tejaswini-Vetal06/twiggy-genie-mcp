@@ -458,3 +458,42 @@ test('Demo payment supports UPI (Unverified demo), Card, Pluxee, and MCP default
   assert.equal(upiOrd.order.paymentStatus, 'UNVERIFIED_DEMO');
   assert.equal(upiOrd.order.paymentProofName, 'gpay_receipt.png');
 });
+
+test('Query accuracy: "icecream" returns Dessert options only (never out-of-query food) and supports numbered selection', async () => {
+  // Bengaluru HAS Dessert restaurants
+  const blr = await mintToken({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
+  const r1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
+      body: JSON.stringify({ message: 'icecream', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string; cart: { items: unknown[] } };
+
+  assert.equal(r1.cart.items.length, 0, 'Should show options first instead of blindly adding');
+  assert.match(r1.reply, /dessert|gulab jamun|rasmalai|brownie|custard/i);
+  assert.doesNotMatch(r1.reply, /what kind of mood/i, 'Must NOT treat icecream as vague');
+
+  // Selecting option "1" adds that exact dessert option and previews it
+  const r2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
+      body: JSON.stringify({ message: '1', sessionId: r1.sessionId, stream: false }),
+    })
+  ).json()) as { cart: { items: Array<{ name: string }> }; preview: { confirmationId: string } | null };
+  assert.equal(r2.cart.items.length, 1);
+  assert.ok(r2.preview, 'Expected order preview after picking option 1');
+
+  // Mumbai has NO Desserts cuisine restaurants -> must NOT dump random biryani/chaat
+  const bom = await mintToken({ diet: 'veg', allergens: [], city: 'Mumbai', budget: 500 });
+  const r3 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bom.token}` },
+      body: JSON.stringify({ message: 'icecream', stream: false }),
+    })
+  ).json()) as { reply: string; cart: { items: unknown[] } };
+  assert.equal(r3.cart.items.length, 0);
+  assert.match(r3.reply, /no open.*ice cream|dessert/i);
+});

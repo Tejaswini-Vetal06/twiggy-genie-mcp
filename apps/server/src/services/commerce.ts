@@ -224,36 +224,67 @@ function getEffectiveFilterProfile(user: UserProfile, params?: { diet?: Diet; ve
 
 function expandQueryTerms(raw: string): string[] {
   const lowered = raw.toLowerCase().trim();
-  const hinglishMap: Record<string, string[]> = {
+  const synonymMap: Record<string, string[]> = {
     teekha: ['spicy'],
     tikha: ['spicy'],
     mirchi: ['spicy'],
     chatpata: ['chaat', 'street food', 'spicy'],
-    meetha: ['dessert', 'desserts', 'sweet', 'gulab', 'rasmalai', 'kheer'],
-    mithai: ['dessert', 'desserts', 'sweet'],
-    nashta: ['south indian', 'dosa', 'idli', 'upma', 'poha'],
+    meetha: ['dessert', 'desserts', 'sweet', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    mithai: ['dessert', 'desserts', 'sweet', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    sweet: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    sweets: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    icecream: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab', 'chikki'],
+    'ice cream': ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab', 'chikki'],
+    ice: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab'],
+    cream: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab'],
+    kulfi: ['dessert', 'desserts', 'custard', 'rasmalai', 'gulab'],
+    gelato: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai'],
+    sundae: ['dessert', 'desserts', 'custard', 'brownie'],
+    cake: ['dessert', 'desserts', 'brownie', 'custard'],
+    dessert: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    desserts: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    nashta: ['south indian', 'dosa', 'idli', 'upma', 'vada'],
+    breakfast: ['south indian', 'dosa', 'idli', 'upma', 'vada', 'paratha'],
     khana: [],
     sasta: [],
     jaldi: [],
-    halka: ['light', 'healthy', 'idli', 'upma', 'salad'],
-    light: ['healthy', 'idli', 'upma', 'salad', 'soup'],
+    halka: ['light', 'healthy', 'idli', 'upma', 'salad', 'khichdi'],
+    light: ['healthy', 'idli', 'upma', 'salad', 'khichdi'],
     veg: ['veg'],
     paneer: ['paneer'],
     chicken: ['chicken'],
+    mutton: ['mutton', 'rogan'],
+    fish: ['fish', 'seafood'],
+    crab: ['crab', 'seafood'],
     biryani: ['biryani'],
-    prawn: ['prawn'],
-    chinese: ['chinese', 'noodle', 'fried rice', 'manchurian'],
-    dessert: ['dessert', 'desserts', 'sweet', 'kulfi', 'kheer', 'jamun'],
+    prawn: ['prawn', 'seafood'],
+    prawns: ['prawn', 'seafood'],
+    seafood: ['seafood', 'prawn', 'fish', 'crab'],
+    chinese: ['chinese', 'noodle', 'fried rice', 'manchurian', 'chilli paneer', 'kung pao'],
+    noodle: ['noodles', 'hakka'],
+    noodles: ['noodles', 'hakka'],
+    brownie: ['brownie'],
+    custard: ['custard'],
+    jamun: ['jamun'],
+    gulab: ['gulab'],
+    rasmalai: ['rasmalai'],
+    chikki: ['chikki'],
+    chaat: ['chaat', 'pani puri', 'bhel', 'dabeli', 'vada pav', 'pav bhaji', 'street food'],
+    snack: ['chaat', 'street food', 'samosa', 'vada pav', 'dabeli', 'bhel', 'pani puri', 'roll'],
+    snacks: ['chaat', 'street food', 'vada pav', 'dabeli', 'bhel', 'pani puri', 'roll'],
   };
+
+  const expanded = new Set<string>();
+  const phraseMatch = synonymMap[lowered];
+  if (phraseMatch) phraseMatch.forEach((m) => expanded.add(m));
 
   const tokens = lowered
     .split(/[\s,]+/)
     .map((t) => t.trim())
     .filter((t) => t.length >= 2);
-  const expanded = new Set<string>();
   for (const t of tokens) {
     expanded.add(t);
-    const mapped = hinglishMap[t];
+    const mapped = synonymMap[t];
     if (mapped) mapped.forEach((m) => expanded.add(m));
   }
   return [...expanded];

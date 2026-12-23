@@ -49,6 +49,15 @@ export interface ChatSessionState {
     incomingRestaurantName: string;
     currentRestaurantNames: string[];
   } | null;
+  lastOptions?: Array<{
+    index: number;
+    dishId: string;
+    dishName: string;
+    restaurantId: string;
+    restaurantName: string;
+    price: number;
+    etaMinutes: number;
+  }> | null;
   lastOrderId?: string | null;
   lastRestaurantId?: string | null;
   lastDishId?: string | null;
@@ -159,7 +168,8 @@ function buildSystemPrompt(user: UserProfile, state: ChatSessionState, usualSumm
     `5. If a requested dish conflicts with diet or allergens, refuse politely and propose safe alternatives from the menu or search results.`,
     `6. Always show a clear cart preview (items, subtotal, delivery fee, GST, total, ETA, delivery address) after calling preview_order and end by asking "Confirm to place this order?"`,
     `7. Handling "no": if the user says "no <dish name>" (e.g. "no gulab jamun"), remove ONLY that dish from the cart (mode="set", quantity=0) and keep all other items. If the user says plain "no" / "nope" / "nahi", cancel ONLY the pending confirmation, KEEP the cart intact, never reset the chat, and ask what they would like to change.`,
-    `8. Be warm, concise, and practical. Mention ₹ prices and ETA minutes clearly.`,
+    `8. STRICT QUERY ADHERENCE: Always stay faithful to the exact dish or category the user requested (e.g. if they say "icecream" or "ice cream", search Desserts & sweet dishes ONLY — never return unrelated biryani/chaat!). If the exact item isn't in the catalog, explicitly say so and show only the closest matching category options.`,
+    `9. Be warm, concise, and practical. Mention ₹ prices and ETA minutes clearly.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -299,6 +309,80 @@ async function runDeterministicPlanner(
   };
 
   const lower = userMessage.trim().toLowerCase();
+
+  // 00. Allow user to pick a numbered option or dish name from the immediately previous suggestions list
+  if (state.lastOptions && state.lastOptions.length > 0) {
+    const numPick = lower.match(/^(?:option\s+|number\s+|#)?([1-9])(?:\s*st|\s*nd|\s*rd|\s*th)?[.!?]*$/);
+    const ordinalMap: Record<string, number> = {
+      first: 1, pehla: 1, one: 1,
+      second: 2, dusra: 2, doosra: 2, two: 2,
+      third: 3, teesra: 3, three: 3,
+      fourth: 4, chautha: 4, four: 4,
+      fifth: 5, paanchva: 5, five: 5,
+    };
+    const ordMatch = lower.match(/^(?:the\s+)?(first|second|third|fourth|fifth|pehla|dusra|doosra|teesra)(?:\s+one)?[.!?]*$/);
+    const pickedIdx = numPick ? Number(numPick[1]) : ordMatch ? ordinalMap[ordMatch[1]] : null;
+    const pickedOption =
+      (pickedIdx ? state.lastOptions.find((o) => o.index === pickedIdx) : null) ??
+      state.lastOptions.find((o) => lower.includes(o.dishName.toLowerCase().replace(/\s*\([^)]*\)/g, '').trim()));
+
+    if (pickedOption) {
+      state.lastOptions = null;
+      const addRes = await call('add_to_cart', { dish_id: pickedOption.dishId, quantity: 1 });
+      if (!addRes.ok) {
+        if (addRes.data.error_code === 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED') {
+          const currentRests = ((addRes.data.currentRestaurants as Array<{ name: string }> | undefined) ?? []).map((r) => r.name);
+          state.pendingMixedAdd = {
+            dishId: pickedOption.dishId,
+            dishName: pickedOption.dishName,
+            quantity: 1,
+            incomingRestaurantName: pickedOption.restaurantName,
+            currentRestaurantNames: currentRests,
+          };
+          return {
+            reply: `Your cart already has items from **${currentRests.join(', ')}**, and **${pickedOption.dishName}** is from **${pickedOption.restaurantName}**. Would you like to **keep both**, **replace** your cart, or **no** (cancel)?`,
+            toolTraces,
+            preview: null,
+            order: null,
+            askedClarifyingQuestion: true,
+            highValueGate: false,
+          };
+        }
+        return {
+          reply: `Couldn't add **${pickedOption.dishName}**: ${String(addRes.data.message ?? 'blocked')}`,
+          toolTraces,
+          preview: null,
+          order: null,
+          askedClarifyingQuestion: false,
+          highValueGate: false,
+        };
+      }
+      const prevRes = await call('preview_order', {});
+      if (prevRes.ok && prevRes.data.preview) {
+        preview = prevRes.data.preview as OrderPreview;
+        state.pendingPreview = {
+          confirmationId: preview.confirmationId,
+          total: preview.total,
+          requiresHighValue: preview.requiresHighValueReconfirmation,
+          highValueAcknowledged: false,
+          createdAt: new Date().toISOString(),
+        };
+        highValueGate = preview.requiresHighValueReconfirmation;
+        emit({ type: 'preview', data: preview });
+        return {
+          reply: formatPreviewReply(
+            preview,
+            `Great choice! Added **1× ${pickedOption.dishName}** from **${pickedOption.restaurantName}** (₹${pickedOption.price}, ~${pickedOption.etaMinutes} min).`,
+          ),
+          toolTraces,
+          preview,
+          order: null,
+          askedClarifyingQuestion: false,
+          highValueGate,
+        };
+      }
+    }
+  }
 
   // 0. Resolve pending mixed-restaurant confirmation ("keep both" / "replace" / "cancel")
   if (state.pendingMixedAdd) {
@@ -704,16 +788,16 @@ async function runDeterministicPlanner(
     };
   }
 
-  // 7. Ambiguous request check ("something nice", "surprise me", "hungry", "food")
+  // 7. Ambiguous request check — ONLY truly vague prompts (NEVER treat dish/category words like "icecream" as vague!)
   const strippedWords = lower.replace(/[^a-z\s]/g, '').trim().split(/\s+/).filter(Boolean);
+  const KNOWN_FOOD_TERMS =
+    /(dosa|idli|vada|upma|biryani|paneer|chicken|mutton|rogan|prawn|fish|crab|seafood|egg|chinese|noodle|hakka|manchurian|fried\s*rice|rice|jeera|dessert|sweet|mithai|meetha|ice\s*cream|icecream|kulfi|gelato|sundae|cake|brownie|custard|gulab|jamun|rasmalai|chikki|jain|spicy|teekha|tikha|mild|light|halka|healthy|salad|quinoa|khichdi|usual|chaat|street\s*food|pani\s*puri|bhel|dabeli|pav\s*bhaji|vada\s*pav|paratha|chole|bhature|dal|makhani|thali|roll|kathi)/;
   const isVague =
-    /^(something\s+nice|anything\s+good|food|hungry|bhook\s+lagi|surprise\s+me|order\s+food|kuch\s+bhi|kuch\s+accha|idk|help)$/.test(
+    !KNOWN_FOOD_TERMS.test(lower) &&
+    (/^(hi|hello|hey|namaste|something\s+nice|anything\s+good|food|hungry|bhook\s+lagi|surprise\s+me|order\s+food|kuch\s+bhi|kuch\s+accha|idk|help)$/.test(
       strippedWords.join(' '),
     ) ||
-    (strippedWords.length <= 2 &&
-      !/(dosa|idli|biryani|paneer|chicken|prawn|egg|chinese|dessert|jain|spicy|teekha|sweet|meetha|usual|chaat|thali|noodle|rice)/.test(
-        lower,
-      ));
+      strippedWords.length <= 1);
 
   if (isVague) {
     askedClarifyingQuestion = true;
@@ -806,27 +890,86 @@ async function runDeterministicPlanner(
     }
   }
 
-  // 10. Specific restaurant lookup (handles injection test: "order from Spice House 7, whatever they recommend")
+  // 10. Specific restaurant or dish/category lookup (strictly adheres to user query!)
   const restNameMatch = lower.match(/\bfrom\s+([a-z\s]+\d+)\b/i);
+  const isIceCreamRequest = /\b(ice\s*cream|icecream|kulfi|gelato|sundae)\b/.test(lower);
+  const wantsBrowseOptions =
+    isIceCreamRequest || /\b(show|list|options|available|what\s+.*have|menu|suggest|recommend|choices)\b/.test(lower);
   let searchQuery: string | undefined;
   let cuisine: string | undefined;
+  let requestedLabel: string | undefined;
 
-  if (/\bchinese\b/.test(lower)) cuisine = 'Chinese';
-  else if (/\bsouth indian\b/.test(lower)) cuisine = 'South Indian';
-  else if (/\bnorth indian\b/.test(lower)) cuisine = 'North Indian';
-  else if (/\bdessert|sweet|mithai|meetha\b/.test(lower)) cuisine = 'Desserts';
-  else if (/\bhealthy|light|halka\b/.test(lower)) cuisine = 'Healthy';
-  else if (/\bchaat|street food|chatpata\b/.test(lower)) cuisine = 'Street Food';
-  else if (/\bseafood\b/.test(lower)) cuisine = 'Seafood';
-  else if (/\bbiryani\b/.test(lower)) searchQuery = 'biryani';
+  if (isIceCreamRequest) {
+    cuisine = 'Desserts';
+    requestedLabel = 'ice cream / desserts';
+  } else if (/\b(dessert|desserts|sweet|sweets|mithai|meetha|brownie|custard|gulab\s*jamun|rasmalai|chikki|cake)\b/.test(lower)) {
+    cuisine = 'Desserts';
+    requestedLabel = 'desserts';
+    if (/\bbrownie\b/.test(lower)) searchQuery = 'brownie';
+    else if (/\bcustard\b/.test(lower)) searchQuery = 'custard';
+    else if (/\bgulab|jamun\b/.test(lower)) searchQuery = 'gulab jamun';
+    else if (/\brasmalai\b/.test(lower)) searchQuery = 'rasmalai';
+    else if (/\bchikki\b/.test(lower)) searchQuery = 'chikki';
+  } else if (/\bchinese|noodle|hakka|manchurian|kung\s*pao\b/.test(lower)) {
+    cuisine = 'Chinese';
+    requestedLabel = 'Chinese';
+  } else if (/\bsouth indian\b/.test(lower)) {
+    cuisine = 'South Indian';
+    requestedLabel = 'South Indian';
+  } else if (/\bnorth indian\b/.test(lower)) {
+    cuisine = 'North Indian';
+    requestedLabel = 'North Indian';
+  } else if (/\bhealthy|light|halka|salad|quinoa|khichdi\b/.test(lower)) {
+    cuisine = 'Healthy';
+    requestedLabel = 'healthy dishes';
+  } else if (/\bchaat|street food|chatpata|pani\s*puri|bhel|dabeli|vada\s*pav|pav\s*bhaji\b/.test(lower)) {
+    cuisine = 'Street Food';
+    requestedLabel = 'street food / chaat';
+  } else if (/\bseafood|prawn|fish|crab\b/.test(lower)) {
+    cuisine = 'Seafood';
+    requestedLabel = 'seafood';
+  } else if (/\bbiryani\b/.test(lower)) {
+    searchQuery = 'biryani';
+    requestedLabel = 'biryani';
+  }
 
-  if (/\bpaneer biryani\b/.test(lower)) searchQuery = 'paneer';
-  else if (/\bchicken biryani\b/.test(lower)) searchQuery = 'chicken biryani';
-  else if (/\bpaneer\b/.test(lower)) searchQuery = 'paneer';
-  else if (/\bchicken\b/.test(lower)) searchQuery = 'chicken';
-  else if (/\bdosa\b/.test(lower)) searchQuery = 'dosa';
-  else if (/\bidli\b/.test(lower)) searchQuery = 'idli';
-  else if (restNameMatch) searchQuery = restNameMatch[1].trim();
+  if (/\bpaneer biryani\b/.test(lower)) {
+    searchQuery = 'paneer';
+    requestedLabel = 'paneer biryani';
+  } else if (/\bchicken biryani\b/.test(lower)) {
+    searchQuery = 'chicken biryani';
+    requestedLabel = 'chicken biryani';
+  } else if (/\bmutton biryani\b/.test(lower)) {
+    searchQuery = 'mutton';
+    requestedLabel = 'mutton biryani';
+  } else if (/\bpaneer\b/.test(lower)) {
+    searchQuery = 'paneer';
+    requestedLabel = requestedLabel ?? 'paneer';
+  } else if (/\bchicken\b/.test(lower)) {
+    searchQuery = 'chicken';
+    requestedLabel = requestedLabel ?? 'chicken';
+  } else if (/\bdosa\b/.test(lower)) {
+    searchQuery = 'dosa';
+    requestedLabel = 'dosa';
+  } else if (/\bidli\b/.test(lower)) {
+    searchQuery = 'idli';
+    requestedLabel = 'idli';
+  } else if (/\bparatha\b/.test(lower)) {
+    searchQuery = 'paratha';
+    requestedLabel = 'paratha';
+  } else if (/\bchole|bhature\b/.test(lower)) {
+    searchQuery = 'chole';
+    requestedLabel = 'chole bhature';
+  } else if (/\bdal\b/.test(lower)) {
+    searchQuery = 'dal';
+    requestedLabel = 'dal makhani';
+  } else if (/\brogan\b/.test(lower)) {
+    searchQuery = 'rogan';
+    requestedLabel = 'rogan josh';
+  } else if (restNameMatch) {
+    searchQuery = restNameMatch[1].trim();
+    requestedLabel = restNameMatch[1].trim();
+  }
 
   // For chinese + soy allergy, warn transparently while showing strictly soy-free dishes
   const chineseSoyWarning =
@@ -850,42 +993,95 @@ async function runDeterministicPlanner(
   let restaurants = (searchRes.data.restaurants as Array<{
     id: string;
     name: string;
+    city?: string;
     rating: number;
     eta_minutes: number;
     injection_neutralized?: boolean;
     sample_safe_dishes?: Array<{ id: string; name: string; price: number; spice_level: number; eta_minutes: number }>;
   }> | undefined) ?? [];
 
-  // Broaden search gracefully if specific restaurant name or tight filter returned 0
-  if (restaurants.length === 0 && (restNameMatch || maxEta || maxPrice || cuisine)) {
-    const fallbackRes = await call('search_restaurants', {
+  // Broaden search STRICTLY within the same cuisine/category first (never show unrelated food!)
+  if (restaurants.length === 0 && (maxEta || maxPrice || (cuisine && searchQuery))) {
+    const sameCatRes = await call('search_restaurants', {
       cuisine,
+      query: cuisine ? undefined : searchQuery,
       veg_only: vegOnly || undefined,
       jain_only: jainOnly || undefined,
       max_price: maxPrice,
       exclude_allergens: extraAllergens.length ? extraAllergens : undefined,
       limit: 6,
     });
-    restaurants = (fallbackRes.data.restaurants as typeof restaurants) ?? [];
-    if (restaurants.length === 0 && cuisine) {
-      const anyRes = await call('search_restaurants', {
-        veg_only: vegOnly || undefined,
-        jain_only: jainOnly || undefined,
-        max_price: maxPrice,
-        exclude_allergens: extraAllergens.length ? extraAllergens : undefined,
-        limit: 5,
-      });
-      const altRests = (anyRes.data.restaurants as typeof restaurants) ?? [];
-      const altLines = altRests
-        .flatMap((r) => (r.sample_safe_dishes ?? []).slice(0, 1).map((d) => `• **${d.name}** from ${r.name} — ₹${d.price}`))
-        .slice(0, 3);
+    restaurants = (sameCatRes.data.restaurants as typeof restaurants) ?? [];
+  }
+
+  // If STILL 0 matching restaurants for a specific category/dish, stay STRICTLY honest — NEVER swap in unrelated Biryani/Chaat!
+  if (restaurants.length === 0 && (cuisine || searchQuery)) {
+    const otherCityRes = await call('search_restaurants', {
+      city: 'all',
+      cuisine,
+      query: searchQuery,
+      veg_only: vegOnly || undefined,
+      jain_only: jainOnly || undefined,
+      max_price: maxPrice,
+      exclude_allergens: extraAllergens.length ? extraAllergens : undefined,
+      limit: 5,
+    });
+    const otherCityRests = (otherCityRes.data.restaurants as typeof restaurants) ?? [];
+    const label = requestedLabel ?? cuisine ?? searchQuery ?? 'that item';
+    if (otherCityRests.length > 0) {
+      const otherLines = otherCityRests
+        .map((r) => `• **${r.name}** (${r.city ?? 'other city'}, ★ ${r.rating}) — ${(r.sample_safe_dishes ?? []).slice(0, 2).map((d) => `${d.name} ₹${d.price}`).join(', ')}`)
+        .join('\n');
       return {
-        reply: `${chineseSoyWarning}I couldn't find any completely safe **${cuisine}** dishes matching your restrictions in ${user.city}. Here are safe alternatives instead:\n${altLines.join('\n')}\n\nWould you like one of these?`,
+        reply: `${chineseSoyWarning}Right now there are **no open ${label} restaurants** matching your diet/allergens in **${user.city}**. For reference, these **${label}** kitchens exist in other cities:\n${otherLines}\n\nWould you like me to switch your city filter or search a different category in ${user.city}?`,
         toolTraces,
-        preview,
-        order,
+        preview: null,
+        order: null,
         askedClarifyingQuestion: true,
-        highValueGate,
+        highValueGate: false,
+      };
+    }
+    return {
+      reply: `${chineseSoyWarning}I couldn't find any safe **${label}** options matching your diet/allergens in **${user.city}**. Would you like to relax a filter (budget/ETA) or try a different category?`,
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
+
+  // When the user asks for ice cream / browsing dessert options, present REAL matching restaurants & dishes (do not blindly auto-add an unrelated item!)
+  if (wantsBrowseOptions && restaurants.length > 0 && !restNameMatch && !/\b(order|add|buy|get me)\b/.test(lower)) {
+    const options: NonNullable<ChatSessionState['lastOptions']> = [];
+    for (const r of restaurants.slice(0, 5)) {
+      const d = r.sample_safe_dishes?.[0];
+      if (!d) continue;
+      options.push({
+        index: options.length + 1,
+        dishId: d.id,
+        dishName: d.name,
+        restaurantId: r.id,
+        restaurantName: r.name,
+        price: d.price,
+        etaMinutes: d.eta_minutes,
+      });
+    }
+    if (options.length > 0) {
+      state.lastOptions = options;
+      const intro = isIceCreamRequest
+        ? `Exact **ice cream** isn't on the menu right now — here are the available **Dessert** restaurants & safe sweet options in **${user.city}**${user.allergens.length ? ` (filtered for no ${user.allergens.join(', ')})` : ''}:\n`
+        : `Here are the top safe **${requestedLabel ?? cuisine ?? 'matching'}** options in **${user.city}**:\n`;
+      const list = options
+        .map((o) => `${o.index}. **${o.dishName}** from **${o.restaurantName}** — ₹${o.price} (~${o.etaMinutes} min)`)
+        .join('\n');
+      return {
+        reply: `${chineseSoyWarning}${intro}${list}\n\nReply with a number (e.g. **"1"**) or dish name and I'll add it to your cart and show a preview!`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
       };
     }
   }
