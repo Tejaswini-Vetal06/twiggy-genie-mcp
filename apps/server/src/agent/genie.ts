@@ -126,10 +126,21 @@ export function getChatHistory(db: DatabaseSync, userId: string, sessionId: stri
   return loadSession(db, userId, sessionId).messages;
 }
 
-function buildSystemPrompt(user: UserProfile, state: ChatSessionState, usualSummary: string): string {
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  hinglish: 'Hinglish (mix of Hindi and English in Roman script)',
+  hi: 'Hindi (Devanagari script)',
+  mr: 'Marathi (Devanagari script)',
+  kn: 'Kannada',
+  te: 'Telugu',
+  ta: 'Tamil',
+};
+
+function buildSystemPrompt(user: UserProfile, state: ChatSessionState, usualSummary: string, language = 'en'): string {
+  const langLabel = LANGUAGE_NAMES[language] ?? 'English';
   return [
     `You are Twiggy Genie, an expert food-ordering AI assistant operating across 6 Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).`,
-    `You understand both English and Hinglish (e.g., "teekha", "sasta", "jaldi", "meetha", "haan kar do", "do kar do").`,
+    `Preferred reply language: ${langLabel}. Understand English, Hinglish, Hindi, Marathi, Kannada, Telugu, and Tamil seamlessly; keep exact dish names, IDs, and ₹ prices accurate.`,
     ``,
     `AUTHENTICATED USER PROFILE:`,
     `- Name: ${user.name}`,
@@ -252,8 +263,8 @@ function findCartItemMentionedForRemoval(text: string, items: CartSummary['items
 }
 
 function isPlainNegativeReply(text: string): boolean {
-  const cleaned = text.trim().toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return /^(no|nope|nah|nahi|na|no thanks|no thank you|not yet|not now|hold on|wait|ruko|mat karo|stop|cancel|cancel confirmation|don'?t order|dont order|dont place|don'?t place)(?:\s+(?:please|pls|yet|now))?$/.test(
+  const cleaned = text.trim().toLowerCase().replace(/[.!?,।]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^(no|nope|nah|nahi|na|no thanks|no thank you|not yet|not now|hold on|wait|ruko|mat karo|stop|cancel|cancel confirmation|don'?t order|dont order|dont place|don'?t place|नहीं|नही|मत करो|नको|थांबा|ಬೇಡ|వద్దు|வேண்டாம்)(?:\s+(?:please|pls|yet|now))?$/u.test(
     cleaned,
   );
 }
@@ -1041,6 +1052,7 @@ export async function runGenieTurn(
     mcpUrl: string;
     message: string;
     sessionId?: string;
+    language?: string;
     emit?: (event: GenieStreamEvent) => void;
   },
 ): Promise<GenieTurnResult> {
@@ -1081,7 +1093,7 @@ export async function runGenieTurn(
           : '';
 
         const conversation: LlmMessage[] = [
-          { role: 'system', content: buildSystemPrompt(params.user, session.state, usualSummary) },
+          { role: 'system', content: buildSystemPrompt(params.user, session.state, usualSummary, params.language ?? 'en') },
           ...session.messages.slice(-10).map((m) => ({
             role: m.role as 'user' | 'assistant',
             content: m.content,

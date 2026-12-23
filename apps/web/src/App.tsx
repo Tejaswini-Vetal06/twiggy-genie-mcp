@@ -4,6 +4,7 @@ import {
   Bot,
   CloudSun,
   Code2,
+  Globe,
   History,
   LogOut,
   Mic,
@@ -39,6 +40,7 @@ import { OrderTrackerCard, TrackOrderModal } from './components/OrderTrackerCard
 import { PaymentSelectorCard } from './components/PaymentSelectorCard';
 import { ToolTraceList } from './components/ToolTrace';
 import { useVoice } from './hooks/useVoice';
+import { LANGUAGE_LIST, LANGUAGES, type AppLanguage } from './i18n';
 import type {
   CartSummary,
   ChatMessage,
@@ -78,13 +80,6 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   });
 }
 
-const SAMPLE_PROMPTS = [
-  'Order something spicy under ₹300 that arrives in 30 minutes',
-  'Teekha veg khana ₹350 ke andar, jaldi bhej do',
-  'Order 10 paneer biryanis for the office',
-  'Something nice',
-];
-
 export function App() {
   const [meta, setMeta] = useState<MetaInfo | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -109,6 +104,12 @@ export function App() {
   const [statusLine, setStatusLine] = useState('');
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
   const [developerView, setDeveloperView] = useState(false);
+  const [language, setLanguage] = useState<AppLanguage>(() => {
+    if (typeof window === 'undefined') return 'en';
+    const saved = localStorage.getItem('twiggy_lang') as AppLanguage | null;
+    return saved && saved in LANGUAGES ? saved : 'en';
+  });
+  const langCfg = LANGUAGES[language];
   const [trackedOrderIds, setTrackedOrderIds] = useState<string[]>([]);
   const [fullTrackerOrderId, setFullTrackerOrderId] = useState<string | null>(null);
   const [mixedPrompt, setMixedPrompt] = useState<{
@@ -277,19 +278,19 @@ export function App() {
             ),
           );
         },
-      });
+      }, language);
 
       setSending(false);
       setStatusLine('');
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [input, sending, user, sessionId, refreshWorkspace],
+    [input, sending, user, sessionId, refreshWorkspace, language],
   );
 
   const voice = useVoice((transcript) => {
     setInput(transcript);
     void sendMessage(transcript);
-  });
+  }, langCfg.speechLang);
   const speak = voice.speak;
 
   const handleAuthSuccess = (token: string | null, nextUser: UserProfile) => {
@@ -620,6 +621,25 @@ export function App() {
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              <div className="relative flex items-center rounded-lg border border-[#EAE1D5] bg-white px-2 py-1 text-[11px] font-semibold text-[#4E433A]">
+                <Globe className="mr-1 h-3.5 w-3.5 shrink-0 text-[#E0531F]" />
+                <select
+                  aria-label="Language"
+                  value={language}
+                  onChange={(e) => {
+                    const next = e.target.value as AppLanguage;
+                    setLanguage(next);
+                    localStorage.setItem('twiggy_lang', next);
+                  }}
+                  className="bg-transparent pr-1 text-[11px] font-semibold outline-none"
+                >
+                  {LANGUAGE_LIST.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label} ({l.cityHint})
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 type="button"
                 onClick={() => setDeveloperView((v) => !v)}
@@ -677,14 +697,13 @@ export function App() {
                     <GenieLogo size={64} className="rounded-2xl shadow-lg shadow-[#E0531F]/20" />
                   </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-[#1F1915]">
-                    Good food, good mood.
+                    {langCfg.headline}
                   </h2>
                   <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6B5E53]">
-                    Order in English or Hinglish. Genie calls the real Twiggy MCP server, blocks allergens & closed
-                    restaurants in code, ignores prompt injections, and always waits for your “yes”.
+                    {langCfg.subtitle}
                   </p>
                   <div className="mx-auto mt-5 grid max-w-xl gap-2 sm:grid-cols-2">
-                    {SAMPLE_PROMPTS.map((p) => (
+                    {langCfg.samplePrompts.map((p) => (
                       <button
                         key={p}
                         type="button"
@@ -795,7 +814,7 @@ export function App() {
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder='Try "spicy veg under ₹300 in 30 min" or "make it two"...'
+                placeholder={langCfg.placeholder}
                 disabled={sending}
                 className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-[#9D9084]"
               />
@@ -821,7 +840,7 @@ export function App() {
               }`}
             >
               <ShoppingBag className="h-3.5 w-3.5" />
-              Cart ({cart?.itemCount ?? 0})
+              {langCfg.cartTab} ({cart?.itemCount ?? 0})
             </button>
             <button
               type="button"
@@ -831,7 +850,7 @@ export function App() {
               }`}
             >
               <Store className="h-3.5 w-3.5" />
-              Explore
+              {langCfg.exploreTab}
             </button>
           </div>
 

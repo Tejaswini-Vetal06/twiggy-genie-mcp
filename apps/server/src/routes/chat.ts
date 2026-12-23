@@ -15,6 +15,7 @@ export function createChatRouter(db: DatabaseSync, getLocalMcpUrl: () => string)
   router.post('/', auth, async (req: AuthedRequest, res) => {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : undefined;
+    const language = typeof req.body?.language === 'string' ? req.body.language.slice(0, 12) : 'en';
     const wantsStream = req.body?.stream !== false && req.headers.accept?.includes('text/event-stream');
 
     if (!message) {
@@ -39,6 +40,7 @@ export function createChatRouter(db: DatabaseSync, getLocalMcpUrl: () => string)
           mcpUrl: getLocalMcpUrl(),
           message,
           sessionId,
+          language,
           emit: (ev) => writeEvent(ev.type, ev.data),
         });
       } catch (err) {
@@ -56,6 +58,7 @@ export function createChatRouter(db: DatabaseSync, getLocalMcpUrl: () => string)
         mcpUrl: getLocalMcpUrl(),
         message,
         sessionId,
+        language,
       });
       res.json(result);
     } catch (err) {
