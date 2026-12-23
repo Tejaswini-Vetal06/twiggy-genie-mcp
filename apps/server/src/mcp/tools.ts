@@ -402,6 +402,10 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
           .describe('Quantity to add (or set when mode="set"). Use quantity=0 with mode="set" to remove.'),
         mode: z.enum(['add', 'set']).optional().describe('Default "add" increments existing quantity; "set" replaces it.'),
         notes: z.string().max(200).optional().describe('Optional kitchen instructions.'),
+        allow_mixed_restaurants: z
+          .boolean()
+          .optional()
+          .describe('Only set true after the user explicitly agrees to mix dishes from multiple restaurants in one cart.'),
       },
       outputSchema: {
         ok: z.boolean(),
@@ -415,6 +419,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
         const cart = addToCart(db, user, args.dish_id, args.quantity, {
           mode: args.mode ?? 'add',
           notes: args.notes,
+          allowMixedRestaurants: args.allow_mixed_restaurants,
         });
         return okResult(
           `Updated cart: ${cart.itemCount} item(s), total ₹${cart.total} (ETA ~${cart.estimatedEtaMinutes} min).`,

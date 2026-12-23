@@ -270,6 +270,7 @@ export function syncGroupOrderToHostCart(db: DatabaseSync, host: UserProfile, co
     lastCart = addToCart(db, host, item.dishId, item.quantity, {
       mode: 'add',
       notes: `For ${item.participantName}${item.notes ? `: ${item.notes}` : ''}`,
+      allowMixedRestaurants: true,
     });
   }
   return lastCart!;

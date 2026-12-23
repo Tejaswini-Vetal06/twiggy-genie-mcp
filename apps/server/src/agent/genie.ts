@@ -42,6 +42,13 @@ export interface ChatSessionState {
     highValueAcknowledged: boolean;
     createdAt: string;
   } | null;
+  pendingMixedAdd?: {
+    dishId: string;
+    dishName: string;
+    quantity: number;
+    incomingRestaurantName: string;
+    currentRestaurantNames: string[];
+  } | null;
   lastOrderId?: string | null;
   lastRestaurantId?: string | null;
   lastDishId?: string | null;
@@ -281,6 +288,91 @@ async function runDeterministicPlanner(
   };
 
   const lower = userMessage.trim().toLowerCase();
+
+  // 0. Resolve pending mixed-restaurant confirmation ("keep both" / "replace" / "cancel")
+  if (state.pendingMixedAdd) {
+    const pending = state.pendingMixedAdd;
+    if (/\b(keep both|both|mix|combine|add anyway|dono|yes mix)\b/i.test(lower)) {
+      state.pendingMixedAdd = null;
+      const addRes = await call('add_to_cart', {
+        dish_id: pending.dishId,
+        quantity: pending.quantity,
+        allow_mixed_restaurants: true,
+      });
+      if (addRes.ok) {
+        const prevRes = await call('preview_order', {});
+        if (prevRes.ok && prevRes.data.preview) {
+          preview = prevRes.data.preview as OrderPreview;
+          state.pendingPreview = {
+            confirmationId: preview.confirmationId,
+            total: preview.total,
+            requiresHighValue: preview.requiresHighValueReconfirmation,
+            highValueAcknowledged: false,
+            createdAt: new Date().toISOString(),
+          };
+          highValueGate = preview.requiresHighValueReconfirmation;
+          emit({ type: 'preview', data: preview });
+          return {
+            reply: formatPreviewReply(
+              preview,
+              `Added **${pending.quantity}× ${pending.dishName}** from **${pending.incomingRestaurantName}** alongside ${pending.currentRestaurantNames.join(', ')}.`,
+            ),
+            toolTraces,
+            preview,
+            order: null,
+            askedClarifyingQuestion: false,
+            highValueGate,
+          };
+        }
+      }
+    } else if (/\b(replace|switch|start fresh|only new|clear)\b/i.test(lower)) {
+      state.pendingMixedAdd = null;
+      const oldCart = getCart(db, user);
+      for (const item of oldCart.items) {
+        await call('add_to_cart', { dish_id: item.dishId, quantity: 0, mode: 'set' });
+      }
+      const addRes = await call('add_to_cart', {
+        dish_id: pending.dishId,
+        quantity: pending.quantity,
+      });
+      if (addRes.ok) {
+        const prevRes = await call('preview_order', {});
+        if (prevRes.ok && prevRes.data.preview) {
+          preview = prevRes.data.preview as OrderPreview;
+          state.pendingPreview = {
+            confirmationId: preview.confirmationId,
+            total: preview.total,
+            requiresHighValue: preview.requiresHighValueReconfirmation,
+            highValueAcknowledged: false,
+            createdAt: new Date().toISOString(),
+          };
+          highValueGate = preview.requiresHighValueReconfirmation;
+          emit({ type: 'preview', data: preview });
+          return {
+            reply: formatPreviewReply(
+              preview,
+              `Replaced your cart with **${pending.quantity}× ${pending.dishName}** from **${pending.incomingRestaurantName}**.`,
+            ),
+            toolTraces,
+            preview,
+            order: null,
+            askedClarifyingQuestion: false,
+            highValueGate,
+          };
+        }
+      }
+    } else if (isPlainNegativeReply(lower)) {
+      state.pendingMixedAdd = null;
+      return {
+        reply: `Okay, kept your cart from **${pending.currentRestaurantNames.join(', ')}** unchanged and skipped **${pending.dishName}**. What else would you like to do?`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+  }
 
   // 0a. Handle "no <dish name>" / "remove <dish name>" WITHOUT touching other cart items or resetting chat
   if (/\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower)) {
@@ -851,6 +943,24 @@ async function runDeterministicPlanner(
   const addQty = maxPrice && quantity === 1 ? 1 : quantity;
   const addRes = await call('add_to_cart', { dish_id: chosenDish.id, quantity: addQty });
   if (!addRes.ok) {
+    if (addRes.data.error_code === 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED') {
+      const currentRests = ((addRes.data.currentRestaurants as Array<{ name: string }> | undefined) ?? []).map((r) => r.name);
+      state.pendingMixedAdd = {
+        dishId: chosenDish.id,
+        dishName: chosenDish.name,
+        quantity: addQty,
+        incomingRestaurantName: chosenRest.name,
+        currentRestaurantNames: currentRests,
+      };
+      return {
+        reply: `Your cart already has items from **${currentRests.join(', ')}**, and **${chosenDish.name}** is from **${chosenRest.name}**. Would you like to **keep both**, **replace** your cart with ${chosenRest.name}, or **no** (cancel)?`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
     return {
       reply: `Safety guardrail blocked adding **${chosenDish.name}**: ${String(addRes.data.message ?? 'constraint violation')}`,
       toolTraces,

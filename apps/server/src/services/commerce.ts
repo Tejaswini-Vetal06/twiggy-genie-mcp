@@ -663,7 +663,7 @@ export function addToCart(
   user: UserProfile,
   dishId: string,
   quantity = 1,
-  options: { mode?: 'add' | 'set'; notes?: string } = {},
+  options: { mode?: 'add' | 'set'; notes?: string; allowMixedRestaurants?: boolean } = {},
 ): CartSummary {
   const mode = options.mode ?? 'add';
   const normalizedQty = Math.round(Number(quantity));
@@ -730,6 +730,36 @@ export function addToCart(
         safeAlternatives: cityAlternatives,
       },
     );
+  }
+
+  // GUARDRAIL 4: Ask before mixing dishes from multiple restaurants in one cart
+  if (!options.allowMixedRestaurants) {
+    const existingRests = db
+      .prepare(`
+        SELECT DISTINCT r.id, r.name
+        FROM cart_items c
+        JOIN dishes d ON d.id = c.dish_id
+        JOIN restaurants r ON r.id = d.restaurant_id
+        WHERE c.user_id = ?
+      `)
+      .all(user.id) as unknown as Array<{ id: string; name: string }>;
+
+    const hasOtherRestaurant = existingRests.some((r) => r.id !== row.restaurant_id);
+    if (hasOtherRestaurant) {
+      throw new CommerceError(
+        'MIXED_RESTAURANT_CONFIRMATION_REQUIRED',
+        `Your cart already has items from ${existingRests.map((r) => r.name).join(', ')}. Adding '${dish.name}' from ${row.r_name} will mix multiple restaurants. Ask the user whether to keep both (allow_mixed_restaurants: true) or replace the cart.`,
+        409,
+        {
+          dishId: dish.id,
+          dishName: dish.name,
+          quantity: normalizedQty,
+          incomingRestaurantId: row.restaurant_id,
+          incomingRestaurantName: row.r_name,
+          currentRestaurants: existingRests,
+        },
+      );
+    }
   }
 
   const now = new Date().toISOString();

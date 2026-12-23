@@ -97,7 +97,8 @@ export function createCommerceRouter(db: DatabaseSync): Router {
       const quantity = req.body?.quantity ?? 1;
       const mode = req.body?.mode === 'set' ? 'set' : 'add';
       const notes = typeof req.body?.notes === 'string' ? req.body.notes : undefined;
-      const cart = addToCart(db, req.user!, dishId, Number(quantity), { mode, notes });
+      const allowMixedRestaurants = Boolean(req.body?.allow_mixed_restaurants ?? req.body?.allowMixedRestaurants);
+      const cart = addToCart(db, req.user!, dishId, Number(quantity), { mode, notes, allowMixedRestaurants });
       res.status(201).json({ cart });
     } catch (err) {
       handleErr(res, err);

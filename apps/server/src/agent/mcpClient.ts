@@ -91,6 +91,7 @@ export class TwiggyMcpClientSession {
               'CONFIRMATION_EXPIRED',
               'CONFIRMATION_ALREADY_USED',
               'CART_MODIFIED_AFTER_PREVIEW',
+              'MIXED_RESTAURANT_CONFIRMATION_REQUIRED',
               'UNTRUSTED_ADDRESS_BLOCKED',
               'SAFETY_VIOLATION',
             ].includes(guardrailCode),

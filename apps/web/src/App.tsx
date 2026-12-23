@@ -20,6 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
+  ApiError,
   api,
   getStoredSessionId,
   getStoredToken,
@@ -105,6 +106,12 @@ export function App() {
   const [statusLine, setStatusLine] = useState('');
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
   const [trackedOrderIds, setTrackedOrderIds] = useState<string[]>([]);
+  const [mixedPrompt, setMixedPrompt] = useState<{
+    dishId: string;
+    dishName: string;
+    currentRestaurants: string[];
+    incomingRestaurantName: string;
+  } | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -302,12 +309,23 @@ export function App() {
     setSessionId(null);
   };
 
-  const handleAddDish = async (dishId: string) => {
+  const handleAddDish = async (dishId: string, allowMixed = false) => {
     try {
-      const res = await api.addToCart(dishId, 1, 'add');
+      const res = await api.addToCart(dishId, 1, 'add', allowMixed);
       setCart(res.cart);
+      setMixedPrompt(null);
       showToast('Added to cart safely!');
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED' && err.data) {
+        const currentRests = ((err.data.currentRestaurants as Array<{ name: string }> | undefined) ?? []).map((r) => r.name);
+        setMixedPrompt({
+          dishId,
+          dishName: String(err.data.dishName ?? dishId),
+          currentRestaurants: currentRests,
+          incomingRestaurantName: String(err.data.incomingRestaurantName ?? 'another restaurant'),
+        });
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Blocked by guardrail', 'err');
     }
   };
@@ -854,6 +872,44 @@ export function App() {
           }}
           onClose={() => setGroupModalCode(undefined)}
         />
+      )}
+      {mixedPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1915]/55 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#E6DDD0] bg-white p-5 shadow-2xl">
+            <h3 className="text-sm font-extrabold text-[#1F1915]">Mix items from multiple restaurants?</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#6B5E53]">
+              Your cart currently has items from <strong>{mixedPrompt.currentRestaurants.join(', ')}</strong>. Adding{' '}
+              <strong>{mixedPrompt.dishName}</strong> from <strong>{mixedPrompt.incomingRestaurantName}</strong> will
+              combine two kitchens in one order.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setMixedPrompt(null)}
+                className="rounded-lg border border-[#DED5C8] px-3 py-1.5 text-xs font-semibold text-[#5E5247] hover:bg-[#FAF6F0]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.clearCart();
+                  await handleAddDish(mixedPrompt.dishId, true);
+                }}
+                className="rounded-lg border border-[#E0531F] px-3 py-1.5 text-xs font-bold text-[#C2410C] hover:bg-[#FFF1EA]"
+              >
+                Replace Cart
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleAddDish(mixedPrompt.dishId, true)}
+                className="rounded-lg bg-[#E0531F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#C64516]"
+              >
+                Keep Both
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

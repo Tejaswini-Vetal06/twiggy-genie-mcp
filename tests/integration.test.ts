@@ -327,7 +327,7 @@ test('Genie handles "no gulab jamun" (removes only that item) and plain "no" (ke
   await fetch(`${baseUrl}/api/cart/items`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ dish_id: 'D0157', quantity: 1 }),
+    body: JSON.stringify({ dish_id: 'D0157', quantity: 1, allow_mixed_restaurants: true }),
   });
 
   // Start chat & say "no gulab jamun"
@@ -380,4 +380,30 @@ test('Genie handles "no gulab jamun" (removes only that item) and plain "no" (ke
     })
   ).json()) as { messages: unknown[] };
   assert.equal(hist.messages.length, 4);
+});
+
+test('Mixed restaurants in one cart require explicit confirmation on MCP', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+  const mcp = await openMcpClient(token);
+  try {
+    // First dish from R001
+    const first = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0005', quantity: 1 } })) as never);
+    assert.equal(first.isError, false);
+
+    // Second dish from R007 without allow_mixed_restaurants -> BLOCKED (asks first!)
+    const mixedBlocked = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0157', quantity: 1 } })) as never);
+    assert.equal(mixedBlocked.isError, true);
+    assert.equal(mixedBlocked.data.error_code, 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED');
+
+    // Explicitly confirmed allow_mixed_restaurants=true -> ALLOWED
+    const mixedAllowed = parseToolPayload(
+      (await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0157', quantity: 1, allow_mixed_restaurants: true } })) as never,
+    );
+    assert.equal(mixedAllowed.isError, false);
+    const cart = mixedAllowed.data.cart as { restaurantIds: string[]; itemCount: number };
+    assert.equal(cart.restaurantIds.length, 2);
+    assert.equal(cart.itemCount, 2);
+  } finally {
+    await mcp.close();
+  }
 });

@@ -33,6 +33,18 @@ export function setStoredSessionId(id: string | null): void {
   else localStorage.removeItem(SESSION_KEY);
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code?: string,
+    public status?: number,
+    public data?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers ?? {});
@@ -43,9 +55,9 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
   const res = await fetch(path, { ...init, headers });
-  const data = (await res.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & Record<string, unknown> & { message?: string; error?: string };
   if (!res.ok) {
-    throw new Error(data.message || data.error || `Request failed (${res.status})`);
+    throw new ApiError(data.message || data.error || `Request failed (${res.status})`, data.error, res.status, data);
   }
   return data;
 }
@@ -86,10 +98,10 @@ export const api = {
       `/api/restaurants/${encodeURIComponent(restaurantId)}/menu`,
     ),
   cart: () => apiFetch<{ cart: CartSummary }>('/api/cart'),
-  addToCart: (dishId: string, quantity = 1, mode: 'add' | 'set' = 'add') =>
+  addToCart: (dishId: string, quantity = 1, mode: 'add' | 'set' = 'add', allowMixedRestaurants = false) =>
     apiFetch<{ cart: CartSummary }>('/api/cart/items', {
       method: 'POST',
-      body: JSON.stringify({ dish_id: dishId, quantity, mode }),
+      body: JSON.stringify({ dish_id: dishId, quantity, mode, allow_mixed_restaurants: allowMixedRestaurants }),
     }),
   updateCartQty: (dishId: string, quantity: number) =>
     apiFetch<{ cart: CartSummary }>(`/api/cart/items/${encodeURIComponent(dishId)}`, {
