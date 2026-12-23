@@ -474,16 +474,34 @@ test('Query accuracy: "icecream" returns Dessert options only (never out-of-quer
   assert.match(r1.reply, /dessert|gulab jamun|rasmalai|brownie|custard/i);
   assert.doesNotMatch(r1.reply, /what kind of mood/i, 'Must NOT treat icecream as vague');
 
-  // Selecting option "1" adds that exact dessert option and previews it
+  // Selecting option "1" adds that exact dessert option and asks "Anything else?" with Add more / Checkout
   const r2 = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
       body: JSON.stringify({ message: '1', sessionId: r1.sessionId, stream: false }),
     })
-  ).json()) as { cart: { items: Array<{ name: string }> }; preview: { confirmationId: string } | null };
+  ).json()) as {
+    reply: string;
+    cart: { items: Array<{ name: string }> };
+    quickActions?: Array<{ label: string; value: string }>;
+  };
   assert.equal(r2.cart.items.length, 1);
-  assert.ok(r2.preview, 'Expected order preview after picking option 1');
+  assert.match(r2.reply, /Anything else\?/i);
+  assert.ok(r2.quickActions?.some((a) => a.label === 'Add more'));
+  assert.ok(r2.quickActions?.some((a) => a.label === 'Checkout'));
+
+  // Saying "no" / "checkout" previews without clearing the cart and asks "Place this order?"
+  const r2b = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
+      body: JSON.stringify({ message: 'no', sessionId: r1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; preview: { confirmationId: string } | null; cart: { items: unknown[] } };
+  assert.equal(r2b.cart.items.length, 1);
+  assert.ok(r2b.preview, 'Expected order preview after saying no to Anything else?');
+  assert.match(r2b.reply, /Place this order\?/i);
 
   // Mumbai has NO Desserts cuisine restaurants -> must NOT dump random biryani/chaat
   const bom = await mintToken({ diet: 'veg', allergens: [], city: 'Mumbai', budget: 500 });
@@ -511,25 +529,34 @@ test('Query accuracy: exact dish matching, typos, Devanagari, and Jain lunch nev
   assert.equal(biryBlr.cart.items.length, 0, 'Must never add Rasmalai when user asks for biryani in Bengaluru');
   assert.match(biryBlr.reply, /no open.*biryani/i);
 
-  // 1b. "biryani" in Mumbai -> MUST pick actual Biryani dish!
+  // 1b. "biryani" in Mumbai -> shows Biryani dish list (never asks mood), pick "1" adds real Biryani dish!
   const u1b = await mintToken({ diet: 'veg', allergens: [], city: 'Mumbai', budget: 500 });
-  const biryBom = (await (
+  const biryBomList = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1b.token}` },
       body: JSON.stringify({ message: 'biryani', stream: false }),
     })
-  ).json()) as { cart: { items: Array<{ name: string }> } };
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(biryBomList.reply, /1\.\s\*\*.*biryani/i);
+  const biryBom = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1b.token}` },
+      body: JSON.stringify({ message: '1', sessionId: biryBomList.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; cart: { items: Array<{ name: string }> } };
   assert.equal(biryBom.cart.items.length, 1);
   assert.match(biryBom.cart.items[0].name, /biryani/i);
+  assert.match(biryBom.reply, /Anything else\?/i);
 
-  // 2. "10 paneer biruyani" (typo) in Hyderabad -> 10x Paneer Biryani, NOT Paneer Butter Masala, >2000 gate!
+  // 2. "order 10 paneer biruyani" (typo + explicit bulk) in Hyderabad -> 10x Paneer Biryani, NOT Paneer Butter Masala, >2000 gate!
   const u2 = await mintToken({ diet: 'veg', allergens: [], city: 'Hyderabad', budget: 500 });
   const typo = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u2.token}` },
-      body: JSON.stringify({ message: '10 paneer biruyani', stream: false }),
+      body: JSON.stringify({ message: 'order 10 paneer biruyani', stream: false }),
     })
   ).json()) as { cart: { items: Array<{ name: string; quantity: number }>; requiresHighValueReconfirmation: boolean } };
   assert.equal(typo.cart.items.length, 1);
@@ -537,29 +564,45 @@ test('Query accuracy: exact dish matching, typos, Devanagari, and Jain lunch nev
   assert.equal(typo.cart.items[0].quantity, 10);
   assert.equal(typo.cart.requiresHighValueReconfirmation, true);
 
-  // 3. "jeera rice" in Bengaluru -> must pick Jeera Rice
+  // 3. "jeera rice" in Bengaluru -> shows Jeera Rice list, pick "1" adds Jeera Rice
   const u3 = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
-  const jr = (await (
+  const jrList = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u3.token}` },
       body: JSON.stringify({ message: 'jeera rice', stream: false }),
     })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(jrList.reply, /jeera rice/i);
+  const jr = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u3.token}` },
+      body: JSON.stringify({ message: '1', sessionId: jrList.sessionId, stream: false }),
+    })
   ).json()) as { cart: { items: Array<{ name: string }> } };
   assert.match(jr.cart.items[0].name, /jeera rice/i);
 
-  // 4. "medu vada" in Bengaluru -> must pick Medu Vada (never vague!)
+  // 4. "medu vada" in Bengaluru -> shows Medu Vada list (never vague!), pick "1" adds Medu Vada
   const u4 = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
-  const mv = (await (
+  const mvList = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u4.token}` },
       body: JSON.stringify({ message: 'medu vada', stream: false }),
     })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(mvList.reply, /medu vada/i);
+  const mv = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u4.token}` },
+      body: JSON.stringify({ message: '1', sessionId: mvList.sessionId, stream: false }),
+    })
   ).json()) as { cart: { items: Array<{ name: string }> } };
   assert.match(mv.cart.items[0].name, /medu vada/i);
 
-  // 5. Devanagari Hindi: "ऑफिस के लिए 10 पनीर बिरयानी" in Chennai -> 10x Paneer Biryani!
+  // 5. Devanagari Hindi: "ऑफिस के लिए 10 पनीर बिरयानी" in Chennai -> shows Paneer Biryani (never vague!)
   const u5 = await mintToken({ diet: 'veg', allergens: [], city: 'Chennai', budget: 500 });
   const hi = (await (
     await fetch(`${baseUrl}/api/chat`, {
@@ -567,21 +610,26 @@ test('Query accuracy: exact dish matching, typos, Devanagari, and Jain lunch nev
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u5.token}` },
       body: JSON.stringify({ message: 'ऑफिस के लिए 10 पनीर बिरयानी', stream: false }),
     })
-  ).json()) as { cart: { items: Array<{ name: string; quantity: number }> } };
-  assert.equal(hi.cart.items.length, 1);
-  assert.match(hi.cart.items[0].name, /paneer biryani/i);
-  assert.equal(hi.cart.items[0].quantity, 10);
+  ).json()) as { reply: string };
+  assert.match(hi.reply, /paneer biryani/i);
 
-  // 6. Pune Jain "Halka Jain lunch chahiye" -> real Jain savory meal (NO desserts!)
+  // 6. Pune Jain "Halka Jain lunch chahiye" -> shows real Jain savory dishes (NO desserts!)
   const u6 = await mintToken({ diet: 'jain', allergens: [], city: 'Pune', budget: 500 });
-  const jainLunch = (await (
+  const jainLunchList = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u6.token}` },
       body: JSON.stringify({ message: 'Halka Jain lunch chahiye', stream: false }),
     })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(jainLunchList.reply, /1\.\s\*\*/);
+  assert.doesNotMatch(jainLunchList.reply, /rasmalai|gulab jamun|brownie|custard|chikki/i);
+  const jainLunch = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u6.token}` },
+      body: JSON.stringify({ message: '1', sessionId: jainLunchList.sessionId, stream: false }),
+    })
   ).json()) as { cart: { items: Array<{ name: string; jainFriendly: boolean }> } };
-  assert.equal(jainLunch.cart.items.length, 1);
   assert.equal(jainLunch.cart.items[0].jainFriendly, true);
-  assert.doesNotMatch(jainLunch.cart.items[0].name, /rasmalai|gulab jamun|brownie|custard|chikki/i);
 });

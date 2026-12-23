@@ -282,6 +282,7 @@ export function App() {
                     toolTraces: payload.toolTraces,
                     preview: payload.preview,
                     order: payload.order,
+                    quickActions: payload.quickActions,
                     meta: payload.meta,
                     streaming: false,
                   }
@@ -343,6 +344,21 @@ export function App() {
       const res = await api.addToCart(dishId, 1, 'add', allowMixed);
       setCart(res.cart);
       setMixedPrompt(null);
+      const added = res.cart.items.find((i) => i.dishId === dishId);
+      if (added) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `add_${Date.now()}`,
+            role: 'assistant',
+            content: `Added ${added.name} (₹${added.unitPrice}). Anything else?`,
+            quickActions: [
+              { label: 'Add more', value: 'add more' },
+              { label: 'Checkout', value: 'checkout' },
+            ],
+          },
+        ]);
+      }
       showToast('Added to cart safely!');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED' && err.data) {
@@ -763,6 +779,26 @@ export function App() {
                           </span>
                         )}
 
+                        {msg.quickActions && msg.quickActions.length > 0 && !msg.streaming && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {msg.quickActions.map((act) => (
+                              <button
+                                key={act.value}
+                                type="button"
+                                onClick={() => void sendMessage(act.value)}
+                                disabled={sending}
+                                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                                  act.value === 'checkout'
+                                    ? 'bg-[#E0531F] text-white hover:bg-[#C64516]'
+                                    : 'border border-[#E2D8CB] bg-[#FAF6F0] text-[#3B312B] hover:border-[#E0531F] hover:bg-[#FFF1EA]'
+                                }`}
+                              >
+                                {act.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {msg.preview && (
                           <PaymentSelectorCard
                             preview={msg.preview}
@@ -806,6 +842,50 @@ export function App() {
 
           {/* Composer */}
           <div className="border-t border-[#EAE1D5] bg-white px-4 py-3">
+            {(voice.listening || voice.speaking || voice.error) && (
+              <div className="mx-auto mb-2 max-w-2xl">
+                {voice.listening && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
+                      Listening ({langCfg.speechLang})…
+                      {voice.interimText && <span className="font-normal italic text-red-900">“{voice.interimText}”</span>}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={voice.stopAll}
+                      className="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-red-700 border border-red-200"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                )}
+                {!voice.listening && voice.speaking && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F0DFD3] bg-[#FFF8F3] px-3 py-1.5 text-xs font-semibold text-[#C2410C]">
+                    <span>Speaking reply…</span>
+                    <button
+                      type="button"
+                      onClick={voice.stopAll}
+                      className="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-[#C2410C] border border-[#F0DFD3]"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                )}
+                {voice.error && (
+                  <div className="flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                    <span>{voice.error}</span>
+                    <button
+                      type="button"
+                      onClick={voice.clearError}
+                      className="shrink-0 font-bold text-amber-800 hover:underline"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -813,24 +893,22 @@ export function App() {
               }}
               className="mx-auto flex max-w-2xl items-center gap-2 rounded-2xl border border-[#DFD5C8] bg-[#FAF7F2] p-1.5 pl-3 focus-within:border-[#E0531F] focus-within:bg-white"
             >
-              {voice.supported && (
-                <button
-                  type="button"
-                  onClick={voice.toggleListening}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
-                    voice.listening || voice.speaking
-                      ? 'animate-pulse bg-red-600 text-white'
-                      : 'text-[#6B5E53] hover:bg-[#EFE8DD] hover:text-[#1F1915]'
-                  }`}
-                  title={
-                    voice.listening || voice.speaking
-                      ? 'Stop listening and speaking immediately'
-                      : 'Voice ordering (English/Hinglish)'
-                  }
-                >
-                  {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => void voice.toggleListening()}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+                  voice.listening || voice.speaking
+                    ? 'animate-pulse bg-red-600 text-white'
+                    : 'text-[#6B5E53] hover:bg-[#EFE8DD] hover:text-[#1F1915]'
+                }`}
+                title={
+                  voice.listening || voice.speaking
+                    ? 'Tap to stop listening and speaking immediately'
+                    : `Tap to speak (${langCfg.speechLang})`
+                }
+              >
+                {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}

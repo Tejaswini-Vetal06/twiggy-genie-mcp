@@ -149,6 +149,11 @@ export interface ToolTraceEvent {
   durationMs: number;
 }
 
+export interface QuickActionButton {
+  label: string;
+  value: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -156,6 +161,7 @@ export interface ChatMessage {
   toolTraces?: ToolTraceEvent[];
   preview?: OrderPreview | null;
   order?: OrderView | null;
+  quickActions?: QuickActionButton[];
   meta?: {
     provider?: string;
     model?: string;

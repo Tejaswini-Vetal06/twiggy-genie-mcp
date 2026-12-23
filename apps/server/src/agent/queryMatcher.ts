@@ -112,6 +112,7 @@ export function normalizeUserText(raw: string): string {
 
 export interface ParsedFoodIntent {
   normalizedText: string;
+  isDrinks: boolean;
   isIceCream: boolean;
   isDessert: boolean;
   isMealOrLight: boolean;
@@ -233,12 +234,18 @@ export function extractQuantity(text: string): number {
 
 export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodIntent {
   const norm = normalizeUserText(rawMessage);
+  const isDrinks = /\b(drink|drinks|beverage|beverages|juice|lassi|chai|tea|coffee|shake|milkshake|soda|cooler|lemonade|buttermilk|mojito)\b/.test(norm);
   const isIceCream = /\bice cream\b/.test(norm);
   const isDessert = isIceCream || /\b(dessert|cake|brownie|custard|gulab jamun|rasmalai|chikki)\b/.test(norm);
-  const isMealOrLight = /\b(meal|lunch|dinner|breakfast|light|healthy|filling|savory)\b/.test(norm) && !isDessert;
+  const isMealOrLight =
+    /\b(meal|meals|lunch|dinner|breakfast|light|healthy|filling|savory|snack|snacks|quick)\b/.test(norm) &&
+    !isDessert &&
+    !isDrinks;
   const isBrowseRequest =
     isIceCream ||
-    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu)\b/.test(norm);
+    isDrinks ||
+    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu|ask for|give me some|looking for)\b/.test(norm) ||
+    (!/\b(order|buy)\s+\d{1,2}\b/.test(norm) && !/\bfor\s+(two|three|four|five|ten|\d{1,2})\b/.test(norm) && !/\bunder\s+\d+\s+.*in\s+\d+\s+min/.test(norm));
 
   const maxPriceMatch =
     norm.match(/(?:under|below|max|within|less than|<=?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i) ??
@@ -272,15 +279,18 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
   }
 
   const specificDishTokens = matchedPhrase?.tokens ?? [];
-  const requestedLabel = isIceCream
-    ? 'ice cream / desserts'
-    : matchedPhrase?.label ??
-      restaurantNameHint ??
-      cuisine ??
-      (isMealOrLight ? 'light meal' : minSpice ? 'spicy food' : 'matching dishes');
+  const requestedLabel = isDrinks
+    ? 'drinks / beverages'
+    : isIceCream
+      ? 'ice cream / desserts'
+      : matchedPhrase?.label ??
+        restaurantNameHint ??
+        cuisine ??
+        (isMealOrLight ? 'light / savory meal' : minSpice ? 'spicy dishes' : 'matching dishes');
 
   const hasFoodSignal = Boolean(
-    isDessert ||
+    isDrinks ||
+      isDessert ||
       isMealOrLight ||
       cuisine ||
       matchedPhrase ||
@@ -302,6 +312,7 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
 
   return {
     normalizedText: norm,
+    isDrinks,
     isIceCream,
     isDessert,
     isMealOrLight,

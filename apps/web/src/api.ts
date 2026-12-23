@@ -176,6 +176,7 @@ export interface ChatStreamCallbacks {
     cart: CartSummary;
     preview: OrderPreview | null;
     order: OrderView | null;
+    quickActions?: Array<{ label: string; value: string }>;
     meta: { provider: string; model: string; latencyMs: number; toolCalls: number; estimatedCostUsd: number; highValueGate?: boolean };
   }) => void;
   onError?: (msg: string) => void;

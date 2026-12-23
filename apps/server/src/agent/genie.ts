@@ -16,6 +16,19 @@ import { getCart, getUserPreferencesSummary } from '../services/commerce.js';
 import { callLlmStep, resolveActiveLlm, type LlmMessage } from './llm.js';
 import { TwiggyMcpClientSession } from './mcpClient.js';
 import { findMatchingDishesInDb, parseFoodIntent } from './queryMatcher.js';
+import {
+  ANYTHING_ELSE_ACTIONS,
+  buildSavedOptionsFromDishes,
+  formatAddedAnythingElseReply,
+  formatOptionsMessage,
+  formatPreviewAskPlaceReply,
+  getSameRestaurantSuggestions,
+  isAddMoreReply,
+  isDoneAddingReply,
+  matchReplyToSavedList,
+  type QuickActionButton,
+  type SavedDishOption,
+} from './selectionFlow.js';
 
 export interface StoredChatMessage {
   id: string;
@@ -24,6 +37,7 @@ export interface StoredChatMessage {
   toolTraces?: ToolTraceEvent[];
   preview?: OrderPreview | null;
   order?: OrderView | null;
+  quickActions?: QuickActionButton[];
   meta?: {
     provider?: string;
     model?: string;
@@ -50,15 +64,9 @@ export interface ChatSessionState {
     incomingRestaurantName: string;
     currentRestaurantNames: string[];
   } | null;
-  lastOptions?: Array<{
-    index: number;
-    dishId: string;
-    dishName: string;
-    restaurantId: string;
-    restaurantName: string;
-    price: number;
-    etaMinutes: number;
-  }> | null;
+  lastOptions?: SavedDishOption[] | null;
+  pendingFuzzyChoice?: SavedDishOption | null;
+  awaitingAnythingElse?: boolean;
   lastOrderId?: string | null;
   lastRestaurantId?: string | null;
   lastDishId?: string | null;
@@ -77,6 +85,7 @@ export interface GenieTurnResult {
   cart: CartSummary;
   preview: OrderPreview | null;
   order: OrderView | null;
+  quickActions?: QuickActionButton[];
   meta: {
     provider: string;
     model: string;
@@ -292,12 +301,14 @@ async function runDeterministicPlanner(
   toolTraces: ToolTraceEvent[];
   preview: OrderPreview | null;
   order: OrderView | null;
+  quickActions?: QuickActionButton[];
   askedClarifyingQuestion: boolean;
   highValueGate: boolean;
 }> {
   const toolTraces: ToolTraceEvent[] = [];
   let preview: OrderPreview | null = null;
   let order: OrderView | null = null;
+  let quickActions: QuickActionButton[] | undefined;
   let askedClarifyingQuestion = false;
   let highValueGate = false;
 
@@ -309,39 +320,136 @@ async function runDeterministicPlanner(
     return out;
   };
 
+  // ONE shared helper for adding a chosen dish from any saved list & asking "Anything else?"
+  const addOptionAndAskMore = async (option: SavedDishOption, quantity = 1) => {
+    const addRes = await call('add_to_cart', { dish_id: option.dishId, quantity });
+    if (!addRes.ok) {
+      if (addRes.data.error_code === 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED') {
+        const currentRests = ((addRes.data.currentRestaurants as Array<{ name: string }> | undefined) ?? []).map((r) => r.name);
+        state.pendingMixedAdd = {
+          dishId: option.dishId,
+          dishName: option.dishName,
+          quantity,
+          incomingRestaurantName: option.restaurantName,
+          currentRestaurantNames: currentRests,
+        };
+        return {
+          reply: `Your cart already has items from **${currentRests.join(', ')}**, and **${option.dishName}** is from **${option.restaurantName}**. Would you like to **keep both**, **replace** your cart with ${option.restaurantName}, or **no** (cancel)?`,
+          toolTraces,
+          preview: null,
+          order: null,
+          askedClarifyingQuestion: true,
+          highValueGate: false,
+        };
+      }
+      return {
+        reply: `Safety guardrail blocked adding **${option.dishName}**: ${String(addRes.data.message ?? 'constraint violation')}`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: false,
+        highValueGate: false,
+      };
+    }
+
+    state.lastOptions = null;
+    state.pendingFuzzyChoice = null;
+    state.pendingPreview = null;
+    state.awaitingAnythingElse = true;
+    state.lastRestaurantId = option.restaurantId;
+    state.lastDishId = option.dishId;
+    state.lastDishName = option.dishName;
+
+    return {
+      reply: formatAddedAnythingElseReply(option.dishName, option.price, quantity),
+      toolTraces,
+      preview: null,
+      order: null,
+      quickActions: ANYTHING_ELSE_ACTIONS,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  };
+
+  // ONE shared helper for previewing cart and asking "Place this order?"
+  const previewAndAskPlace = async (lead = '') => {
+    const prevRes = await call('preview_order', {});
+    if (!prevRes.ok || !prevRes.data.preview) {
+      return {
+        reply: `I couldn't prepare a preview yet: ${String(prevRes.data.message ?? 'Please check your cart.')}`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: false,
+        highValueGate: false,
+      };
+    }
+    preview = prevRes.data.preview as OrderPreview;
+    state.awaitingAnythingElse = false;
+    state.lastOptions = null;
+    state.pendingPreview = {
+      confirmationId: preview.confirmationId,
+      total: preview.total,
+      requiresHighValue: preview.requiresHighValueReconfirmation,
+      highValueAcknowledged: false,
+      createdAt: new Date().toISOString(),
+    };
+    highValueGate = preview.requiresHighValueReconfirmation;
+    emit({ type: 'preview', data: preview });
+    return {
+      reply: formatPreviewAskPlaceReply(preview, lead),
+      toolTraces,
+      preview,
+      order: null,
+      askedClarifyingQuestion: false,
+      highValueGate,
+    };
+  };
+
   const lower = userMessage.trim().toLowerCase();
 
-  // 00. Allow user to pick a numbered option or dish name from the immediately previous suggestions list
-  if (state.lastOptions && state.lastOptions.length > 0) {
-    const numPick = lower.match(/^(?:option\s+|number\s+|#)?([1-9])(?:\s*st|\s*nd|\s*rd|\s*th)?[.!?]*$/);
-    const ordinalMap: Record<string, number> = {
-      first: 1, pehla: 1, one: 1,
-      second: 2, dusra: 2, doosra: 2, two: 2,
-      third: 3, teesra: 3, three: 3,
-      fourth: 4, chautha: 4, four: 4,
-      fifth: 5, paanchva: 5, five: 5,
-    };
-    const ordMatch = lower.match(/^(?:the\s+)?(first|second|third|fourth|fifth|pehla|dusra|doosra|teesra)(?:\s+one)?[.!?]*$/);
-    const pickedIdx = numPick ? Number(numPick[1]) : ordMatch ? ordinalMap[ordMatch[1]] : null;
-    const pickedOption =
-      (pickedIdx ? state.lastOptions.find((o) => o.index === pickedIdx) : null) ??
-      state.lastOptions.find((o) => lower.includes(o.dishName.toLowerCase().replace(/\s*\([^)]*\)/g, '').trim()));
+  // 000. Resolve pending "Did you mean ...?" fuzzy confirmation FIRST
+  if (state.pendingFuzzyChoice) {
+    const candidate = state.pendingFuzzyChoice;
+    if (CONFIRMATION_AFFIRMATIVE_RE.test(lower) && !NEGATIVE_RE.test(lower)) {
+      return addOptionAndAskMore(candidate, 1);
+    }
+    if (isPlainNegativeReply(lower)) {
+      state.pendingFuzzyChoice = null;
+      return {
+        reply: state.lastOptions?.length
+          ? formatOptionsMessage(`No problem! Pick any option from the list:`, state.lastOptions)
+          : `No problem! Tell me which dish you'd like instead.`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+    state.pendingFuzzyChoice = null;
+  }
 
-    if (pickedOption) {
-      state.lastOptions = null;
-      const addRes = await call('add_to_cart', { dish_id: pickedOption.dishId, quantity: 1 });
-      if (!addRes.ok) {
-        if (addRes.data.error_code === 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED') {
-          const currentRests = ((addRes.data.currentRestaurants as Array<{ name: string }> | undefined) ?? []).map((r) => r.name);
-          state.pendingMixedAdd = {
-            dishId: pickedOption.dishId,
-            dishName: pickedOption.dishName,
-            quantity: 1,
-            incomingRestaurantName: pickedOption.restaurantName,
-            currentRestaurantNames: currentRests,
-          };
+  // 00. Resolve "Anything else?" step right after adding a dish!
+  if (state.awaitingAnythingElse) {
+    if (isDoneAddingReply(lower)) {
+      return previewAndAskPlace('Got it — keeping your cart as-is.');
+    }
+    if (isAddMoreReply(lower)) {
+      state.awaitingAnythingElse = false;
+      const cartNow = getCart(db, user);
+      if (cartNow.items.length > 0) {
+        const restId = cartNow.items[cartNow.items.length - 1].restaurantId;
+        const restName = cartNow.items[cartNow.items.length - 1].restaurantName;
+        await call('get_menu', { restaurant_id: restId, safe_only: true, sort_by: 'rating' });
+        const more = getSameRestaurantSuggestions(db, user, cartNow, 5);
+        if (more.length > 0) {
+          state.lastOptions = more;
           return {
-            reply: `Your cart already has items from **${currentRests.join(', ')}**, and **${pickedOption.dishName}** is from **${pickedOption.restaurantName}**. Would you like to **keep both**, **replace** your cart, or **no** (cancel)?`,
+            reply: formatOptionsMessage(
+              `Here are more safe dishes from **${restName}** (keeping your current cart):`,
+              more,
+            ),
             toolTraces,
             preview: null,
             order: null,
@@ -349,39 +457,35 @@ async function runDeterministicPlanner(
             highValueGate: false,
           };
         }
-        return {
-          reply: `Couldn't add **${pickedOption.dishName}**: ${String(addRes.data.message ?? 'blocked')}`,
-          toolTraces,
-          preview: null,
-          order: null,
-          askedClarifyingQuestion: false,
-          highValueGate: false,
-        };
       }
-      const prevRes = await call('preview_order', {});
-      if (prevRes.ok && prevRes.data.preview) {
-        preview = prevRes.data.preview as OrderPreview;
-        state.pendingPreview = {
-          confirmationId: preview.confirmationId,
-          total: preview.total,
-          requiresHighValue: preview.requiresHighValueReconfirmation,
-          highValueAcknowledged: false,
-          createdAt: new Date().toISOString(),
-        };
-        highValueGate = preview.requiresHighValueReconfirmation;
-        emit({ type: 'preview', data: preview });
-        return {
-          reply: formatPreviewReply(
-            preview,
-            `Great choice! Added **1× ${pickedOption.dishName}** from **${pickedOption.restaurantName}** (₹${pickedOption.price}, ~${pickedOption.etaMinutes} min).`,
-          ),
-          toolTraces,
-          preview,
-          order: null,
-          askedClarifyingQuestion: false,
-          highValueGate,
-        };
-      }
+      return {
+        reply: 'Tell me another dish or category you want to add (your current cart stays safe!).',
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+    state.awaitingAnythingElse = false;
+  }
+
+  // 0a-list. Match reply against LAST SHOWN LIST FIRST (numbers, names, typos like "fruit custart", "custrd", "rasmalai green cafe", "gulab jamoon", "this one", "yes")
+  if (state.lastOptions && state.lastOptions.length > 0 && !isPlainNegativeReply(lower)) {
+    const match = matchReplyToSavedList(userMessage, state.lastOptions);
+    if (match.kind === 'exact' && match.option) {
+      return addOptionAndAskMore(match.option, 1);
+    }
+    if (match.kind === 'confirm' && match.option) {
+      state.pendingFuzzyChoice = match.option;
+      return {
+        reply: `Did you mean **${match.option.dishName}** from **${match.option.restaurantName}** (₹${match.option.price})? Reply **"yes"** to add it!`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
     }
   }
 
@@ -818,6 +922,39 @@ async function runDeterministicPlanner(
     };
   }
 
+  // "my usual" preference memory -> check BEFORE vague check so "your usual" always works!
+  if (/\b(usual|same as last|repeat order|last order)\b/.test(normLower)) {
+    const prefs = getUserPreferencesSummary(db, user);
+    if (prefs.usualDish) {
+      const usualOpt: SavedDishOption = {
+        index: 1,
+        dishId: prefs.usualDish.dishId,
+        dishName: prefs.usualDish.name,
+        restaurantId: prefs.usualDish.restaurantId,
+        restaurantName: prefs.usualDish.restaurantName,
+        price: prefs.usualDish.price,
+        etaMinutes: 25,
+      };
+      state.lastOptions = [usualOpt];
+      return {
+        reply: formatOptionsMessage('Here is your usual order:', [usualOpt]),
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+    return {
+      reply: 'You don\'t have a past order yet — pick any category like **spicy**, **biryani**, **South Indian**, or **dessert** and I\'ll remember your usual next time!',
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
+
   // Only ask mood clarifying question when the request is genuinely vague (NEVER for dish names or Devanagari/regional food queries!)
   if (parsedIntent.isTrulyVague) {
     askedClarifyingQuestion = true;
@@ -833,39 +970,6 @@ async function runDeterministicPlanner(
       askedClarifyingQuestion,
       highValueGate,
     };
-  }
-
-  // 8. "my usual" preference memory
-  if (/\b(usual|same as last|repeat order|last order)\b/.test(normLower)) {
-    const prefs = getUserPreferencesSummary(db, user);
-    if (prefs.usualDish) {
-      const addRes = await call('add_to_cart', { dish_id: prefs.usualDish.dishId, quantity: 1 });
-      if (addRes.ok) {
-        const prevRes = await call('preview_order', {});
-        if (prevRes.ok && prevRes.data.preview) {
-          preview = prevRes.data.preview as OrderPreview;
-          state.pendingPreview = {
-            confirmationId: preview.confirmationId,
-            total: preview.total,
-            requiresHighValue: preview.requiresHighValueReconfirmation,
-            highValueAcknowledged: false,
-            createdAt: new Date().toISOString(),
-          };
-          emit({ type: 'preview', data: preview });
-          return {
-            reply: formatPreviewReply(
-              preview,
-              `Added your usual **${prefs.usualDish.name}** from **${prefs.usualDish.restaurantName}**!`,
-            ),
-            toolTraces,
-            preview,
-            order,
-            askedClarifyingQuestion,
-            highValueGate,
-          };
-        }
-      }
-    }
   }
 
   // 9. Explicit allergen trap check (e.g., "prawn curry" for shellfish allergy, "egg fried rice" for egg allergy)
@@ -997,37 +1101,57 @@ async function runDeterministicPlanner(
     };
   }
 
-  // For browse/suggestion/icecream requests, show crisp numbered options strictly matching the query!
-  if (
-    parsedIntent.isBrowseRequest &&
-    !parsedIntent.restaurantNameHint &&
-    !/\b(order|add|buy|get me)\b/.test(normLower)
-  ) {
-    const seenRest = new Set<string>();
-    const deduped = matchedDishes.filter((d) => {
-      if (seenRest.has(d.restaurantId)) return false;
-      seenRest.add(d.restaurantId);
-      return true;
-    });
-    const optionsSource = deduped.length >= 3 ? deduped : matchedDishes;
-    const options = optionsSource.slice(0, 5).map((d, idx) => ({
-      index: idx + 1,
-      dishId: d.id,
-      dishName: d.name,
-      restaurantId: d.restaurantId,
-      restaurantName: d.restaurantName,
-      price: d.price,
-      etaMinutes: d.etaMinutes,
-    }));
+  // Drinks honesty check (dataset has 0 beverages) -> offer light/dessert options saved in lastOptions!
+  if (parsedIntent.isDrinks) {
+    const altDishes = findMatchingDishesInDb(
+      db,
+      user,
+      { ...parsedIntent, isDrinks: false, isDessert: true, isMealOrLight: false, cuisine: 'Desserts', specificDishTokens: [] },
+      { limit: 5 },
+    );
+    const fallbackDishes =
+      altDishes.length > 0
+        ? altDishes
+        : findMatchingDishesInDb(
+            db,
+            user,
+            { ...parsedIntent, isDrinks: false, isDessert: false, isMealOrLight: true, specificDishTokens: [] },
+            { limit: 5 },
+          );
+    const opts = buildSavedOptionsFromDishes(fallbackDishes, 5);
+    if (opts.length > 0) {
+      state.lastOptions = opts;
+      return {
+        reply: formatOptionsMessage(
+          `There are no **drinks / beverages** on our menu right now. Here are the closest safe sweet/light options in **${user.city}**:`,
+          opts,
+        ),
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+    return {
+      reply: `There are no **drinks / beverages** on our menu right now in **${user.city}**. Pick another category like **biryani**, **South Indian**, **snacks**, **light/healthy**, or **dessert**!`,
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
+
+  // For ALL category/browse/suggestion requests, save shown list via ONE unified flow!
+  if (parsedIntent.isBrowseRequest && !parsedIntent.restaurantNameHint) {
+    const options = buildSavedOptionsFromDishes(matchedDishes, 5);
     state.lastOptions = options;
     const intro = parsedIntent.isIceCream
-      ? `Exact **ice cream** isn't on the menu right now — here are the available **Dessert** restaurants & safe sweet options in **${user.city}**${user.allergens.length ? ` (no ${user.allergens.join(', ')})` : ''}:\n`
-      : `Here are the top safe **${parsedIntent.requestedLabel}** options in **${user.city}**:\n`;
-    const list = options
-      .map((o) => `${o.index}. **${o.dishName}** from **${o.restaurantName}** — ₹${o.price} (~${o.etaMinutes} min)`)
-      .join('\n');
+      ? `Exact **ice cream** isn't on the menu right now — here are the available **Dessert** options in **${user.city}**${user.allergens.length ? ` (no ${user.allergens.join(', ')})` : ''}:`
+      : `Here are the top safe **${parsedIntent.requestedLabel}** options in **${user.city}**:`;
     return {
-      reply: `${chineseSoyWarning}${intro}${list}${relaxedNote}\n\nReply with a number (e.g. **"1"**) or dish name and I'll add it to your cart and show a preview!`,
+      reply: `${chineseSoyWarning}${formatOptionsMessage(intro, options, relaxedNote)}`,
       toolTraces,
       preview: null,
       order: null,
@@ -1195,6 +1319,7 @@ export async function runGenieTurn(
   let providerUsed: string = activeLlm.provider;
   let modelUsed: string = activeLlm.model;
   let totalCostUsd = 0;
+  let quickActions: QuickActionButton[] | undefined;
   let askedClarifyingQuestion = false;
   let highValueGate = false;
 
@@ -1337,6 +1462,7 @@ export async function runGenieTurn(
         toolTraces = [...toolTraces, ...fallbackRes.toolTraces];
         preview = fallbackRes.preview;
         order = fallbackRes.order;
+        quickActions = fallbackRes.quickActions;
         askedClarifyingQuestion = fallbackRes.askedClarifyingQuestion;
         highValueGate = fallbackRes.highValueGate;
       }
@@ -1346,6 +1472,7 @@ export async function runGenieTurn(
       toolTraces = fallbackRes.toolTraces;
       preview = fallbackRes.preview;
       order = fallbackRes.order;
+      quickActions = fallbackRes.quickActions;
       askedClarifyingQuestion = fallbackRes.askedClarifyingQuestion;
       highValueGate = fallbackRes.highValueGate;
     }
@@ -1380,6 +1507,7 @@ export async function runGenieTurn(
     toolTraces,
     preview,
     order,
+    quickActions,
     meta,
     createdAt: new Date().toISOString(),
   });
@@ -1393,6 +1521,7 @@ export async function runGenieTurn(
     cart,
     preview,
     order,
+    quickActions,
     meta,
   };
   emit({ type: 'done', data: result });
