@@ -87,9 +87,13 @@ export function createTwiggyApp(options?: {
   // Serve built React/Vite Genie Web App when present
   if (fs.existsSync(config.webDistDir)) {
     app.use(express.static(config.webDistDir));
+    app.get('/', (_req, res) => {
+      res.sendFile(path.join(config.webDistDir, 'index.html'));
+    });
     app.use((req, res, next) => {
       if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/mcp')) {
-        res.sendFile(path.join(config.webDistDir, 'index.html'));
+        const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+        res.redirect(302, `/${qs}`);
         return;
       }
       next();

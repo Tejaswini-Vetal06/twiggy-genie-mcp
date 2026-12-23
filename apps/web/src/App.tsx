@@ -166,6 +166,9 @@ export function App() {
 
   // Initial load
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.replaceState(null, '', `/${window.location.search}`);
+    }
     api.meta().then(setMeta).catch(() => {});
     const token = getStoredToken();
     if (!token) {
