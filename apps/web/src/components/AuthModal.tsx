@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ShieldCheck, X } from 'lucide-react';
+import { ShieldCheck, Terminal, X } from 'lucide-react';
 import { api } from '../api';
 import { GenieLogo } from './GenieLogo';
+import { ConnectAssistantPanel } from './McpConnectModal';
 import type { Diet, MetaInfo, UserProfile } from '../types';
 
 const DIET_OPTIONS: Array<{ value: Diet; label: string; desc: string }> = [
@@ -22,7 +23,7 @@ export function AuthModal({
   onSuccess: (token: string | null, user: UserProfile) => void;
   onClose?: () => void;
 }) {
-  const [mode, setMode] = useState<'demo' | 'signup' | 'login'>(existingUser ? 'demo' : 'demo');
+  const [mode, setMode] = useState<'demo' | 'signup' | 'login' | 'connect'>('demo');
   const [name, setName] = useState(existingUser?.name ?? 'Aarav Mehta');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,7 +90,29 @@ export function AuthModal({
         </div>
 
         <div className="px-6 py-4">
-          {!existingUser && (
+          {existingUser ? (
+            <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-[#F4EFE7] p-1 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setMode('demo')}
+                className={`rounded-lg py-1.5 transition ${
+                  mode !== 'connect' ? 'bg-white text-[#1F1915] shadow-sm' : 'text-[#7A6E63] hover:text-[#1F1915]'
+                }`}
+              >
+                Profile & Guardrails
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('connect')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${
+                  mode === 'connect' ? 'bg-white text-[#1F1915] shadow-sm' : 'text-[#7A6E63] hover:text-[#1F1915]'
+                }`}
+              >
+                <Terminal className="h-3.5 w-3.5 text-[#E0531F]" />
+                Connect AI assistant
+              </button>
+            </div>
+          ) : (
             <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-[#F4EFE7] p-1 text-xs font-semibold">
               {(['demo', 'signup', 'login'] as const).map((tab) => (
                 <button
@@ -109,6 +132,9 @@ export function AuthModal({
             </div>
           )}
 
+          {mode === 'connect' && existingUser ? (
+            <ConnectAssistantPanel publicBaseUrl={meta?.publicBaseUrl ?? 'http://localhost:3000'} compact />
+          ) : (
           <form onSubmit={submit} className="space-y-3.5">
             {mode !== 'login' && (
               <div className="grid grid-cols-2 gap-3">
@@ -258,6 +284,7 @@ export function AuthModal({
                       : 'Log In'}
             </button>
           </form>
+          )}
         </div>
       </div>
     </div>

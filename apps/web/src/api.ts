@@ -64,7 +64,11 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   meta: () => apiFetch<MetaInfo>('/api/meta'),
-  me: () => apiFetch<{ user: UserProfile }>('/api/auth/me'),
+  me: () =>
+    apiFetch<{
+      user: UserProfile;
+      tokens: Array<{ prefix: string; label: string; createdAt: string; revokedAt: string | null }>;
+    }>('/api/auth/me'),
   signup: (payload: {
     email: string;
     password: string;
@@ -86,6 +90,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ label }),
     }),
+  revokeMcpToken: (prefix: string) =>
+    apiFetch<{ ok: boolean }>(`/api/auth/tokens/${encodeURIComponent(prefix)}`, { method: 'DELETE' }),
   restaurants: (params: Record<string, string | number | boolean | undefined> = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
