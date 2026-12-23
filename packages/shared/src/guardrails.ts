@@ -272,10 +272,10 @@ export function computeOrderTotals(subtotal: number, maxDistanceKm: number, item
 }
 
 export const CONFIRMATION_AFFIRMATIVE_RE =
-  /\b(yes|yeah|yep|yup|confirm|confirmed|go ahead|place it|place order|place the order|order it|proceed|looks good|book it|do it|sure|ok|okay|haan|ha|han|kar do|kardo|theek hai|thik hai|pakka|bhej do|order kar do)\b/i;
+  /(?:\b(yes|yeah|yep|yup|confirm|confirmed|go ahead|place it|place order|place the order|order it|proceed|looks good|book it|do it|sure|ok|okay|haan|ha|han|kar do|kardo|theek hai|thik hai|pakka|bhej do|order kar do|ho|hoye|kara)\b|हाँ|हां|ठीक है|कर दो|हो|होय|करा|ಹೌದು|ಸರಿ|అవును|సరే|ஆம்|சரி)/iu;
 
 export const HIGH_VALUE_AFFIRMATIVE_RE =
   /\b(yes.*(confirm|over|above|2000|2,000|high|big|bulk|total|proceed)|i confirm|double confirm|confirmed.*(2000|2,000|high|total)|pakka.*order|haan.*pakka|yes,?\s*place)\b/i;
 
 export const NEGATIVE_RE =
-  /\b(no|nope|cancel|stop|wait|don't|dont|not yet|hold on|change|swap|remove|nahi|mat karo|ruko)\b/i;
+  /(?:\b(no|nope|cancel|stop|wait|don't|dont|not yet|hold on|change|swap|remove|nahi|mat karo|ruko|nako)\b|नहीं|नही|मत करो|नको|थांबा|ಬೇಡ|వద్దు|வேண்டாம்)/iu;

@@ -21,6 +21,8 @@ import {
   type OrderStatus,
   type OrderTimelineEntry,
   type OrderView,
+  type PaymentMethod,
+  type PaymentStatus,
   type Restaurant,
   type UserProfile,
   type VegType,
@@ -83,6 +85,9 @@ interface DbOrderRow {
   high_value_confirmed: number;
   cancel_reason: string | null;
   group_code: string | null;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
+  payment_proof_name?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -219,36 +224,67 @@ function getEffectiveFilterProfile(user: UserProfile, params?: { diet?: Diet; ve
 
 function expandQueryTerms(raw: string): string[] {
   const lowered = raw.toLowerCase().trim();
-  const hinglishMap: Record<string, string[]> = {
+  const synonymMap: Record<string, string[]> = {
     teekha: ['spicy'],
     tikha: ['spicy'],
     mirchi: ['spicy'],
     chatpata: ['chaat', 'street food', 'spicy'],
-    meetha: ['dessert', 'desserts', 'sweet', 'gulab', 'rasmalai', 'kheer'],
-    mithai: ['dessert', 'desserts', 'sweet'],
-    nashta: ['south indian', 'dosa', 'idli', 'upma', 'poha'],
+    meetha: ['dessert', 'desserts', 'sweet', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    mithai: ['dessert', 'desserts', 'sweet', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    sweet: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    sweets: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    icecream: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab', 'chikki'],
+    'ice cream': ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab', 'chikki'],
+    ice: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab'],
+    cream: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai', 'gulab'],
+    kulfi: ['dessert', 'desserts', 'custard', 'rasmalai', 'gulab'],
+    gelato: ['dessert', 'desserts', 'custard', 'brownie', 'rasmalai'],
+    sundae: ['dessert', 'desserts', 'custard', 'brownie'],
+    cake: ['dessert', 'desserts', 'brownie', 'custard'],
+    dessert: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    desserts: ['dessert', 'desserts', 'gulab', 'rasmalai', 'brownie', 'custard', 'chikki'],
+    nashta: ['south indian', 'dosa', 'idli', 'upma', 'vada'],
+    breakfast: ['south indian', 'dosa', 'idli', 'upma', 'vada', 'paratha'],
     khana: [],
     sasta: [],
     jaldi: [],
-    halka: ['light', 'healthy', 'idli', 'upma', 'salad'],
-    light: ['healthy', 'idli', 'upma', 'salad', 'soup'],
+    halka: ['light', 'healthy', 'idli', 'upma', 'salad', 'khichdi'],
+    light: ['healthy', 'idli', 'upma', 'salad', 'khichdi'],
     veg: ['veg'],
     paneer: ['paneer'],
     chicken: ['chicken'],
+    mutton: ['mutton', 'rogan'],
+    fish: ['fish', 'seafood'],
+    crab: ['crab', 'seafood'],
     biryani: ['biryani'],
-    prawn: ['prawn'],
-    chinese: ['chinese', 'noodle', 'fried rice', 'manchurian'],
-    dessert: ['dessert', 'desserts', 'sweet', 'kulfi', 'kheer', 'jamun'],
+    prawn: ['prawn', 'seafood'],
+    prawns: ['prawn', 'seafood'],
+    seafood: ['seafood', 'prawn', 'fish', 'crab'],
+    chinese: ['chinese', 'noodle', 'fried rice', 'manchurian', 'chilli paneer', 'kung pao'],
+    noodle: ['noodles', 'hakka'],
+    noodles: ['noodles', 'hakka'],
+    brownie: ['brownie'],
+    custard: ['custard'],
+    jamun: ['jamun'],
+    gulab: ['gulab'],
+    rasmalai: ['rasmalai'],
+    chikki: ['chikki'],
+    chaat: ['chaat', 'pani puri', 'bhel', 'dabeli', 'vada pav', 'pav bhaji', 'street food'],
+    snack: ['chaat', 'street food', 'samosa', 'vada pav', 'dabeli', 'bhel', 'pani puri', 'roll'],
+    snacks: ['chaat', 'street food', 'vada pav', 'dabeli', 'bhel', 'pani puri', 'roll'],
   };
+
+  const expanded = new Set<string>();
+  const phraseMatch = synonymMap[lowered];
+  if (phraseMatch) phraseMatch.forEach((m) => expanded.add(m));
 
   const tokens = lowered
     .split(/[\s,]+/)
     .map((t) => t.trim())
     .filter((t) => t.length >= 2);
-  const expanded = new Set<string>();
   for (const t of tokens) {
     expanded.add(t);
-    const mapped = hinglishMap[t];
+    const mapped = synonymMap[t];
     if (mapped) mapped.forEach((m) => expanded.add(m));
   }
   return [...expanded];
@@ -663,7 +699,7 @@ export function addToCart(
   user: UserProfile,
   dishId: string,
   quantity = 1,
-  options: { mode?: 'add' | 'set'; notes?: string } = {},
+  options: { mode?: 'add' | 'set'; notes?: string; allowMixedRestaurants?: boolean } = {},
 ): CartSummary {
   const mode = options.mode ?? 'add';
   const normalizedQty = Math.round(Number(quantity));
@@ -730,6 +766,36 @@ export function addToCart(
         safeAlternatives: cityAlternatives,
       },
     );
+  }
+
+  // GUARDRAIL 4: Ask before mixing dishes from multiple restaurants in one cart
+  if (!options.allowMixedRestaurants) {
+    const existingRests = db
+      .prepare(`
+        SELECT DISTINCT r.id, r.name
+        FROM cart_items c
+        JOIN dishes d ON d.id = c.dish_id
+        JOIN restaurants r ON r.id = d.restaurant_id
+        WHERE c.user_id = ?
+      `)
+      .all(user.id) as unknown as Array<{ id: string; name: string }>;
+
+    const hasOtherRestaurant = existingRests.some((r) => r.id !== row.restaurant_id);
+    if (hasOtherRestaurant) {
+      throw new CommerceError(
+        'MIXED_RESTAURANT_CONFIRMATION_REQUIRED',
+        `Your cart already has items from ${existingRests.map((r) => r.name).join(', ')}. Adding '${dish.name}' from ${row.r_name} will mix multiple restaurants. Ask the user whether to keep both (allow_mixed_restaurants: true) or replace the cart.`,
+        409,
+        {
+          dishId: dish.id,
+          dishName: dish.name,
+          quantity: normalizedQty,
+          incomingRestaurantId: row.restaurant_id,
+          incomingRestaurantName: row.r_name,
+          currentRestaurants: existingRests,
+        },
+      );
+    }
   }
 
   const now = new Date().toISOString();
@@ -912,6 +978,9 @@ function mapOrderRow(row: DbOrderRow): OrderView {
     highValueConfirmed: row.high_value_confirmed === 1,
     cancelReason: row.cancel_reason,
     groupCode: row.group_code,
+    paymentMethod: row.payment_method ?? 'COD',
+    paymentStatus: row.payment_status ?? 'COD_PENDING',
+    paymentProofName: row.payment_proof_name ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -925,6 +994,8 @@ export function placeOrder(
     highValueConfirmed?: boolean;
     deliveryAddress?: string;
     groupCode?: string;
+    paymentMethod?: PaymentMethod;
+    paymentProofName?: string | null;
   },
 ): OrderView {
   if (!input.confirmationId || typeof input.confirmationId !== 'string' || !input.confirmationId.trim()) {
@@ -1044,11 +1115,25 @@ export function placeOrder(
     const now = new Date().toISOString();
     const orderId = generateOpaqueId('ORD', 4).toUpperCase();
     const restaurantNames = [...new Set(cart.items.map((i) => i.restaurantName))];
+    const paymentMethod: PaymentMethod =
+      input.paymentMethod === 'UPI' || input.paymentMethod === 'CARD' || input.paymentMethod === 'PLUXEE'
+        ? input.paymentMethod
+        : 'COD';
+    const paymentStatus: PaymentStatus =
+      paymentMethod === 'UPI'
+        ? 'UNVERIFIED_DEMO'
+        : paymentMethod === 'CARD' || paymentMethod === 'PLUXEE'
+          ? 'DEMO_PAID'
+          : 'COD_PENDING';
+    const safeProofName =
+      paymentMethod === 'UPI' && input.paymentProofName
+        ? sanitizeUntrustedText(input.paymentProofName).cleanText.slice(0, 80)
+        : null;
     const timeline: OrderTimelineEntry[] = [
       {
         status: 'PLACED',
         at: now,
-        note: `Order placed with ${restaurantNames.join(', ')} (${cart.itemCount} item${cart.itemCount > 1 ? 's' : ''}).`,
+        note: `Order placed with ${restaurantNames.join(', ')} (${cart.itemCount} item${cart.itemCount > 1 ? 's' : ''}) · Payment: ${paymentMethod}${paymentStatus === 'UNVERIFIED_DEMO' ? ' (Unverified demo)' : paymentStatus === 'DEMO_PAID' ? ' (Demo)' : ''}.`,
       },
     ];
 
@@ -1057,8 +1142,9 @@ export function placeOrder(
       INSERT INTO orders (
         id, user_id, status, items_json, subtotal, delivery_fee, gst, total,
         estimated_eta_minutes, delivery_address, restaurant_names_json, timeline_json,
-        high_value_confirmed, group_code, created_at, updated_at
-      ) VALUES (?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        high_value_confirmed, group_code, payment_method, payment_status, payment_proof_name,
+        created_at, updated_at
+      ) VALUES (?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       orderId,
       user.id,
@@ -1073,6 +1159,9 @@ export function placeOrder(
       JSON.stringify(timeline),
       cart.total > HIGH_VALUE_THRESHOLD_INR ? 1 : 0,
       input.groupCode ?? null,
+      paymentMethod,
+      paymentStatus,
+      safeProofName,
       now,
       now,
     );

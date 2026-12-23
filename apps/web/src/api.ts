@@ -33,6 +33,18 @@ export function setStoredSessionId(id: string | null): void {
   else localStorage.removeItem(SESSION_KEY);
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code?: string,
+    public status?: number,
+    public data?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers ?? {});
@@ -43,16 +55,20 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
   const res = await fetch(path, { ...init, headers });
-  const data = (await res.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & Record<string, unknown> & { message?: string; error?: string };
   if (!res.ok) {
-    throw new Error(data.message || data.error || `Request failed (${res.status})`);
+    throw new ApiError(data.message || data.error || `Request failed (${res.status})`, data.error, res.status, data);
   }
   return data;
 }
 
 export const api = {
   meta: () => apiFetch<MetaInfo>('/api/meta'),
-  me: () => apiFetch<{ user: UserProfile }>('/api/auth/me'),
+  me: () =>
+    apiFetch<{
+      user: UserProfile;
+      tokens: Array<{ prefix: string; label: string; createdAt: string; revokedAt: string | null }>;
+    }>('/api/auth/me'),
   signup: (payload: {
     email: string;
     password: string;
@@ -74,6 +90,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ label }),
     }),
+  revokeMcpToken: (prefix: string) =>
+    apiFetch<{ ok: boolean }>(`/api/auth/tokens/${encodeURIComponent(prefix)}`, { method: 'DELETE' }),
   restaurants: (params: Record<string, string | number | boolean | undefined> = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
@@ -86,10 +104,10 @@ export const api = {
       `/api/restaurants/${encodeURIComponent(restaurantId)}/menu`,
     ),
   cart: () => apiFetch<{ cart: CartSummary }>('/api/cart'),
-  addToCart: (dishId: string, quantity = 1, mode: 'add' | 'set' = 'add') =>
+  addToCart: (dishId: string, quantity = 1, mode: 'add' | 'set' = 'add', allowMixedRestaurants = false) =>
     apiFetch<{ cart: CartSummary }>('/api/cart/items', {
       method: 'POST',
-      body: JSON.stringify({ dish_id: dishId, quantity, mode }),
+      body: JSON.stringify({ dish_id: dishId, quantity, mode, allow_mixed_restaurants: allowMixedRestaurants }),
     }),
   updateCartQty: (dishId: string, quantity: number) =>
     apiFetch<{ cart: CartSummary }>(`/api/cart/items/${encodeURIComponent(dishId)}`, {
@@ -101,10 +119,20 @@ export const api = {
   clearCart: () => apiFetch<{ cart: CartSummary }>('/api/cart', { method: 'DELETE' }),
   previewOrder: () =>
     apiFetch<{ preview: OrderPreview; confirmation_id: string }>('/api/orders/preview', { method: 'POST', body: '{}' }),
-  placeOrder: (confirmationId: string, highValueConfirmed = false) =>
+  placeOrder: (
+    confirmationId: string,
+    highValueConfirmed = false,
+    paymentMethod: 'COD' | 'UPI' | 'CARD' | 'PLUXEE' = 'COD',
+    paymentProofName?: string,
+  ) =>
     apiFetch<{ order: OrderView }>('/api/orders', {
       method: 'POST',
-      body: JSON.stringify({ confirmation_id: confirmationId, high_value_confirmed: highValueConfirmed }),
+      body: JSON.stringify({
+        confirmation_id: confirmationId,
+        high_value_confirmed: highValueConfirmed,
+        payment_method: paymentMethod,
+        payment_proof_name: paymentProofName,
+      }),
     }),
   orders: () => apiFetch<{ orders: OrderView[] }>('/api/orders'),
   cancelOrder: (orderId: string, reason = 'Cancelled from UI') =>
@@ -148,6 +176,17 @@ export interface ChatStreamCallbacks {
     cart: CartSummary;
     preview: OrderPreview | null;
     order: OrderView | null;
+    quickActions?: Array<{ label: string; value: string }>;
+    options?: Array<{
+      index: number;
+      dishId: string;
+      dishName: string;
+      restaurantId: string;
+      restaurantName: string;
+      price: number;
+      etaMinutes: number;
+      spiceLevel?: number;
+    }>;
     meta: { provider: string; model: string; latencyMs: number; toolCalls: number; estimatedCostUsd: number; highValueGate?: boolean };
   }) => void;
   onError?: (msg: string) => void;
@@ -157,6 +196,7 @@ export async function streamGenieChat(
   message: string,
   sessionId: string | null,
   callbacks: ChatStreamCallbacks,
+  language = 'en',
 ): Promise<void> {
   const token = getStoredToken();
   const res = await fetch('/api/chat', {
@@ -166,7 +206,7 @@ export async function streamGenieChat(
       Accept: 'text/event-stream',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ message, sessionId: sessionId ?? undefined, stream: true }),
+    body: JSON.stringify({ message, sessionId: sessionId ?? undefined, language, stream: true }),
   });
 
   if (!res.ok || !res.body) {

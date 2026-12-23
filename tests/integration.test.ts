@@ -93,6 +93,15 @@ test('MCP server exposes all 8 required tools and preserves dataset IDs (R001, D
       'cancel_order',
     ]) {
       assert.ok(names.includes(required), `Missing MCP tool: ${required}`);
+      const toolDef = listed.tools.find((t) => t.name === required);
+      assert.ok(toolDef?.inputSchema && toolDef.inputSchema.type === 'object', `${required} missing typed inputSchema`);
+      assert.ok(
+        toolDef?.outputSchema &&
+          toolDef.outputSchema.type === 'object' &&
+          toolDef.outputSchema.properties &&
+          Object.keys(toolDef.outputSchema.properties).length > 0,
+        `${required} missing typed outputSchema`,
+      );
     }
 
     const menuRes = parseToolPayload((await mcp.client.callTool({ name: 'get_menu', arguments: { restaurant_id: 'R001' } })) as never);
@@ -276,16 +285,29 @@ test('Genie multi-turn flow and Group Order shared link work end to end', async 
   ).json()) as { cart: { itemCount: number } };
   assert.equal(t3.cart.itemCount, 2);
 
-  // Turn 4: Confirm "yes" -> places order
+  // Turn 4: Confirm "yes" -> enters payment stage (does NOT place yet without payment choice!)
   const t4 = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ message: 'yes', sessionId: t1.sessionId, stream: false }),
     })
-  ).json()) as { order: { id: string; status: string } | null };
-  assert.ok(t4.order, 'Expected placed order after yes');
-  assert.equal(t4.order!.status, 'PLACED');
+  ).json()) as { order: unknown; meta: { stage: string }; quickActions?: Array<{ label: string }> };
+  assert.equal(t4.order, null, 'Must ask for payment choice before placing order');
+  assert.equal(t4.meta.stage, 'payment');
+  assert.ok(t4.quickActions?.some((a) => a.label === 'COD'));
+
+  // Turn 5: Choose payment "COD" -> places order!
+  const t5 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'COD', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string; status: string } | null; meta: { stage: string } };
+  assert.ok(t5.order, 'Expected placed order after choosing payment');
+  assert.equal(t5.order!.status, 'PLACED');
+  assert.equal(t5.meta.stage, 'placed');
 
   // Group order flow
   const grpCreate = (await (
@@ -304,4 +326,498 @@ test('Genie multi-turn flow and Group Order shared link work end to end', async 
   ).json()) as { group: { items: Array<{ participantName: string }> } };
   assert.equal(grpAdd.group.items.length, 1);
   assert.equal(grpAdd.group.items[0].participantName, 'Riya');
+});
+
+test('Genie handles "no gulab jamun" (removes only that item) and plain "no" (keeps cart, cancels confirm, never resets chat)', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+
+  // Seed cart with two items: Idli Sambar (D0005) + Gulab Jamun (Regular) (D0157)
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ dish_id: 'D0005', quantity: 1 }),
+  });
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ dish_id: 'D0157', quantity: 1, allow_mixed_restaurants: true }),
+  });
+
+  // Start chat & say "no gulab jamun"
+  const r1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'no gulab jamun', stream: false }),
+    })
+  ).json()) as {
+    sessionId: string;
+    reply: string;
+    cart: { items: Array<{ dishId: string; name: string }> };
+    preview: { confirmationId: string } | null;
+    order: unknown;
+  };
+  assert.equal(r1.order, null);
+  assert.equal(r1.cart.items.length, 1, 'Should remove only Gulab Jamun and keep Idli Sambar');
+  assert.equal(r1.cart.items[0].dishId, 'D0005');
+  assert.ok(r1.preview, 'Should refresh preview for remaining item');
+  assert.match(r1.reply, /Gulab Jamun/i);
+
+  // Now say plain "no" -> cancel confirmation ONLY, keep cart, ask what to change, keep same sessionId
+  const r2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'no', sessionId: r1.sessionId, stream: false }),
+    })
+  ).json()) as {
+    sessionId: string;
+    reply: string;
+    cart: { items: Array<{ dishId: string }> };
+    preview: unknown;
+    order: unknown;
+    meta: { askedClarifyingQuestion: boolean };
+  };
+  assert.equal(r2.sessionId, r1.sessionId, 'Must never reset chat session');
+  assert.equal(r2.preview, null, 'Pending confirmation should be cleared');
+  assert.equal(r2.order, null, 'Order must not be placed');
+  assert.equal(r2.cart.items.length, 1, 'Cart must remain intact after plain no');
+  assert.equal(r2.cart.items[0].dishId, 'D0005');
+  assert.equal(r2.meta.askedClarifyingQuestion, true);
+  assert.match(r2.reply, /change/i);
+
+  // History should preserve all messages (never wiped)
+  const hist = (await (
+    await fetch(`${baseUrl}/api/chat/history/${r1.sessionId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  ).json()) as { messages: unknown[] };
+  assert.equal(hist.messages.length, 4);
+});
+
+test('Mixed restaurants in one cart require explicit confirmation on MCP', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+  const mcp = await openMcpClient(token);
+  try {
+    // First dish from R001
+    const first = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0005', quantity: 1 } })) as never);
+    assert.equal(first.isError, false);
+
+    // Second dish from R007 without allow_mixed_restaurants -> BLOCKED (asks first!)
+    const mixedBlocked = parseToolPayload((await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0157', quantity: 1 } })) as never);
+    assert.equal(mixedBlocked.isError, true);
+    assert.equal(mixedBlocked.data.error_code, 'MIXED_RESTAURANT_CONFIRMATION_REQUIRED');
+
+    // Explicitly confirmed allow_mixed_restaurants=true -> ALLOWED
+    const mixedAllowed = parseToolPayload(
+      (await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0157', quantity: 1, allow_mixed_restaurants: true } })) as never,
+    );
+    assert.equal(mixedAllowed.isError, false);
+    const cart = mixedAllowed.data.cart as { restaurantIds: string[]; itemCount: number };
+    assert.equal(cart.restaurantIds.length, 2);
+    assert.equal(cart.itemCount, 2);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('Demo payment supports UPI (Unverified demo), Card, Pluxee, and MCP defaults to COD', async () => {
+  // 1. MCP order defaults to COD without changing MCP schemas
+  const mcpUser = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+  const mcp = await openMcpClient(mcpUser.token);
+  try {
+    await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0005', quantity: 1 } });
+    const prev = parseToolPayload((await mcp.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    const placed = parseToolPayload(
+      (await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: String(prev.data.confirmation_id) } })) as never,
+    );
+    assert.equal(placed.isError, false);
+    const orderId = String(placed.data.order_id);
+    const restCheck = (await (
+      await fetch(`${baseUrl}/api/orders/${orderId}`, { headers: { Authorization: `Bearer ${mcpUser.token}` } })
+    ).json()) as { order: { paymentMethod: string; paymentStatus: string } };
+    assert.equal(restCheck.order.paymentMethod, 'COD');
+    assert.equal(restCheck.order.paymentStatus, 'COD_PENDING');
+  } finally {
+    await mcp.close();
+  }
+
+  // 2. REST UPI screenshot marks order UNVERIFIED_DEMO
+  const upiUser = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upiUser.token}` },
+    body: JSON.stringify({ dish_id: 'D0005', quantity: 1 }),
+  });
+  const pv = (await (
+    await fetch(`${baseUrl}/api/orders/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upiUser.token}` },
+      body: '{}',
+    })
+  ).json()) as { confirmation_id: string };
+  const upiOrd = (await (
+    await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upiUser.token}` },
+      body: JSON.stringify({
+        confirmation_id: pv.confirmation_id,
+        payment_method: 'UPI',
+        payment_proof_name: 'gpay_receipt.png',
+      }),
+    })
+  ).json()) as { order: { paymentMethod: string; paymentStatus: string; paymentProofName: string } };
+  assert.equal(upiOrd.order.paymentMethod, 'UPI');
+  assert.equal(upiOrd.order.paymentStatus, 'UNVERIFIED_DEMO');
+  assert.equal(upiOrd.order.paymentProofName, 'gpay_receipt.png');
+});
+
+test('Query accuracy: "icecream" returns Dessert options only (never out-of-query food) and supports numbered selection', async () => {
+  // Bengaluru HAS Dessert restaurants
+  const blr = await mintToken({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
+  const r1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
+      body: JSON.stringify({ message: 'icecream', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string; cart: { items: unknown[] } };
+
+  assert.equal(r1.cart.items.length, 0, 'Should show options first instead of blindly adding');
+  assert.match(r1.reply, /dessert|gulab jamun|rasmalai|brownie|custard/i);
+  assert.doesNotMatch(r1.reply, /what kind of mood/i, 'Must NOT treat icecream as vague');
+
+  // Selecting option "1" adds that exact dessert option and asks "Anything else?" with Add more / Checkout
+  const r2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
+      body: JSON.stringify({ message: '1', sessionId: r1.sessionId, stream: false }),
+    })
+  ).json()) as {
+    reply: string;
+    cart: { items: Array<{ name: string }> };
+    quickActions?: Array<{ label: string; value: string }>;
+  };
+  assert.equal(r2.cart.items.length, 1);
+  assert.match(r2.reply, /Anything else\?/i);
+  assert.ok(r2.quickActions?.some((a) => a.label === 'Add more'));
+  assert.ok(r2.quickActions?.some((a) => a.label === 'Checkout'));
+
+  // Saying "no" / "checkout" previews without clearing the cart and asks "Place this order?"
+  const r2b = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${blr.token}` },
+      body: JSON.stringify({ message: 'no', sessionId: r1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; preview: { confirmationId: string } | null; cart: { items: unknown[] } };
+  assert.equal(r2b.cart.items.length, 1);
+  assert.ok(r2b.preview, 'Expected order preview after saying no to Anything else?');
+  assert.match(r2b.reply, /Place this order\?/i);
+
+  // Mumbai has NO Desserts cuisine restaurants -> must NOT dump random biryani/chaat
+  const bom = await mintToken({ diet: 'veg', allergens: [], city: 'Mumbai', budget: 500 });
+  const r3 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bom.token}` },
+      body: JSON.stringify({ message: 'icecream', stream: false }),
+    })
+  ).json()) as { reply: string; cart: { items: unknown[] } };
+  assert.equal(r3.cart.items.length, 0);
+  assert.match(r3.reply, /no open.*ice cream|dessert/i);
+});
+
+test('Query accuracy: exact dish matching, typos, Devanagari, and Jain lunch never pick wrong dishes or desserts', async () => {
+  // 1a. "biryani" in Bengaluru (0 Biryani dishes in dataset!) -> MUST NOT lie and add Rasmalai from Biryani Express 31!
+  const u1 = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const biryBlr = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1.token}` },
+      body: JSON.stringify({ message: 'biryani', stream: false }),
+    })
+  ).json()) as { reply: string; cart: { items: Array<{ name: string }> } };
+  assert.equal(biryBlr.cart.items.length, 0, 'Must never add Rasmalai when user asks for biryani in Bengaluru');
+  assert.match(biryBlr.reply, /biryani.*isn't available|no open.*biryani/i);
+
+  // 1b. "biryani" in Mumbai -> shows Biryani dish list (never asks mood), pick "1" adds real Biryani dish!
+  const u1b = await mintToken({ diet: 'veg', allergens: [], city: 'Mumbai', budget: 500 });
+  const biryBomList = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1b.token}` },
+      body: JSON.stringify({ message: 'biryani', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(biryBomList.reply, /1\.\s\*\*.*biryani/i);
+  const biryBom = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1b.token}` },
+      body: JSON.stringify({ message: '1', sessionId: biryBomList.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; cart: { items: Array<{ name: string }> } };
+  assert.equal(biryBom.cart.items.length, 1);
+  assert.match(biryBom.cart.items[0].name, /biryani/i);
+  assert.match(biryBom.reply, /Anything else\?/i);
+
+  // 2. "order 10 paneer biruyani" (typo + explicit bulk) in Hyderabad -> 10x Paneer Biryani, NOT Paneer Butter Masala, >2000 gate!
+  const u2 = await mintToken({ diet: 'veg', allergens: [], city: 'Hyderabad', budget: 500 });
+  const typo = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u2.token}` },
+      body: JSON.stringify({ message: 'order 10 paneer biruyani', stream: false }),
+    })
+  ).json()) as { cart: { items: Array<{ name: string; quantity: number }>; requiresHighValueReconfirmation: boolean } };
+  assert.equal(typo.cart.items.length, 1);
+  assert.match(typo.cart.items[0].name, /paneer biryani/i);
+  assert.equal(typo.cart.items[0].quantity, 10);
+  assert.equal(typo.cart.requiresHighValueReconfirmation, true);
+
+  // 3. "jeera rice" in Bengaluru -> shows Jeera Rice list, pick "1" adds Jeera Rice
+  const u3 = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const jrList = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u3.token}` },
+      body: JSON.stringify({ message: 'jeera rice', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(jrList.reply, /jeera rice/i);
+  const jr = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u3.token}` },
+      body: JSON.stringify({ message: '1', sessionId: jrList.sessionId, stream: false }),
+    })
+  ).json()) as { cart: { items: Array<{ name: string }> } };
+  assert.match(jr.cart.items[0].name, /jeera rice/i);
+
+  // 4. "medu vada" in Bengaluru -> shows Medu Vada list (never vague!), pick "1" adds Medu Vada
+  const u4 = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const mvList = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u4.token}` },
+      body: JSON.stringify({ message: 'medu vada', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(mvList.reply, /medu vada/i);
+  const mv = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u4.token}` },
+      body: JSON.stringify({ message: '1', sessionId: mvList.sessionId, stream: false }),
+    })
+  ).json()) as { cart: { items: Array<{ name: string }> } };
+  assert.match(mv.cart.items[0].name, /medu vada/i);
+
+  // 5. Devanagari Hindi: "ऑफिस के लिए 10 पनीर बिरयानी" in Chennai -> shows Paneer Biryani (never vague!)
+  const u5 = await mintToken({ diet: 'veg', allergens: [], city: 'Chennai', budget: 500 });
+  const hi = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u5.token}` },
+      body: JSON.stringify({ message: 'ऑफिस के लिए 10 पनीर बिरयानी', stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(hi.reply, /paneer biryani/i);
+
+  // 6. Pune Jain "Halka Jain lunch chahiye" -> shows real Jain savory dishes (NO desserts!)
+  const u6 = await mintToken({ diet: 'jain', allergens: [], city: 'Pune', budget: 500 });
+  const jainLunchList = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u6.token}` },
+      body: JSON.stringify({ message: 'Halka Jain lunch chahiye', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string };
+  assert.match(jainLunchList.reply, /1\.\s\*\*/);
+  assert.doesNotMatch(jainLunchList.reply, /rasmalai|gulab jamun|brownie|custard|chikki/i);
+  const jainLunch = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u6.token}` },
+      body: JSON.stringify({ message: '1', sessionId: jainLunchList.sessionId, stream: false }),
+    })
+  ).json()) as { cart: { items: Array<{ name: string; jainFriendly: boolean }> } };
+  assert.equal(jainLunch.cart.items[0].jainFriendly, true);
+});
+
+test('Genie Rules 1-7: stage pipeline, dislikes memory, >₹2000 cart-change reset, payment gate, track gate, non-repeat & tool failures', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+
+  // Rule 6: Tracking before any order exists must NOT call track_order
+  const earlyTrack = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'track my order', stream: false }),
+    })
+  ).json()) as { reply: string; toolTraces: Array<{ toolName: string }>; order: unknown };
+  assert.equal(earlyTrack.order, null);
+  assert.ok(!earlyTrack.toolTraces.some((t) => t.toolName === 'track_order'));
+  assert.match(earlyTrack.reply, /don't have a placed order yet/i);
+
+  // Rule 7: Never emit identical reply verbatim twice in a row
+  const v1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'something nice', sessionId: earlyTrack.reply ? undefined : undefined, stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string };
+  const v2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'something nice', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.notEqual(v1.reply, v2.reply, 'Must never repeat the exact same reply verbatim twice in a row');
+
+  // Rule 2: Disliking an item ensures it is NEVER suggested again this session
+  const d1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'I dislike Rasmalai', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(d1.reply, /never suggest it again/i);
+  const d2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'dessert', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { options?: Array<{ dishName: string }> };
+  assert.ok(d2.options && d2.options.length > 0);
+  assert.ok(!d2.options!.some((o) => /rasmalai/i.test(o.dishName)), 'Disliked Rasmalai must never be suggested again');
+
+  // Rule 3: Picking an item shows exact code-calculated items & total
+  const addTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: '1', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; cart: { total: number }; meta: { stage: string } };
+  assert.equal(addTurn.meta.stage, 'cart');
+  assert.ok(addTurn.reply.includes(`Total: ₹${addTurn.cart.total}`), 'Must show code-calculated total after cart change');
+
+  // Rule 4: >₹2,000 asks for extra confirmation, and modifying cart invalidates it so it asks AGAIN!
+  const hvUser = await mintToken({ diet: 'veg', allergens: [], city: 'Hyderabad', budget: 500 });
+  const hv1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'order 10 paneer biryani', stream: false }),
+    })
+  ).json()) as { sessionId: string; meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hv1.meta.stage, 'confirm');
+  assert.equal(hv1.meta.highValueGate, true);
+
+  // First "yes" asks for extra confirmation
+  const hvYes1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hvYes1.meta.highValueGate, true);
+  assert.match(hvYes1.reply, /2,?000/);
+
+  // Second "yes" passes extra confirm -> moves to payment stage
+  const hvYes2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes, I confirm', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { meta: { stage: string } };
+  assert.equal(hvYes2.meta.stage, 'payment');
+
+  // Change cart afterwards ("make it 11") -> MUST reset high-value confirmation & ask again!
+  const hvMod = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'make it 11', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hvMod.meta.stage, 'confirm');
+  assert.equal(hvMod.meta.highValueGate, true);
+
+  // Saying "yes" once again must ask for extra confirmation again!
+  const hvReAsk = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hvReAsk.meta.highValueGate, true);
+  assert.equal(hvReAsk.meta.stage, 'confirm');
+
+  // Rule 5: Invalid payment method rejected with 400 on REST API
+  const badPay = await fetch(`${baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+    body: JSON.stringify({ confirmation_id: 'cfm_invalid', payment_method: 'BITCOIN' }),
+  });
+  assert.equal(badPay.status, 400);
+
+  // Rule 5 + Rule 1 + Rule 6: Confirm twice -> payment -> placed -> tracking
+  await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+    body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+  });
+  const payAttemptYes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { order: unknown; meta: { stage: string }; reply: string };
+  assert.equal(payAttemptYes.order, null, 'Plain yes in payment stage must NOT place without choosing payment');
+  assert.equal(payAttemptYes.meta.stage, 'payment');
+
+  const placedRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'UPI', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string } | null; meta: { stage: string } };
+  assert.ok(placedRes.order);
+  assert.equal(placedRes.meta.stage, 'placed');
+
+  const trackRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'track my order', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string } | null; meta: { stage: string } };
+  assert.equal(trackRes.order?.id, placedRes.order!.id);
+  assert.equal(trackRes.meta.stage, 'tracking');
+
+  // Delhi "10 paneer biryani" -> offers clickable local Delhi paneer options instead of un-orderable other-city list
+  const delhiUser = await mintToken({ diet: 'veg', allergens: ['peanut'], city: 'Delhi', budget: 500 });
+  const delRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${delhiUser.token}` },
+      body: JSON.stringify({ message: '10 paneer biryani', stream: false }),
+    })
+  ).json()) as { reply: string; options?: Array<{ dishName: string }>; meta: { highValueGate: boolean } };
+  assert.ok(delRes.options && delRes.options.length > 0, 'Should return clickable local Delhi alternatives');
+  assert.ok(delRes.options!.some((o) => /paneer/i.test(o.dishName)));
+  assert.equal(delRes.meta.highValueGate, true);
 });

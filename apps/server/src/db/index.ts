@@ -131,6 +131,9 @@ export function initSchema(db: DatabaseSync): void {
       high_value_confirmed INTEGER NOT NULL DEFAULT 0,
       cancel_reason TEXT,
       group_code TEXT,
+      payment_method TEXT NOT NULL DEFAULT 'COD',
+      payment_status TEXT NOT NULL DEFAULT 'COD_PENDING',
+      payment_proof_name TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -172,6 +175,19 @@ export function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_group_items_code ON group_order_items(group_code);
   `);
+
+  // Idempotent migration for existing databases created before demo payment columns
+  const cols = db.prepare(`PRAGMA table_info(orders)`).all() as unknown as Array<{ name: string }>;
+  const colNames = new Set(cols.map((c) => c.name));
+  if (!colNames.has('payment_method')) {
+    db.exec(`ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'COD'`);
+  }
+  if (!colNames.has('payment_status')) {
+    db.exec(`ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'COD_PENDING'`);
+  }
+  if (!colNames.has('payment_proof_name')) {
+    db.exec(`ALTER TABLE orders ADD COLUMN payment_proof_name TEXT`);
+  }
 }
 
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {

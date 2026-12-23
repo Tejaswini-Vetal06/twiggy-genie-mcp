@@ -97,7 +97,8 @@ export function createCommerceRouter(db: DatabaseSync): Router {
       const quantity = req.body?.quantity ?? 1;
       const mode = req.body?.mode === 'set' ? 'set' : 'add';
       const notes = typeof req.body?.notes === 'string' ? req.body.notes : undefined;
-      const cart = addToCart(db, req.user!, dishId, Number(quantity), { mode, notes });
+      const allowMixedRestaurants = Boolean(req.body?.allow_mixed_restaurants ?? req.body?.allowMixedRestaurants);
+      const cart = addToCart(db, req.user!, dishId, Number(quantity), { mode, notes, allowMixedRestaurants });
       res.status(201).json({ cart });
     } catch (err) {
       handleErr(res, err);
@@ -147,10 +148,25 @@ export function createCommerceRouter(db: DatabaseSync): Router {
 
   router.post('/orders', auth, (req: AuthedRequest, res) => {
     try {
+      const rawMethod = String(req.body?.payment_method ?? req.body?.paymentMethod ?? 'COD').toUpperCase();
+      if (!['COD', 'UPI', 'CARD', 'PLUXEE'].includes(rawMethod)) {
+        res.status(400).json({
+          error: 'INVALID_PAYMENT_METHOD',
+          message: `Unsupported payment method '${rawMethod}'. Choose one of: UPI, COD, CARD, PLUXEE.`,
+        });
+        return;
+      }
+      const paymentMethod = rawMethod as 'COD' | 'UPI' | 'CARD' | 'PLUXEE';
+      const paymentProofName =
+        typeof req.body?.payment_proof_name === 'string'
+          ? req.body.payment_proof_name.slice(0, 80)
+          : undefined;
       const order = placeOrder(db, req.user!, {
         confirmationId: String(req.body?.confirmation_id ?? req.body?.confirmationId ?? ''),
         highValueConfirmed: Boolean(req.body?.high_value_confirmed ?? req.body?.highValueConfirmed),
         deliveryAddress: typeof req.body?.delivery_address === 'string' ? req.body.delivery_address : undefined,
+        paymentMethod,
+        paymentProofName,
       });
       res.status(201).json({ order });
     } catch (err) {

@@ -110,6 +110,9 @@ export interface OrderPreview extends CartSummary {
   warnings: string[];
 }
 
+export type PaymentMethod = 'COD' | 'UPI' | 'CARD' | 'PLUXEE';
+export type PaymentStatus = 'COD_PENDING' | 'UNVERIFIED_DEMO' | 'DEMO_PAID';
+
 export interface OrderView {
   id: string;
   userId: string;
@@ -127,6 +130,9 @@ export interface OrderView {
   canCancel: boolean;
   highValueConfirmed: boolean;
   cancelReason?: string | null;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  paymentProofName?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -143,6 +149,22 @@ export interface ToolTraceEvent {
   durationMs: number;
 }
 
+export interface QuickActionButton {
+  label: string;
+  value: string;
+}
+
+export interface SavedDishOption {
+  index: number;
+  dishId: string;
+  dishName: string;
+  restaurantId: string;
+  restaurantName: string;
+  price: number;
+  etaMinutes: number;
+  spiceLevel?: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -150,6 +172,8 @@ export interface ChatMessage {
   toolTraces?: ToolTraceEvent[];
   preview?: OrderPreview | null;
   order?: OrderView | null;
+  quickActions?: QuickActionButton[];
+  options?: SavedDishOption[];
   meta?: {
     provider?: string;
     model?: string;
