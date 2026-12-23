@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   CloudSun,
+  Code2,
   History,
   LogOut,
   Mic,
@@ -106,6 +107,7 @@ export function App() {
   const [sending, setSending] = useState(false);
   const [statusLine, setStatusLine] = useState('');
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
+  const [developerView, setDeveloperView] = useState(false);
   const [trackedOrderIds, setTrackedOrderIds] = useState<string[]>([]);
   const [mixedPrompt, setMixedPrompt] = useState<{
     dishId: string;
@@ -613,6 +615,19 @@ export function App() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                onClick={() => setDeveloperView((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                  developerView
+                    ? 'border-[#1F1915] bg-[#1F1915] text-[#FAF7F2]'
+                    : 'border-[#EAE1D5] bg-white text-[#5E5247] hover:border-[#C2B6A6]'
+                }`}
+                title="Show or hide raw JSON tool payloads"
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Developer view</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => voice.setTtsEnabled((v) => !v)}
                 className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                   voice.ttsEnabled
@@ -684,7 +699,9 @@ export function App() {
                     </div>
                   ) : (
                     <div className="w-full max-w-[92%]">
-                      {msg.toolTraces && msg.toolTraces.length > 0 && <ToolTraceList traces={msg.toolTraces} />}
+                      {msg.toolTraces && msg.toolTraces.length > 0 && (
+                        <ToolTraceList traces={msg.toolTraces} developerView={developerView} />
+                      )}
 
                       <div className="rounded-2xl rounded-tl-sm border border-[#EAE1D5] bg-white px-4 py-3 text-[13px] leading-relaxed text-[#2C241E] shadow-xs">
                         {msg.content ? (
