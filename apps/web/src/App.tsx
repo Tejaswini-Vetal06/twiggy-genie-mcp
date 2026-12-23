@@ -35,7 +35,7 @@ import { GroupOrderModal } from './components/GroupOrderModal';
 import { GenieLogo } from './components/GenieLogo';
 import { McpConnectModal } from './components/McpConnectModal';
 import { MenuBrowser } from './components/MenuBrowser';
-import { OrderTrackerCard } from './components/OrderTrackerCard';
+import { OrderTrackerCard, TrackOrderModal } from './components/OrderTrackerCard';
 import { PaymentSelectorCard } from './components/PaymentSelectorCard';
 import { ToolTraceList } from './components/ToolTrace';
 import { useVoice } from './hooks/useVoice';
@@ -110,6 +110,7 @@ export function App() {
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
   const [developerView, setDeveloperView] = useState(false);
   const [trackedOrderIds, setTrackedOrderIds] = useState<string[]>([]);
+  const [fullTrackerOrderId, setFullTrackerOrderId] = useState<string | null>(null);
   const [mixedPrompt, setMixedPrompt] = useState<{
     dishId: string;
     dishName: string;
@@ -558,6 +559,7 @@ export function App() {
                       type="button"
                       onClick={() => {
                         setTrackedOrderIds((prev) => (prev.includes(ord.id) ? prev : [...prev, ord.id]));
+                        setFullTrackerOrderId(ord.id);
                         setMessages((prev) => [
                           ...prev,
                           {
@@ -734,6 +736,10 @@ export function App() {
                             order={msg.order}
                             onAdvance={handleAdvanceOrder}
                             onCancel={handleCancelOrder}
+                            onOpenFullTracker={(id) => {
+                              setTrackedOrderIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                              setFullTrackerOrderId(id);
+                            }}
                           />
                         )}
                       </div>
@@ -862,6 +868,14 @@ export function App() {
         <McpConnectModal
           publicBaseUrl={meta?.publicBaseUrl ?? 'http://localhost:3000'}
           onClose={() => setShowMcpModal(false)}
+        />
+      )}
+      {fullTrackerOrderId && orders.find((o) => o.id === fullTrackerOrderId) && (
+        <TrackOrderModal
+          order={orders.find((o) => o.id === fullTrackerOrderId)!}
+          onClose={() => setFullTrackerOrderId(null)}
+          onAdvance={handleAdvanceOrder}
+          onCancel={handleCancelOrder}
         />
       )}
       {groupModalCode !== undefined && (
