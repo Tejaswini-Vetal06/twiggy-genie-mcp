@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { api } from '../api';
+import { GenieLogo } from './GenieLogo';
 import type { Diet, MetaInfo, UserProfile } from '../types';
 
 const DIET_OPTIONS: Array<{ value: Diet; label: string; desc: string }> = [
@@ -70,12 +71,10 @@ export function AuthModal({
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E6DDD0] bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-[#F0E9DE] bg-[#FCF9F4] px-6 py-4">
           <div>
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E0531F] text-white shadow-sm">
-                <Sparkles className="h-4 w-4" />
-              </div>
+            <div className="flex items-center gap-2.5">
+              <GenieLogo size={36} className="rounded-xl shadow-sm" />
               <h2 className="text-lg font-extrabold tracking-tight text-[#1F1915]">
-                {existingUser ? 'Edit Safety Profile' : 'Welcome to Twiggy Genie'}
+                {existingUser ? 'Edit Safety Profile' : 'Good food, good mood.'}
               </h2>
             </div>
             <p className="mt-1 text-xs text-[#6B5E53]">

@@ -31,6 +31,7 @@ import {
 import { AuthModal } from './components/AuthModal';
 import { CartPanel } from './components/CartPanel';
 import { GroupOrderModal } from './components/GroupOrderModal';
+import { GenieLogo } from './components/GenieLogo';
 import { McpConnectModal } from './components/McpConnectModal';
 import { MenuBrowser } from './components/MenuBrowser';
 import { OrderTrackerCard } from './components/OrderTrackerCard';
@@ -438,14 +439,12 @@ export function App() {
         {/* LEFT SIDEBAR */}
         <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#EAE1D5] bg-[#FCF9F4] lg:flex">
           <div className="flex items-center gap-2.5 border-b border-[#EAE1D5] px-4 py-3.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E0531F] text-white shadow-sm">
-              <Sparkles className="h-5 w-5" />
-            </div>
+            <GenieLogo size={38} className="shrink-0 shadow-sm rounded-[11px]" />
             <div>
               <div className="text-sm font-extrabold leading-tight tracking-tight text-[#1F1915]">
                 Twiggy Genie
               </div>
-              <div className="text-[10.5px] font-semibold text-[#8C7F73]">MCP Food Agent · 6 Cities</div>
+              <div className="text-[10.5px] font-semibold text-[#8C7F73]">Good food, good mood.</div>
             </div>
           </div>
 
@@ -652,11 +651,11 @@ export function App() {
             <div className="mx-auto max-w-2xl space-y-5">
               {messages.length === 0 && (
                 <div className="py-8 text-center">
-                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E0531F] text-white shadow-lg shadow-[#E0531F]/20">
-                    <Sparkles className="h-7 w-7" />
+                  <div className="mx-auto mb-3 flex justify-center">
+                    <GenieLogo size={64} className="rounded-2xl shadow-lg shadow-[#E0531F]/20" />
                   </div>
-                  <h2 className="text-xl font-extrabold tracking-tight text-[#1F1915]">
-                    What are you craving today?
+                  <h2 className="text-2xl font-extrabold tracking-tight text-[#1F1915]">
+                    Good food, good mood.
                   </h2>
                   <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6B5E53]">
                     Order in English or Hinglish. Genie calls the real Twiggy MCP server, blocks allergens & closed
