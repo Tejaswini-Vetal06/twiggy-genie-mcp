@@ -149,8 +149,14 @@ export function createCommerceRouter(db: DatabaseSync): Router {
   router.post('/orders', auth, (req: AuthedRequest, res) => {
     try {
       const rawMethod = String(req.body?.payment_method ?? req.body?.paymentMethod ?? 'COD').toUpperCase();
-      const paymentMethod =
-        rawMethod === 'UPI' || rawMethod === 'CARD' || rawMethod === 'PLUXEE' ? rawMethod : 'COD';
+      if (!['COD', 'UPI', 'CARD', 'PLUXEE'].includes(rawMethod)) {
+        res.status(400).json({
+          error: 'INVALID_PAYMENT_METHOD',
+          message: `Unsupported payment method '${rawMethod}'. Choose one of: UPI, COD, CARD, PLUXEE.`,
+        });
+        return;
+      }
+      const paymentMethod = rawMethod as 'COD' | 'UPI' | 'CARD' | 'PLUXEE';
       const paymentProofName =
         typeof req.body?.payment_proof_name === 'string'
           ? req.body.payment_proof_name.slice(0, 80)

@@ -61,7 +61,7 @@ function similarity(a: string, b: string): number {
   return 1 - levenshtein(cleanA, cleanB) / maxLen;
 }
 
-function stripSizeSuffix(name: string): string {
+export function stripSizeSuffix(name: string): string {
   return name.replace(/\s*\((regular|large|combo|special)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -240,10 +240,13 @@ export function getSameRestaurantSuggestions(
   user: UserProfile,
   cart: CartSummary,
   limit = 5,
+  exclude?: { dishIds?: string[]; dishNames?: string[] },
 ): SavedDishOption[] {
   if (cart.items.length === 0) return [];
   const restId = cart.items[cart.items.length - 1].restaurantId;
   const inCartIds = new Set(cart.items.map((i) => i.dishId));
+  const excludedIds = new Set((exclude?.dishIds ?? []).map((id) => id.toUpperCase()));
+  const excludedNames = new Set((exclude?.dishNames ?? []).map((n) => stripSizeSuffix(n).toLowerCase()));
 
   const rows = db
     .prepare(`
@@ -273,9 +276,9 @@ export function getSameRestaurantSuggestions(
   const suggestions: SavedDishOption[] = [];
   const seenNames = new Set<string>();
   for (const row of rows) {
-    if (inCartIds.has(row.id)) continue;
+    if (inCartIds.has(row.id) || excludedIds.has(row.id.toUpperCase())) continue;
     const baseName = stripSizeSuffix(row.name).toLowerCase();
-    if (seenNames.has(baseName)) continue;
+    if (seenNames.has(baseName) || excludedNames.has(baseName)) continue;
     const allergens = normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]);
     const safety = evaluateDishSafety(
       { name: row.name, vegType: row.veg_type, jainFriendly: row.jain_friendly === 1, allergens },
@@ -300,9 +303,21 @@ export function getSameRestaurantSuggestions(
   return suggestions;
 }
 
-export function formatAddedAnythingElseReply(dishName: string, unitPrice: number, quantity = 1): string {
+export function formatCartSnapshot(cart: CartSummary): string {
+  if (cart.items.length === 0) return 'Cart is empty (Total: ₹0).';
+  const lines = cart.items.map((i) => `• ${i.quantity}× ${i.name} — ₹${i.lineTotal}`);
+  return `${lines.join('\n')}\nSubtotal: ₹${cart.subtotal} · Delivery: ₹${cart.deliveryFee} · GST: ₹${cart.gst} · **Total: ₹${cart.total}**`;
+}
+
+export function formatAddedAnythingElseReply(
+  dishName: string,
+  unitPrice: number,
+  quantity = 1,
+  cart?: CartSummary,
+): string {
   const qtyPrefix = quantity > 1 ? `${quantity}× ` : '';
-  return `Added ${qtyPrefix}${dishName} (₹${unitPrice * quantity}). Anything else?`;
+  const summary = cart ? `\n\n${formatCartSnapshot(cart)}` : '';
+  return `Added ${qtyPrefix}${dishName} (₹${unitPrice * quantity}). Anything else?${summary}`;
 }
 
 export const ANYTHING_ELSE_ACTIONS: QuickActionButton[] = [

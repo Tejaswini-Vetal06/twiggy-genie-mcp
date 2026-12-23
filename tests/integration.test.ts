@@ -285,16 +285,29 @@ test('Genie multi-turn flow and Group Order shared link work end to end', async 
   ).json()) as { cart: { itemCount: number } };
   assert.equal(t3.cart.itemCount, 2);
 
-  // Turn 4: Confirm "yes" -> places order
+  // Turn 4: Confirm "yes" -> enters payment stage (does NOT place yet without payment choice!)
   const t4 = (await (
     await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ message: 'yes', sessionId: t1.sessionId, stream: false }),
     })
-  ).json()) as { order: { id: string; status: string } | null };
-  assert.ok(t4.order, 'Expected placed order after yes');
-  assert.equal(t4.order!.status, 'PLACED');
+  ).json()) as { order: unknown; meta: { stage: string }; quickActions?: Array<{ label: string }> };
+  assert.equal(t4.order, null, 'Must ask for payment choice before placing order');
+  assert.equal(t4.meta.stage, 'payment');
+  assert.ok(t4.quickActions?.some((a) => a.label === 'COD'));
+
+  // Turn 5: Choose payment "COD" -> places order!
+  const t5 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'COD', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string; status: string } | null; meta: { stage: string } };
+  assert.ok(t5.order, 'Expected placed order after choosing payment');
+  assert.equal(t5.order!.status, 'PLACED');
+  assert.equal(t5.meta.stage, 'placed');
 
   // Group order flow
   const grpCreate = (await (
@@ -632,4 +645,166 @@ test('Query accuracy: exact dish matching, typos, Devanagari, and Jain lunch nev
     })
   ).json()) as { cart: { items: Array<{ name: string; jainFriendly: boolean }> } };
   assert.equal(jainLunch.cart.items[0].jainFriendly, true);
+});
+
+test('Genie Rules 1-7: stage pipeline, dislikes memory, >₹2000 cart-change reset, payment gate, track gate, non-repeat & tool failures', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+
+  // Rule 6: Tracking before any order exists must NOT call track_order
+  const earlyTrack = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'track my order', stream: false }),
+    })
+  ).json()) as { reply: string; toolTraces: Array<{ toolName: string }>; order: unknown };
+  assert.equal(earlyTrack.order, null);
+  assert.ok(!earlyTrack.toolTraces.some((t) => t.toolName === 'track_order'));
+  assert.match(earlyTrack.reply, /don't have a placed order yet/i);
+
+  // Rule 7: Never emit identical reply verbatim twice in a row
+  const v1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'something nice', sessionId: earlyTrack.reply ? undefined : undefined, stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string };
+  const v2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'something nice', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.notEqual(v1.reply, v2.reply, 'Must never repeat the exact same reply verbatim twice in a row');
+
+  // Rule 2: Disliking an item ensures it is NEVER suggested again this session
+  const d1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'I dislike Rasmalai', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(d1.reply, /never suggest it again/i);
+  const d2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'dessert', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { options?: Array<{ dishName: string }> };
+  assert.ok(d2.options && d2.options.length > 0);
+  assert.ok(!d2.options!.some((o) => /rasmalai/i.test(o.dishName)), 'Disliked Rasmalai must never be suggested again');
+
+  // Rule 3: Picking an item shows exact code-calculated items & total
+  const addTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: '1', sessionId: v1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; cart: { total: number }; meta: { stage: string } };
+  assert.equal(addTurn.meta.stage, 'cart');
+  assert.ok(addTurn.reply.includes(`Total: ₹${addTurn.cart.total}`), 'Must show code-calculated total after cart change');
+
+  // Rule 4: >₹2,000 asks for extra confirmation, and modifying cart invalidates it so it asks AGAIN!
+  const hvUser = await mintToken({ diet: 'veg', allergens: [], city: 'Hyderabad', budget: 500 });
+  const hv1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'order 10 paneer biryani', stream: false }),
+    })
+  ).json()) as { sessionId: string; meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hv1.meta.stage, 'confirm');
+  assert.equal(hv1.meta.highValueGate, true);
+
+  // First "yes" asks for extra confirmation
+  const hvYes1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hvYes1.meta.highValueGate, true);
+  assert.match(hvYes1.reply, /2,?000/);
+
+  // Second "yes" passes extra confirm -> moves to payment stage
+  const hvYes2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes, I confirm', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { meta: { stage: string } };
+  assert.equal(hvYes2.meta.stage, 'payment');
+
+  // Change cart afterwards ("make it 11") -> MUST reset high-value confirmation & ask again!
+  const hvMod = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'make it 11', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hvMod.meta.stage, 'confirm');
+  assert.equal(hvMod.meta.highValueGate, true);
+
+  // Saying "yes" once again must ask for extra confirmation again!
+  const hvReAsk = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { meta: { stage: string; highValueGate: boolean } };
+  assert.equal(hvReAsk.meta.highValueGate, true);
+  assert.equal(hvReAsk.meta.stage, 'confirm');
+
+  // Rule 5: Invalid payment method rejected with 400 on REST API
+  const badPay = await fetch(`${baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+    body: JSON.stringify({ confirmation_id: 'cfm_invalid', payment_method: 'BITCOIN' }),
+  });
+  assert.equal(badPay.status, 400);
+
+  // Rule 5 + Rule 1 + Rule 6: Confirm twice -> payment -> placed -> tracking
+  await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+    body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+  });
+  const payAttemptYes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { order: unknown; meta: { stage: string }; reply: string };
+  assert.equal(payAttemptYes.order, null, 'Plain yes in payment stage must NOT place without choosing payment');
+  assert.equal(payAttemptYes.meta.stage, 'payment');
+
+  const placedRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'UPI', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string } | null; meta: { stage: string } };
+  assert.ok(placedRes.order);
+  assert.equal(placedRes.meta.stage, 'placed');
+
+  const trackRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hvUser.token}` },
+      body: JSON.stringify({ message: 'track my order', sessionId: hv1.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string } | null; meta: { stage: string } };
+  assert.equal(trackRes.order?.id, placedRes.order!.id);
+  assert.equal(trackRes.meta.stage, 'tracking');
 });

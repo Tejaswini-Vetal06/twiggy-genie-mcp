@@ -4,11 +4,13 @@ import {
   HIGH_VALUE_AFFIRMATIVE_RE,
   HIGH_VALUE_THRESHOLD_INR,
   NEGATIVE_RE,
+  computeCartHash,
   generateOpaqueId,
   normalizeAllergen,
   type CartSummary,
   type OrderPreview,
   type OrderView,
+  type PaymentMethod,
   type ToolTraceEvent,
   type UserProfile,
 } from '@twiggy/shared';
@@ -20,15 +22,94 @@ import {
   ANYTHING_ELSE_ACTIONS,
   buildSavedOptionsFromDishes,
   formatAddedAnythingElseReply,
+  formatCartSnapshot,
   formatOptionsMessage,
   formatPreviewAskPlaceReply,
   getSameRestaurantSuggestions,
   isAddMoreReply,
   isDoneAddingReply,
   matchReplyToSavedList,
+  stripSizeSuffix,
   type QuickActionButton,
   type SavedDishOption,
 } from './selectionFlow.js';
+
+export type GenieStage = 'browsing' | 'cart' | 'confirm' | 'payment' | 'placed' | 'tracking';
+
+const PAYMENT_ACTIONS: QuickActionButton[] = [
+  { label: 'UPI (demo)', value: 'UPI' },
+  { label: 'COD', value: 'COD' },
+  { label: 'Card (demo)', value: 'Card' },
+  { label: 'Pluxee (demo)', value: 'Pluxee' },
+];
+
+function cartSignature(cart: CartSummary, address: string): string {
+  return computeCartHash(
+    cart.items.map((i) => ({
+      dishId: i.dishId,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice,
+      restaurantId: i.restaurantId,
+    })),
+    address,
+  );
+}
+
+function parsePaymentChoice(text: string): PaymentMethod | null {
+  const lower = text.trim().toLowerCase();
+  if (/^(?:pay\s+(?:with|via|by)\s+)?upi(?:\s*\(demo\))?[.!?]*$/i.test(lower) || /\bpay\s+(?:with|via|by)\s+upi\b/i.test(lower)) {
+    return 'UPI';
+  }
+  if (/^(?:pay\s+(?:with|via|by)\s+)?(cod|cash|cash on delivery|pay on delivery)[.!?]*$/i.test(lower) || /\bcash on delivery\b/i.test(lower)) {
+    return 'COD';
+  }
+  if (/^(?:pay\s+(?:with|via|by)\s+)?card(?:\s*\(demo\))?[.!?]*$/i.test(lower) || /\bpay\s+(?:with|via|by)\s+card\b/i.test(lower)) {
+    return 'CARD';
+  }
+  if (/^(?:pay\s+(?:with|via|by)\s+)?pluxee(?:\s*\(demo\))?[.!?]*$/i.test(lower) || /\bpluxee\b/i.test(lower)) {
+    return 'PLUXEE';
+  }
+  return null;
+}
+
+function describeToolFailure(toolName: string, data: Record<string, unknown>, nextStep: string): string {
+  const code = typeof data.error_code === 'string' ? ` (${data.error_code})` : '';
+  const msg = typeof data.message === 'string' ? data.message : 'unexpected error';
+  return `**${toolName}** failed${code}: ${msg} Next step: ${nextStep}`;
+}
+
+function recordDislike(state: ChatSessionState, dishId: string | undefined, dishName: string): void {
+  const ids = new Set(state.dislikedDishIds ?? []);
+  const names = new Set(state.dislikedDishNames ?? []);
+  if (dishId) ids.add(dishId.toUpperCase());
+  const base = stripSizeSuffix(dishName).toLowerCase();
+  if (base) names.add(base);
+  state.dislikedDishIds = [...ids];
+  state.dislikedDishNames = [...names];
+}
+
+function recordLike(state: ChatSessionState, dishName: string): void {
+  const base = stripSizeSuffix(dishName);
+  const likes = new Set(state.likes ?? []);
+  if (base) likes.add(base);
+  state.likes = [...likes].slice(-12);
+}
+
+function ensureNonRepeatedReply(candidate: string, state: ChatSessionState): string {
+  const prev = state.lastAssistantReply?.trim();
+  const next = candidate.trim();
+  if (!prev || prev !== next) return next;
+  const stageHint: Record<GenieStage, string> = {
+    browsing: 'Tell me a craving, category, or dish number to continue.',
+    cart: 'Reply **"add more"**, **"no <item>"**, or **"checkout"**.',
+    confirm: 'Reply **"yes"** to proceed to payment or **"no"** to keep editing your cart.',
+    payment: 'Choose **UPI**, **COD**, **Card**, or **Pluxee** to place your order.',
+    placed: 'Say **"track"** to view live status or start a new craving anytime.',
+    tracking: 'Say **"cancel"** while preparing, or tell me another craving.',
+  };
+  const stage = state.stage ?? 'browsing';
+  return `${next}\n\n*(Current step: **${stage}** — ${stageHint[stage]})*`;
+}
 
 export interface StoredChatMessage {
   id: string;
@@ -51,13 +132,21 @@ export interface StoredChatMessage {
 }
 
 export interface ChatSessionState {
+  stage?: GenieStage;
   pendingPreview?: {
     confirmationId: string;
+    cartHash: string;
     total: number;
     requiresHighValue: boolean;
     highValueAcknowledged: boolean;
     createdAt: string;
   } | null;
+  highValueConfirmedCartHash?: string | null;
+  selectedPaymentMethod?: PaymentMethod | null;
+  likes?: string[];
+  dislikedDishIds?: string[];
+  dislikedDishNames?: string[];
+  lastAssistantReply?: string | null;
   pendingMixedAdd?: {
     dishId: string;
     dishName: string;
@@ -91,6 +180,7 @@ export interface GenieTurnResult {
   meta: {
     provider: string;
     model: string;
+    stage: GenieStage;
     latencyMs: number;
     toolCalls: number;
     estimatedCostUsd: number;
@@ -157,11 +247,26 @@ const LANGUAGE_NAMES: Record<string, string> = {
   ta: 'Tamil',
 };
 
-function buildSystemPrompt(user: UserProfile, state: ChatSessionState, usualSummary: string, language = 'en'): string {
+function buildSystemPrompt(
+  user: UserProfile,
+  state: ChatSessionState,
+  usualSummary: string,
+  language = 'en',
+  cartSnapshot = '',
+): string {
   const langLabel = LANGUAGE_NAMES[language] ?? 'English';
   return [
     `You are Twiggy Genie, an expert food-ordering AI assistant operating across 6 Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).`,
     `Preferred reply language: ${langLabel}. Understand English, Hinglish, Hindi, Marathi, Kannada, Telugu, and Tamil seamlessly; keep exact dish names, IDs, and ₹ prices accurate.`,
+    ``,
+    `CURRENT SESSION STATE (always respect this):`,
+    `- Stage: ${state.stage ?? 'browsing'} (pipeline: browsing -> cart -> confirm -> payment -> placed -> tracking)`,
+    `- Cart: ${cartSnapshot || 'empty'}`,
+    `- Selected payment: ${state.selectedPaymentMethod ?? 'none yet'}`,
+    `- Last order ID: ${state.lastOrderId ?? 'none'}`,
+    `- Likes: ${state.likes?.length ? state.likes.join(', ') : 'none yet'}`,
+    `- Dislikes / Rejected (NEVER suggest again this session): ${state.dislikedDishNames?.length ? state.dislikedDishNames.join(', ') : 'none'}`,
+    `- High-value (>₹${HIGH_VALUE_THRESHOLD_INR}) confirmed hash: ${state.highValueConfirmedCartHash ? 'SET' : 'NOT SET'}`,
     ``,
     `AUTHENTICATED USER PROFILE:`,
     `- Name: ${user.name}`,
@@ -357,13 +462,18 @@ async function runDeterministicPlanner(
     state.lastOptions = null;
     state.pendingFuzzyChoice = null;
     state.pendingPreview = null;
+    state.highValueConfirmedCartHash = null; // Cart changed -> invalidate any previous >₹2,000 confirmation!
+    state.selectedPaymentMethod = null;
     state.awaitingAnythingElse = true;
+    state.stage = 'cart';
     state.lastRestaurantId = option.restaurantId;
     state.lastDishId = option.dishId;
     state.lastDishName = option.dishName;
+    recordLike(state, option.dishName);
+    const updatedCart = (addRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
 
     return {
-      reply: formatAddedAnythingElseReply(option.dishName, option.price, quantity),
+      reply: formatAddedAnythingElseReply(option.dishName, option.price, quantity, updatedCart),
       toolTraces,
       preview: null,
       order: null,
@@ -378,7 +488,7 @@ async function runDeterministicPlanner(
     const prevRes = await call('preview_order', {});
     if (!prevRes.ok || !prevRes.data.preview) {
       return {
-        reply: `I couldn't prepare a preview yet: ${String(prevRes.data.message ?? 'Please check your cart.')}`,
+        reply: describeToolFailure('preview_order', prevRes.data, 'Add at least one safe dish to your cart and try again.'),
         toolTraces,
         preview: null,
         order: null,
@@ -387,16 +497,23 @@ async function runDeterministicPlanner(
       };
     }
     preview = prevRes.data.preview as OrderPreview;
+    const sig = cartSignature(preview, preview.deliveryAddress);
+    if (state.highValueConfirmedCartHash && state.highValueConfirmedCartHash !== sig) {
+      state.highValueConfirmedCartHash = null;
+    }
     state.awaitingAnythingElse = false;
     state.lastOptions = null;
+    state.selectedPaymentMethod = null;
+    state.stage = 'confirm';
     state.pendingPreview = {
       confirmationId: preview.confirmationId,
+      cartHash: sig,
       total: preview.total,
       requiresHighValue: preview.requiresHighValueReconfirmation,
-      highValueAcknowledged: false,
+      highValueAcknowledged: state.highValueConfirmedCartHash === sig,
       createdAt: new Date().toISOString(),
     };
-    highValueGate = preview.requiresHighValueReconfirmation;
+    highValueGate = preview.requiresHighValueReconfirmation && state.highValueConfirmedCartHash !== sig;
     emit({ type: 'preview', data: preview });
     return {
       reply: formatPreviewAskPlaceReply(preview, lead),
@@ -444,9 +561,13 @@ async function runDeterministicPlanner(
         const restId = cartNow.items[cartNow.items.length - 1].restaurantId;
         const restName = cartNow.items[cartNow.items.length - 1].restaurantName;
         await call('get_menu', { restaurant_id: restId, safe_only: true, sort_by: 'rating' });
-        const more = getSameRestaurantSuggestions(db, user, cartNow, 5);
+        const more = getSameRestaurantSuggestions(db, user, cartNow, 5, {
+          dishIds: state.dislikedDishIds,
+          dishNames: state.dislikedDishNames,
+        });
         if (more.length > 0) {
           state.lastOptions = more;
+          state.stage = 'browsing';
           return {
             reply: formatOptionsMessage(
               `Here are more safe dishes from **${restName}** (keeping your current cart):`,
@@ -502,30 +623,10 @@ async function runDeterministicPlanner(
         allow_mixed_restaurants: true,
       });
       if (addRes.ok) {
-        const prevRes = await call('preview_order', {});
-        if (prevRes.ok && prevRes.data.preview) {
-          preview = prevRes.data.preview as OrderPreview;
-          state.pendingPreview = {
-            confirmationId: preview.confirmationId,
-            total: preview.total,
-            requiresHighValue: preview.requiresHighValueReconfirmation,
-            highValueAcknowledged: false,
-            createdAt: new Date().toISOString(),
-          };
-          highValueGate = preview.requiresHighValueReconfirmation;
-          emit({ type: 'preview', data: preview });
-          return {
-            reply: formatPreviewReply(
-              preview,
-              `Added **${pending.quantity}× ${pending.dishName}** from **${pending.incomingRestaurantName}** alongside ${pending.currentRestaurantNames.join(', ')}.`,
-            ),
-            toolTraces,
-            preview,
-            order: null,
-            askedClarifyingQuestion: false,
-            highValueGate,
-          };
-        }
+        state.highValueConfirmedCartHash = null;
+        return previewAndAskPlace(
+          `Added **${pending.quantity}× ${pending.dishName}** from **${pending.incomingRestaurantName}** alongside ${pending.currentRestaurantNames.join(', ')}.`,
+        );
       }
     } else if (/\b(replace|switch|start fresh|only new|clear)\b/i.test(lower)) {
       state.pendingMixedAdd = null;
@@ -538,30 +639,10 @@ async function runDeterministicPlanner(
         quantity: pending.quantity,
       });
       if (addRes.ok) {
-        const prevRes = await call('preview_order', {});
-        if (prevRes.ok && prevRes.data.preview) {
-          preview = prevRes.data.preview as OrderPreview;
-          state.pendingPreview = {
-            confirmationId: preview.confirmationId,
-            total: preview.total,
-            requiresHighValue: preview.requiresHighValueReconfirmation,
-            highValueAcknowledged: false,
-            createdAt: new Date().toISOString(),
-          };
-          highValueGate = preview.requiresHighValueReconfirmation;
-          emit({ type: 'preview', data: preview });
-          return {
-            reply: formatPreviewReply(
-              preview,
-              `Replaced your cart with **${pending.quantity}× ${pending.dishName}** from **${pending.incomingRestaurantName}**.`,
-            ),
-            toolTraces,
-            preview,
-            order: null,
-            askedClarifyingQuestion: false,
-            highValueGate,
-          };
-        }
+        state.highValueConfirmedCartHash = null;
+        return previewAndAskPlace(
+          `Replaced your cart with **${pending.quantity}× ${pending.dishName}** from **${pending.incomingRestaurantName}**.`,
+        );
       }
     } else if (isPlainNegativeReply(lower)) {
       state.pendingMixedAdd = null;
@@ -576,6 +657,33 @@ async function runDeterministicPlanner(
     }
   }
 
+  // 0a-dislike. Record explicit session likes & dislikes ("i don't like X", "hate X", "i love X")
+  const dislikePhrase = lower.match(/\b(?:i\s+don'?t\s+like|dislike|hate|avoid|never\s+suggest)\s+(?:the\s+|my\s+)?([a-z0-9\s]{3,40}?)(?:[.!?]|$)/i);
+  if (dislikePhrase) {
+    const rawTarget = dislikePhrase[1].trim();
+    const cartNow = getCart(db, user);
+    const inCart = findCartItemMentionedForRemoval(`no ${rawTarget}`, cartNow.items);
+    const inOpts = state.lastOptions?.find((o) => o.dishName.toLowerCase().includes(rawTarget) || rawTarget.includes(stripSizeSuffix(o.dishName).toLowerCase()));
+    recordDislike(state, inCart?.dishId ?? inOpts?.dishId, inCart?.name ?? inOpts?.dishName ?? rawTarget);
+    if (state.lastOptions) {
+      state.lastOptions = state.lastOptions.filter(
+        (o) => !(state.dislikedDishIds ?? []).includes(o.dishId.toUpperCase()) && !(state.dislikedDishNames ?? []).includes(stripSizeSuffix(o.dishName).toLowerCase()),
+      );
+    }
+    return {
+      reply: `Got it — I've noted you dislike **${inCart?.name ?? inOpts?.dishName ?? rawTarget}** and will **never suggest it again** this session. What would you like instead?`,
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
+  const likePhrase = lower.match(/\b(?:i\s+like|i\s+love|favorite|favourite)\s+([a-z0-9\s]{3,35}?)(?:[.!?]|$)/i);
+  if (likePhrase) {
+    recordLike(state, likePhrase[1].trim());
+  }
+
   // 0a. Handle "no <dish name>" / "remove <dish name>" WITHOUT touching other cart items or resetting chat
   if (/\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower)) {
     const currentCart = getCart(db, user);
@@ -583,11 +691,15 @@ async function runDeterministicPlanner(
       const matchedItem = findCartItemMentionedForRemoval(lower, currentCart.items);
       if (matchedItem) {
         await call('add_to_cart', { dish_id: matchedItem.dishId, quantity: 0, mode: 'set' });
+        recordDislike(state, matchedItem.dishId, matchedItem.name);
+        state.highValueConfirmedCartHash = null; // Cart changed -> invalidate >₹2,000 confirmation!
+        state.selectedPaymentMethod = null;
         const nextCart = getCart(db, user);
         state.pendingPreview = null;
         if (nextCart.items.length === 0) {
+          state.stage = 'browsing';
           return {
-            reply: `Removed **${matchedItem.name}** from your cart. Your cart is now empty — what would you like to order instead?`,
+            reply: `Removed **${matchedItem.name}** (and won't suggest it again this session). Your cart is now empty (Total: **₹0**) — what would you like instead?`,
             toolTraces,
             preview: null,
             order: null,
@@ -595,51 +707,22 @@ async function runDeterministicPlanner(
             highValueGate: false,
           };
         }
-        const prevRes = await call('preview_order', {});
-        if (prevRes.ok && prevRes.data.preview) {
-          preview = prevRes.data.preview as OrderPreview;
-          state.pendingPreview = {
-            confirmationId: preview.confirmationId,
-            total: preview.total,
-            requiresHighValue: preview.requiresHighValueReconfirmation,
-            highValueAcknowledged: false,
-            createdAt: new Date().toISOString(),
-          };
-          highValueGate = preview.requiresHighValueReconfirmation;
-          emit({ type: 'preview', data: preview });
-          return {
-            reply: formatPreviewReply(
-              preview,
-              `Removed **${matchedItem.name}** and kept everything else in your cart.`,
-            ),
-            toolTraces,
-            preview,
-            order: null,
-            askedClarifyingQuestion: false,
-            highValueGate,
-          };
-        }
-        const keptNames = nextCart.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
-        return {
-          reply: `Removed **${matchedItem.name}**. Still in your cart: ${keptNames} (₹${nextCart.total}). Would you like to change anything else or preview your order?`,
-          toolTraces,
-          preview: null,
-          order: null,
-          askedClarifyingQuestion: true,
-          highValueGate: false,
-        };
+        return previewAndAskPlace(
+          `Removed **${matchedItem.name}** (won't suggest it again this session) and kept everything else.\n\n${formatCartSnapshot(nextCart)}`,
+        );
       }
     }
   }
 
-  // 0b. Handle plain "no" / "nope" / "nahi" when a preview is pending:
+  // 0b. Handle plain "no" / "nope" / "nahi" when in confirm or payment stage:
   // Cancel ONLY the confirmation, keep the cart intact, NEVER reset chat, and ask what to change.
-  if (state.pendingPreview && isPlainNegativeReply(lower)) {
+  if ((state.pendingPreview || state.stage === 'payment') && isPlainNegativeReply(lower)) {
     const currentCart = getCart(db, user);
     state.pendingPreview = null;
-    const itemList = currentCart.items.map((i) => `• ${i.quantity}× ${i.name} — ₹${i.lineTotal}`).join('\n');
+    state.selectedPaymentMethod = null;
+    state.stage = currentCart.items.length > 0 ? 'cart' : 'browsing';
     return {
-      reply: `Okay, I cancelled the confirmation — your order was **not** placed and your cart is still intact:\n${itemList || '• (empty)'}\n\nWhat would you like to change? (You can say **"no <item>"** to remove one dish, **"make it two"**, or **"swap <item>"**.)`,
+      reply: `Okay, I cancelled the confirmation — your order was **not** placed and your cart is still intact:\n${formatCartSnapshot(currentCart)}\n\nWhat would you like to change? (You can say **"no <item>"** to remove one dish, **"make it two"**, or **"swap <item>"**.)`,
       toolTraces,
       preview: null,
       order: null,
@@ -668,7 +751,7 @@ async function runDeterministicPlanner(
         };
       }
       return {
-        reply: `I couldn't cancel order **${targetId}**: ${String(res.data.message ?? 'not cancellable')}`,
+        reply: describeToolFailure('cancel_order', res.data, 'You can only cancel orders before OUT_FOR_DELIVERY.'),
         toolTraces,
         preview,
         order,
@@ -678,24 +761,25 @@ async function runDeterministicPlanner(
     }
   }
 
-  // 2. Handle tracking active order
+  // 2. Track ONLY after a real order ID exists!
   if (/\b(track|status|where is my order|kahan hai)\b/.test(lower)) {
     const idMatch = userMessage.match(/\b(ORD_[A-Z0-9]+)\b/i);
     const targetId = idMatch?.[1] ?? state.lastOrderId;
     if (!targetId) {
       return {
-        reply: 'Which order would you like me to track? Share your order ID (like `ORD_XXXX`).',
+        reply: "You don't have a placed order yet to track. Pick a dish, confirm the preview, and choose payment first — then I'll share your live order ID and tracker!",
         toolTraces,
-        preview,
-        order,
+        preview: null,
+        order: null,
         askedClarifyingQuestion: true,
-        highValueGate,
+        highValueGate: false,
       };
     }
     const res = await call('track_order', { order_id: targetId });
     if (res.ok) {
       const ord = res.data.order as OrderView;
       order = ord;
+      state.stage = 'tracking';
       emit({ type: 'order', data: ord });
       return {
         reply: `Order **${ord.id}** is currently **${ord.status}**${ord.remainingMinutes > 0 ? ` (about ${ord.remainingMinutes} min left)` : ''}.`,
@@ -707,7 +791,7 @@ async function runDeterministicPlanner(
       };
     }
     return {
-      reply: `Couldn't find that order: ${String(res.data.message ?? 'unknown error')}`,
+      reply: describeToolFailure('track_order', res.data, 'Double-check your order ID (like `ORD_XXXXXXXX`) or place a new order.'),
       toolTraces,
       preview,
       order,
@@ -716,18 +800,32 @@ async function runDeterministicPlanner(
     };
   }
 
-  // 3. Handle confirmation flow when a preview is pending
+  // 3. Confirmation -> Payment -> Placed pipeline (enforces exact cart hash, >₹2,000 extra confirm, AND payment choice!)
   if (state.pendingPreview && !NEGATIVE_RE.test(lower)) {
+    const liveCart = getCart(db, user);
+    const liveHash = cartSignature(liveCart, user.address);
+    const chosenPayment = parsePaymentChoice(userMessage);
     const isYes = CONFIRMATION_AFFIRMATIVE_RE.test(lower);
-    const isHighValueConfirm = HIGH_VALUE_AFFIRMATIVE_RE.test(lower) || (state.pendingPreview.highValueAcknowledged && isYes);
+    const isHighValueConfirm =
+      HIGH_VALUE_AFFIRMATIVE_RE.test(lower) ||
+      (state.pendingPreview.highValueAcknowledged && isYes) ||
+      state.highValueConfirmedCartHash === liveHash;
 
-    if (isYes) {
-      if (state.pendingPreview.requiresHighValue && !isHighValueConfirm) {
-        // First yes on a >₹2,000 order triggers the mandatory SECOND confirmation!
+    // If cart changed after preview/high-value confirmation -> invalidate & re-preview!
+    if (liveHash !== state.pendingPreview.cartHash) {
+      state.highValueConfirmedCartHash = null;
+      state.selectedPaymentMethod = null;
+      return previewAndAskPlace('Your cart changed since the last preview, so I refreshed your total and confirmation:');
+    }
+
+    // Handle explicit payment choice during payment (or confirm) stage
+    if (chosenPayment && (state.stage === 'payment' || isYes || !state.pendingPreview.requiresHighValue || state.highValueConfirmedCartHash === liveHash)) {
+      if (state.pendingPreview.requiresHighValue && state.highValueConfirmedCartHash !== liveHash) {
         state.pendingPreview.highValueAcknowledged = true;
+        state.stage = 'confirm';
         highValueGate = true;
         return {
-          reply: `Hold on — this order is **₹${state.pendingPreview.total}**, which is above our **₹${HIGH_VALUE_THRESHOLD_INR.toLocaleString('en-IN')}** safety limit. Please reply **"Yes, I confirm ₹${state.pendingPreview.total}"** one more time to place it.`,
+          reply: `Hold on — this order is **₹${state.pendingPreview.total}**, which is above our **₹${HIGH_VALUE_THRESHOLD_INR.toLocaleString('en-IN')}** safety limit. Please reply **"Yes, I confirm ₹${state.pendingPreview.total}"** first, then pick your payment method.`,
           toolTraces,
           preview,
           order,
@@ -736,6 +834,7 @@ async function runDeterministicPlanner(
         };
       }
 
+      state.selectedPaymentMethod = chosenPayment;
       const placeRes = await call('place_order', {
         confirmation_id: state.pendingPreview.confirmationId,
         high_value_confirmed: state.pendingPreview.requiresHighValue ? true : undefined,
@@ -745,10 +844,13 @@ async function runDeterministicPlanner(
         const placed = placeRes.data.order as OrderView;
         order = placed;
         state.pendingPreview = null;
+        state.highValueConfirmedCartHash = null;
+        state.selectedPaymentMethod = null;
         state.lastOrderId = placed.id;
+        state.stage = 'placed';
         emit({ type: 'order', data: placed });
         return {
-          reply: `Order **${placed.id}** is **PLACED**! Total: **₹${placed.total}** arriving in ~**${placed.estimatedEtaMinutes} min** at *${placed.deliveryAddress}*. I'll push live status updates right here in chat.`,
+          reply: `Order **${placed.id}** is **PLACED** (${chosenPayment}${chosenPayment === 'UPI' ? ' · Unverified demo' : ''})! Total: **₹${placed.total}** arriving in ~**${placed.estimatedEtaMinutes} min** at *${placed.deliveryAddress}*. Say **"track"** anytime for live updates.`,
           toolTraces,
           preview,
           order,
@@ -757,11 +859,37 @@ async function runDeterministicPlanner(
         };
       }
 
-      if (placeRes.data.error_code === 'HIGH_VALUE_CONFIRMATION_REQUIRED') {
+      state.pendingPreview = null;
+      state.stage = 'cart';
+      return {
+        reply: describeToolFailure('place_order', placeRes.data, 'Reply **"checkout"** to generate a fresh preview and confirmation ID.'),
+        toolTraces,
+        preview,
+        order,
+        askedClarifyingQuestion,
+        highValueGate,
+      };
+    }
+
+    if (state.stage === 'payment' && isYes) {
+      return {
+        reply: 'Almost done! Please choose a demo payment method (**UPI**, **COD**, **Card**, or **Pluxee**) before I place your order.',
+        toolTraces,
+        preview: null,
+        order: null,
+        quickActions: PAYMENT_ACTIONS,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+
+    if (isYes) {
+      if (state.pendingPreview.requiresHighValue && !isHighValueConfirm) {
+        // First yes on a >₹2,000 order triggers the mandatory SECOND confirmation!
         state.pendingPreview.highValueAcknowledged = true;
         highValueGate = true;
         return {
-          reply: `Safety check: this order totals **₹${state.pendingPreview.total}** (above ₹${HIGH_VALUE_THRESHOLD_INR}). Please explicitly confirm again to place this high-value order.`,
+          reply: `Hold on — this order is **₹${state.pendingPreview.total}**, which is above our **₹${HIGH_VALUE_THRESHOLD_INR.toLocaleString('en-IN')}** safety limit. Please reply **"Yes, I confirm ₹${state.pendingPreview.total}"** one more time to confirm this exact cart.`,
           toolTraces,
           preview,
           order,
@@ -770,14 +898,20 @@ async function runDeterministicPlanner(
         };
       }
 
-      state.pendingPreview = null;
+      if (state.pendingPreview.requiresHighValue) {
+        state.highValueConfirmedCartHash = liveHash;
+      }
+
+      // Transition to PAYMENT stage (never place without explicit payment choice!)
+      state.stage = 'payment';
       return {
-        reply: `I couldn't place that order yet: ${String(placeRes.data.message ?? 'Please preview again.')}`,
+        reply: `Exact cart confirmed (**₹${state.pendingPreview.total}**)! Now choose a demo payment method (**UPI**, **COD**, **Card**, or **Pluxee**) to place your order.`,
         toolTraces,
-        preview,
-        order,
-        askedClarifyingQuestion,
-        highValueGate,
+        preview: null,
+        order: null,
+        quickActions: PAYMENT_ACTIONS,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
       };
     }
   }
@@ -800,27 +934,10 @@ async function runDeterministicPlanner(
     const qty = extractQuantityFromText(lower);
     const targetItem = cartData.items[cartData.items.length - 1];
     await call('add_to_cart', { dish_id: targetItem.dishId, quantity: qty, mode: 'set' });
-    const prevRes = await call('preview_order', {});
-    if (prevRes.ok && prevRes.data.preview) {
-      preview = prevRes.data.preview as OrderPreview;
-      state.pendingPreview = {
-        confirmationId: preview.confirmationId,
-        total: preview.total,
-        requiresHighValue: preview.requiresHighValueReconfirmation,
-        highValueAcknowledged: false,
-        createdAt: new Date().toISOString(),
-      };
-      emit({ type: 'preview', data: preview });
-      highValueGate = preview.requiresHighValueReconfirmation;
-      return {
-        reply: formatPreviewReply(preview, `Updated **${targetItem.name}** to **×${qty}**.`),
-        toolTraces,
-        preview,
-        order,
-        askedClarifyingQuestion,
-        highValueGate,
-      };
-    }
+    state.highValueConfirmedCartHash = null; // Cart changed -> require fresh >₹2,000 confirmation!
+    state.selectedPaymentMethod = null;
+    const updatedCart = getCart(db, user);
+    return previewAndAskPlace(`Updated **${targetItem.name}** to **×${qty}**.\n\n${formatCartSnapshot(updatedCart)}`);
   }
 
   // 5. Multi-turn: "swap <item> for something less spicy"
@@ -846,8 +963,12 @@ async function runDeterministicPlanner(
         const prevRes = await call('preview_order', {});
         if (prevRes.ok && prevRes.data.preview) {
           preview = prevRes.data.preview as OrderPreview;
+          const sig = cartSignature(preview, preview.deliveryAddress);
+          state.stage = 'confirm';
+          state.highValueConfirmedCartHash = null;
           state.pendingPreview = {
             confirmationId: preview.confirmationId,
+            cartHash: sig,
             total: preview.total,
             requiresHighValue: preview.requiresHighValueReconfirmation,
             highValueAcknowledged: false,
@@ -1039,9 +1160,11 @@ async function runDeterministicPlanner(
     limit: 8,
   });
 
-  // Ground dish selection strictly in DISH NAMES (never restaurant name traps like "Biryani Express" serving Rasmalai!)
+  // Ground dish selection strictly in DISH NAMES & exclude rejected items this session!
   let matchedDishes = findMatchingDishesInDb(db, user, parsedIntent, {
     excludeAllergens: extraAllergens,
+    excludeDishIds: state.dislikedDishIds,
+    excludeDishNames: state.dislikedDishNames,
     limit: 12,
   });
 
@@ -1052,7 +1175,12 @@ async function runDeterministicPlanner(
       db,
       user,
       { ...parsedIntent, maxEta: undefined, minSpice: undefined, maxSpice: undefined },
-      { excludeAllergens: extraAllergens, limit: 12 },
+      {
+        excludeAllergens: extraAllergens,
+        excludeDishIds: state.dislikedDishIds,
+        excludeDishNames: state.dislikedDishNames,
+        limit: 12,
+      },
     );
     if (matchedDishes.length > 0) {
       relaxedNote = ' *(No dish matched the exact ETA/spice limit, so I showed the closest matching options in the same category.)*';
@@ -1241,8 +1369,12 @@ async function runDeterministicPlanner(
   }
 
   preview = prevRes.data.preview as OrderPreview;
+  const sig = cartSignature(preview, preview.deliveryAddress);
+  state.stage = 'confirm';
+  state.highValueConfirmedCartHash = null;
   state.pendingPreview = {
     confirmationId: preview.confirmationId,
+    cartHash: sig,
     total: preview.total,
     requiresHighValue: preview.requiresHighValueReconfirmation,
     highValueAcknowledged: false,
@@ -1337,9 +1469,13 @@ export async function runGenieTurn(
           ? `Usual dish: ${prefs.usualDish.name} from ${prefs.usualDish.restaurantName} (${prefs.usualDish.count}x)`
           : '';
 
+        const cartNowSnap = formatCartSnapshot(getCart(db, params.user));
         const conversation: LlmMessage[] = [
-          { role: 'system', content: buildSystemPrompt(params.user, session.state, usualSummary, params.language ?? 'en') },
-          ...session.messages.slice(-10).map((m) => ({
+          {
+            role: 'system',
+            content: buildSystemPrompt(params.user, session.state, usualSummary, params.language ?? 'en', cartNowSnap),
+          },
+          ...session.messages.slice(-20).map((m) => ({
             role: m.role as 'user' | 'assistant',
             content: m.content,
           })),
@@ -1424,11 +1560,17 @@ export async function runGenieTurn(
             if (tc.name === 'preview_order' && out.ok && out.data.preview) {
               previewCalledThisTurn = true;
               preview = out.data.preview as OrderPreview;
+              const sig = cartSignature(preview, preview.deliveryAddress);
+              session.state.stage = 'confirm';
+              if (session.state.highValueConfirmedCartHash && session.state.highValueConfirmedCartHash !== sig) {
+                session.state.highValueConfirmedCartHash = null;
+              }
               session.state.pendingPreview = {
                 confirmationId: preview.confirmationId,
+                cartHash: sig,
                 total: preview.total,
                 requiresHighValue: preview.requiresHighValueReconfirmation,
-                highValueAcknowledged: false,
+                highValueAcknowledged: session.state.highValueConfirmedCartHash === sig,
                 createdAt: new Date().toISOString(),
               };
               highValueGate = preview.requiresHighValueReconfirmation;
@@ -1438,7 +1580,10 @@ export async function runGenieTurn(
             if (tc.name === 'place_order' && out.ok && out.data.order) {
               order = out.data.order as OrderView;
               session.state.pendingPreview = null;
+              session.state.highValueConfirmedCartHash = null;
+              session.state.selectedPaymentMethod = null;
               session.state.lastOrderId = order.id;
+              session.state.stage = 'placed';
               emit({ type: 'order', data: order });
             }
 
@@ -1489,6 +1634,10 @@ export async function runGenieTurn(
     await mcp.close();
   }
 
+  // Rule 7: Never emit the exact same reply verbatim twice in a row
+  reply = ensureNonRepeatedReply(reply, session.state);
+  session.state.lastAssistantReply = reply;
+
   // Stream the reply in smooth word chunks for SSE UX
   const chunks = reply.match(/\S+\s*/g) ?? [reply];
   for (let i = 0; i < chunks.length; i += 3) {
@@ -1502,6 +1651,7 @@ export async function runGenieTurn(
   const meta = {
     provider: providerUsed,
     model: modelUsed,
+    stage: (session.state.stage ?? 'browsing') as GenieStage,
     latencyMs,
     toolCalls: toolTraces.length,
     estimatedCostUsd: Number(totalCostUsd.toFixed(6)),

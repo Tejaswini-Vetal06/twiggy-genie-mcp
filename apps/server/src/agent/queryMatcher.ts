@@ -37,7 +37,10 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(parota|parotta|parantha)\b/gi, 'paratha'],
   [/\b(chhole|chola)\b/gi, 'chole'],
   [/\b(prawn|prawns|shrimp|jhinga)\b/gi, 'prawn'],
-  [/\b(teekha|tikha|teeka|mirchi|spicy|hot|chatpata)\b/gi, 'spicy'],
+  [/\b(teekha|tikha|teeka|mirchi|spicy|hot|chatpata|tangy|zesty)\b/gi, 'spicy'],
+  [/\b(creamy|rich|butter|makhani)\b/gi, 'creamy'],
+  [/\b(crispy|crunchy|tadka)\b/gi, 'crispy'],
+  [/\b(comfort|homestyle|simple)\b/gi, 'comfort'],
   [/\b(halka|halki|light|mild|kam\s*teekha)\b/gi, 'light'],
   [/\b(meetha|mithai|sweet|sweets|dessert|desserts)\b/gi, 'dessert'],
   [/\b(sasta|cheap|budget|affordable)\b/gi, 'budget'],
@@ -297,6 +300,7 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
       restaurantNameHint ||
       minSpice ||
       maxSpice ||
+      /\b(creamy|crispy|comfort)\b/.test(norm) ||
       vegOnly ||
       /\bjain\b/.test(norm) ||
       maxPrice ||
@@ -340,8 +344,16 @@ export function findMatchingDishesInDb(
   db: DatabaseSync,
   user: UserProfile,
   intent: ParsedFoodIntent,
-  options: { city?: string; excludeAllergens?: string[]; limit?: number } = {},
+  options: {
+    city?: string;
+    excludeAllergens?: string[];
+    excludeDishIds?: string[];
+    excludeDishNames?: string[];
+    limit?: number;
+  } = {},
 ): MatchedDishResult[] {
+  const excludedIds = new Set((options.excludeDishIds ?? []).map((id) => id.toUpperCase()));
+  const excludedNames = new Set((options.excludeDishNames ?? []).map((n) => n.toLowerCase().trim()));
   const targetCity = options.city ?? user.city;
   const effectiveDiet: Diet = intent.jainOnly
     ? 'jain'
@@ -379,6 +391,9 @@ export function findMatchingDishesInDb(
 
   const matches: MatchedDishResult[] = [];
   for (const row of rows) {
+    if (excludedIds.has(row.id.toUpperCase())) continue;
+    const baseRowName = row.name.replace(/\s*\((regular|large|combo|special)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (excludedNames.has(baseRowName) || excludedNames.has(row.name.toLowerCase())) continue;
     const allergens = normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]);
     const safety = evaluateDishSafety(
       { name: row.name, vegType: row.veg_type, jainFriendly: row.jain_friendly === 1, allergens },
@@ -417,6 +432,12 @@ export function findMatchingDishesInDb(
     } else if (intent.cuisine) {
       if (lowerCuisine === intent.cuisine.toLowerCase()) score += 60;
       else continue;
+    } else if (intent.normalizedText.includes('creamy') && /\b(butter masala|dal makhani|rasmalai|custard|paneer)\b/.test(lowerName)) {
+      score += 60;
+    } else if (intent.normalizedText.includes('crispy') && /\b(dosa|vada|bhature|fish fry|bhel|pani puri)\b/.test(lowerName)) {
+      score += 60;
+    } else if (intent.normalizedText.includes('comfort') && /\b(khichdi|dal|thali|paratha|idli|upma)\b/.test(lowerName)) {
+      score += 60;
     } else if (intent.isMealOrLight) {
       if (intent.normalizedText.includes('light') && (LIGHT_MEAL_DISH_RE.test(lowerName) || lowerCuisine === 'healthy')) {
         score += 60;
