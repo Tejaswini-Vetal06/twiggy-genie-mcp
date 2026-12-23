@@ -1,0 +1,453 @@
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  computeEta,
+  evaluateDishSafety,
+  haversineDistanceKm,
+  normalizeAllergens,
+  type Diet,
+  type DishWithMeta,
+  type UserProfile,
+  type VegType,
+} from '@twiggy/shared';
+
+export const DESSERT_DISH_RE = /\b(rasmalai|gulab jamun|chocolate brownie|fruit custard|peanut chikki|brownie|custard|jamun|chikki)\b/i;
+export const LIGHT_MEAL_DISH_RE = /\b(idli|upma|vada|salad|khichdi|jeera rice|lemon rice|sprouts|dal|dosa|thali)\b/i;
+export const SAVORY_MEAL_EXCLUDE_RE = DESSERT_DISH_RE;
+
+// Canonicalize common typos, Hinglish, Hindi, Marathi, Kannada, Telugu & Tamil words
+const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
+  // Dishes & typos
+  [/\b(biruyani|biriyani|briyani|biryni|birani|biriani)\b/gi, 'biryani'],
+  [/\b(paner|pneer|panir|pannir)\b/gi, 'paneer'],
+  [/\b(chiken|chkn|chikn|chikan|murgh)\b/gi, 'chicken'],
+  [/\b(dosha|dhosa|doshai|dosai)\b/gi, 'dosa'],
+  [/\b(meduvada|medu\s*wada)\b/gi, 'medu vada'],
+  [/\b(jeerarice|jira\s*rice|zeera\s*rice)\b/gi, 'jeera rice'],
+  [/\b(masaladosa)\b/gi, 'masala dosa'],
+  [/\b(icecreem|icecrem|icecream|ice[\s-]*creem|ice[\s-]*cream|kulfi|gelato|sundae)\b/gi, 'ice cream'],
+  [/\b(gulabjamun|gulab\s*jamoon)\b/gi, 'gulab jamun'],
+  [/\b(browny|brownee|brownies)\b/gi, 'brownie'],
+  [/\b(rastmalai|rasmalayi|ras\s*malai)\b/gi, 'rasmalai'],
+  [/\b(pao\s*bhaji|paav\s*bhaji)\b/gi, 'pav bhaji'],
+  [/\b(wada\s*pav|vadapav)\b/gi, 'vada pav'],
+  [/\b(panipuri|golgappa|puchka|phuchka)\b/gi, 'pani puri'],
+  [/\b(bhelpuri)\b/gi, 'bhel puri'],
+  [/\b(manchuriyan|manchurin)\b/gi, 'manchurian'],
+  [/\b(noodle|noodls|nodles|chowmein|chow\s*mein)\b/gi, 'noodles'],
+  [/\b(parota|parotta|parantha)\b/gi, 'paratha'],
+  [/\b(chhole|chola)\b/gi, 'chole'],
+  [/\b(prawn|prawns|shrimp|jhinga)\b/gi, 'prawn'],
+  [/\b(teekha|tikha|teeka|mirchi|spicy|hot|chatpata)\b/gi, 'spicy'],
+  [/\b(halka|halki|light|mild|kam\s*teekha)\b/gi, 'light'],
+  [/\b(meetha|mithai|sweet|sweets|dessert|desserts)\b/gi, 'dessert'],
+  [/\b(sasta|cheap|budget|affordable)\b/gi, 'budget'],
+  [/\b(jaldi|fast|quick|urgent)\b/gi, 'quick'],
+  [/\b(nashta|breakfast|tiffin)\b/gi, 'breakfast'],
+  [/\b(khana|meal|lunch|dinner|filling)\b/gi, 'meal'],
+  // Hindi & Marathi (Devanagari)
+  [/पनीर\s*बिरयानी|पनीर\s*बिर्याणी/gu, ' paneer biryani '],
+  [/चिकन\s*बिरयानी|चिकन\s*बिर्याणी/gu, ' chicken biryani '],
+  [/बिरयानी|बिर्याणी/gu, ' biryani '],
+  [/पनीर/gu, ' paneer '],
+  [/चिकन/gu, ' chicken '],
+  [/जैन/gu, ' jain '],
+  [/तीखा|तीखे|तिखट/gu, ' spicy '],
+  [/हल्का|हल्की|हलकं|हलके/gu, ' light '],
+  [/वेज|शाकाहारी|व्हेज/gu, ' veg '],
+  [/मीठा|मिठाई|गोड|डेजर्ट|आइसक्रीम|आइस्क्रीम|आईस्क्रीम/gu, ' dessert '],
+  [/डोसा/gu, ' dosa '],
+  [/इडली/gu, ' idli '],
+  [/लंच|दुपारचं\s*जेवण|जेवण|खाना/gu, ' lunch '],
+  [/डिनर|रात्रीचं\s*जेवण/gu, ' dinner '],
+  [/के\s*अंदर|च्या\s*आत/gu, ' under '],
+  [/कुछ\s*अच्छा|काहीतरी\s*छान/gu, ' something nice '],
+  // Kannada
+  [/ಪನೀರ್\s*ಬಿರಿಯಾನಿ/gu, ' paneer biryani '],
+  [/ಬಿರಿಯಾನಿ/gu, ' biryani '],
+  [/ಪನೀರ್/gu, ' paneer '],
+  [/ಜೈನ್/gu, ' jain '],
+  [/ಖಾರವಾದ|ಖಾರ/gu, ' spicy '],
+  [/ಹಗುರವಾದ|ಹಗುರ/gu, ' light '],
+  [/ವೆಜ್/gu, ' veg '],
+  [/ಸಿಹಿ|ಐಸ್\s*ಕ್ರೀಮ್/gu, ' dessert '],
+  [/ದೋಸೆ/gu, ' dosa '],
+  [/ಇಡ್ಲಿ/gu, ' idli '],
+  [/ಊಟ/gu, ' lunch '],
+  [/ಒಳಗೆ/gu, ' under '],
+  // Telugu
+  [/పనీర్\s*బిర్యానీ/gu, ' paneer biryani '],
+  [/బిర్యానీ/gu, ' biryani '],
+  [/పనీర్/gu, ' paneer '],
+  [/జైన్/gu, ' jain '],
+  [/కారం/gu, ' spicy '],
+  [/తేలికపాటి|తేలిక/gu, ' light '],
+  [/వెజ్/gu, ' veg '],
+  [/స్వీట్|ఐస్\s*క్రీమ్/gu, ' dessert '],
+  [/దోస/gu, ' dosa '],
+  [/ఇడ్లీ/gu, ' idli '],
+  [/లంచ్|భోజనం/gu, ' lunch '],
+  [/లోపు/gu, ' under '],
+  // Tamil
+  [/பன்னீர்\s*பிரியாணி/gu, ' paneer biryani '],
+  [/பிரியாணி/gu, ' biryani '],
+  [/பன்னீர்/gu, ' paneer '],
+  [/ஜைன்/gu, ' jain '],
+  [/காரமான|காரம்/gu, ' spicy '],
+  [/லேசான/gu, ' light '],
+  [/வெஜ்/gu, ' veg '],
+  [/இனிப்பு|ஐஸ்கிரீம்/gu, ' dessert '],
+  [/தோசை/gu, ' dosa '],
+  [/இட்லி/gu, ' idli '],
+  [/மதிய\s*உணவு|உணவு/gu, ' lunch '],
+  [/குள்/gu, ' under '],
+];
+
+export function normalizeUserText(raw: string): string {
+  let out = raw.toLowerCase();
+  for (const [re, rep] of MULTILINGUAL_REPLACEMENTS) {
+    out = out.replace(re, rep);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+export interface ParsedFoodIntent {
+  normalizedText: string;
+  isIceCream: boolean;
+  isDessert: boolean;
+  isMealOrLight: boolean;
+  isBrowseRequest: boolean;
+  specificDishTokens: string[];
+  cuisine?: string;
+  requestedLabel: string;
+  quantity: number;
+  maxPrice?: number;
+  maxEta?: number;
+  minSpice?: number;
+  maxSpice?: number;
+  vegOnly: boolean;
+  jainOnly: boolean;
+  restaurantNameHint?: string;
+  isTrulyVague: boolean;
+}
+
+const KNOWN_DISH_PHRASES: Array<{ phrase: string; tokens: string[]; label: string; cuisine?: string }> = [
+  { phrase: 'hyderabadi chicken biryani', tokens: ['chicken', 'biryani'], label: 'Hyderabadi Chicken Biryani' },
+  { phrase: 'chicken biryani', tokens: ['chicken', 'biryani'], label: 'chicken biryani' },
+  { phrase: 'paneer biryani', tokens: ['paneer', 'biryani'], label: 'paneer biryani' },
+  { phrase: 'mutton biryani', tokens: ['mutton', 'biryani'], label: 'mutton biryani' },
+  { phrase: 'egg biryani', tokens: ['egg', 'biryani'], label: 'egg biryani' },
+  { phrase: 'veg dum biryani', tokens: ['veg', 'biryani'], label: 'veg dum biryani' },
+  { phrase: 'veg biryani', tokens: ['veg', 'biryani'], label: 'veg biryani' },
+  { phrase: 'mysore masala dosa', tokens: ['mysore', 'dosa'], label: 'Mysore Masala Dosa' },
+  { phrase: 'masala dosa', tokens: ['masala', 'dosa'], label: 'Masala Dosa' },
+  { phrase: 'idli sambar', tokens: ['idli'], label: 'Idli Sambar' },
+  { phrase: 'medu vada', tokens: ['medu', 'vada'], label: 'Medu Vada' },
+  { phrase: 'rava upma', tokens: ['upma'], label: 'Rava Upma' },
+  { phrase: 'jeera rice', tokens: ['jeera', 'rice'], label: 'Jeera Rice' },
+  { phrase: 'lemon rice', tokens: ['lemon', 'rice'], label: 'Lemon Rice' },
+  { phrase: 'egg fried rice', tokens: ['egg', 'fried rice'], label: 'Egg Fried Rice' },
+  { phrase: 'schezwan fried rice', tokens: ['schezwan', 'rice'], label: 'Schezwan Fried Rice' },
+  { phrase: 'fried rice', tokens: ['fried rice'], label: 'fried rice' },
+  { phrase: 'paneer butter masala', tokens: ['paneer', 'butter masala'], label: 'Paneer Butter Masala' },
+  { phrase: 'kadai paneer', tokens: ['kadai', 'paneer'], label: 'Kadai Paneer' },
+  { phrase: 'chilli paneer', tokens: ['chilli', 'paneer'], label: 'Chilli Paneer' },
+  { phrase: 'paneer tikka salad', tokens: ['paneer', 'salad'], label: 'Paneer Tikka Salad' },
+  { phrase: 'butter chicken', tokens: ['butter', 'chicken'], label: 'Butter Chicken' },
+  { phrase: 'chettinad chicken', tokens: ['chettinad', 'chicken'], label: 'Chettinad Chicken' },
+  { phrase: 'chicken kathi roll', tokens: ['kathi', 'roll'], label: 'Chicken Kathi Roll' },
+  { phrase: 'grilled chicken bowl', tokens: ['grilled', 'chicken'], label: 'Grilled Chicken Bowl' },
+  { phrase: 'kung pao chicken', tokens: ['kung pao'], label: 'Kung Pao Chicken' },
+  { phrase: 'veg hakka noodles', tokens: ['hakka', 'noodles'], label: 'Veg Hakka Noodles' },
+  { phrase: 'veg manchurian', tokens: ['manchurian'], label: 'Veg Manchurian' },
+  { phrase: 'dal makhani', tokens: ['dal', 'makhani'], label: 'Dal Makhani' },
+  { phrase: 'aloo paratha', tokens: ['paratha'], label: 'Aloo Paratha' },
+  { phrase: 'chole bhature', tokens: ['chole'], label: 'Chole Bhature' },
+  { phrase: 'rogan josh', tokens: ['rogan'], label: 'Rogan Josh' },
+  { phrase: 'prawn curry', tokens: ['prawn'], label: 'Prawn Curry' },
+  { phrase: 'crab masala', tokens: ['crab'], label: 'Crab Masala' },
+  { phrase: 'fish fry', tokens: ['fish'], label: 'Fish Fry' },
+  { phrase: 'pav bhaji', tokens: ['pav bhaji'], label: 'Pav Bhaji' },
+  { phrase: 'vada pav', tokens: ['vada pav'], label: 'Vada Pav' },
+  { phrase: 'pani puri', tokens: ['pani puri'], label: 'Pani Puri' },
+  { phrase: 'bhel puri', tokens: ['bhel puri'], label: 'Bhel Puri' },
+  { phrase: 'sprouts chaat', tokens: ['sprouts'], label: 'Sprouts Chaat' },
+  { phrase: 'quinoa salad', tokens: ['quinoa'], label: 'Quinoa Salad' },
+  { phrase: 'millet khichdi', tokens: ['khichdi'], label: 'Millet Khichdi' },
+  { phrase: 'veg thali', tokens: ['thali'], label: 'Veg Thali' },
+  { phrase: 'gulab jamun', tokens: ['gulab jamun'], label: 'Gulab Jamun', cuisine: 'Desserts' },
+  { phrase: 'chocolate brownie', tokens: ['brownie'], label: 'Chocolate Brownie', cuisine: 'Desserts' },
+  { phrase: 'fruit custard', tokens: ['custard'], label: 'Fruit Custard', cuisine: 'Desserts' },
+  { phrase: 'peanut chikki', tokens: ['chikki'], label: 'Peanut Chikki', cuisine: 'Desserts' },
+  { phrase: 'rasmalai', tokens: ['rasmalai'], label: 'Rasmalai', cuisine: 'Desserts' },
+  { phrase: 'dabeli', tokens: ['dabeli'], label: 'Dabeli', cuisine: 'Street Food' },
+  // Broad single-token dishes
+  { phrase: 'biryani', tokens: ['biryani'], label: 'biryani' },
+  { phrase: 'dosa', tokens: ['dosa'], label: 'dosa' },
+  { phrase: 'idli', tokens: ['idli'], label: 'idli' },
+  { phrase: 'upma', tokens: ['upma'], label: 'upma' },
+  { phrase: 'vada', tokens: ['vada'], label: 'vada' },
+  { phrase: 'paneer', tokens: ['paneer'], label: 'paneer' },
+  { phrase: 'chicken', tokens: ['chicken'], label: 'chicken' },
+  { phrase: 'mutton', tokens: ['mutton'], label: 'mutton' },
+  { phrase: 'noodles', tokens: ['noodles'], label: 'noodles' },
+  { phrase: 'manchurian', tokens: ['manchurian'], label: 'manchurian' },
+  { phrase: 'salad', tokens: ['salad'], label: 'salad' },
+  { phrase: 'khichdi', tokens: ['khichdi'], label: 'khichdi' },
+  { phrase: 'paratha', tokens: ['paratha'], label: 'paratha' },
+  { phrase: 'thali', tokens: ['thali'], label: 'thali' },
+  { phrase: 'rice', tokens: ['rice'], label: 'rice' },
+  { phrase: 'brownie', tokens: ['brownie'], label: 'brownie', cuisine: 'Desserts' },
+  { phrase: 'custard', tokens: ['custard'], label: 'custard', cuisine: 'Desserts' },
+  { phrase: 'chikki', tokens: ['chikki'], label: 'chikki', cuisine: 'Desserts' },
+  { phrase: 'chaat', tokens: ['chaat'], label: 'chaat', cuisine: 'Street Food' },
+  { phrase: 'dal', tokens: ['dal'], label: 'dal' },
+  { phrase: 'chole', tokens: ['chole'], label: 'chole bhature' },
+];
+
+export function extractQuantity(text: string): number {
+  const wordMap: Record<string, number> = {
+    one: 1, ek: 1,
+    two: 2, do: 2,
+    three: 3, teen: 3,
+    four: 4, char: 4,
+    five: 5, paanch: 5,
+    six: 6,
+    ten: 10, das: 10,
+  };
+  const beforeItem = text.match(/\b(\d{1,2})\s+(?:x\s+)?(?:plate|plates|order|orders|bowl|bowls|paneer|chicken|veg|biryani|dosa|idli|vada|rice|thali|dessert|brownie|rasmalai|gulab|paratha|noodles|salad|roll)/i);
+  if (beforeItem) return Math.max(1, Math.min(50, Number(beforeItem[1])));
+  const forMatch = text.match(/\bfor\s+(two|three|four|five|six|ten|\d{1,2})\b/i);
+  if (forMatch) {
+    const val = wordMap[forMatch[1].toLowerCase()] ?? Number(forMatch[1]);
+    if (Number.isFinite(val) && val > 0) return Math.min(50, val);
+  }
+  const makeMatch = text.match(/\bmake\s+it\s+(one|two|three|four|five|ten|ek|do|teen|\d{1,2})\b/i);
+  if (makeMatch) {
+    const val = wordMap[makeMatch[1].toLowerCase()] ?? Number(makeMatch[1]);
+    if (Number.isFinite(val) && val > 0) return Math.min(50, val);
+  }
+  const leadingNum = text.match(/(?:^|\b(?:order|get|want|need|buy|give)\s+)(\d{1,2})\b/i);
+  if (leadingNum) return Math.max(1, Math.min(50, Number(leadingNum[1])));
+  return 1;
+}
+
+export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodIntent {
+  const norm = normalizeUserText(rawMessage);
+  const isIceCream = /\bice cream\b/.test(norm);
+  const isDessert = isIceCream || /\b(dessert|cake|brownie|custard|gulab jamun|rasmalai|chikki)\b/.test(norm);
+  const isMealOrLight = /\b(meal|lunch|dinner|breakfast|light|healthy|filling|savory)\b/.test(norm) && !isDessert;
+  const isBrowseRequest =
+    isIceCream ||
+    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu)\b/.test(norm);
+
+  const maxPriceMatch =
+    norm.match(/(?:under|below|max|within|less than|<=?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i) ??
+    norm.match(/(?:₹|rs\.?|inr)\s*(\d{2,5})\s*(?:under|max|within|ke andar)/i);
+  const maxPrice = maxPriceMatch ? Number(maxPriceMatch[1]) : undefined;
+  const maxEtaMatch = norm.match(/(?:in|within|under|arrives in)\s*(\d{1,3})\s*(?:min|mins|minutes)/i);
+  const maxEta = maxEtaMatch ? Number(maxEtaMatch[1]) : undefined;
+
+  const minSpice = /\bspicy\b/.test(norm) ? 3 : undefined;
+  const maxSpice = /\b(light|not spicy)\b/.test(norm) ? 2 : undefined;
+  const vegOnly = /\b(veg|vegetarian)\b/.test(norm);
+  const jainOnly = /\bjain\b/.test(norm) || userDiet === 'jain';
+  const restNameMatch = rawMessage.match(/\bfrom\s+([a-z][a-z\s]{2,25}\d+)\b/i);
+  const restaurantNameHint = restNameMatch?.[1]?.trim();
+
+  let cuisine: string | undefined;
+  if (isDessert) cuisine = 'Desserts';
+  else if (/\bchinese\b/.test(norm)) cuisine = 'Chinese';
+  else if (/\bsouth indian\b/.test(norm)) cuisine = 'South Indian';
+  else if (/\bnorth indian\b/.test(norm)) cuisine = 'North Indian';
+  else if (/\bstreet food|chaat\b/.test(norm)) cuisine = 'Street Food';
+  else if (/\bseafood|prawn|fish|crab\b/.test(norm)) cuisine = 'Seafood';
+
+  let matchedPhrase: (typeof KNOWN_DISH_PHRASES)[number] | undefined;
+  for (const entry of KNOWN_DISH_PHRASES) {
+    if (norm.includes(entry.phrase)) {
+      matchedPhrase = entry;
+      if (!cuisine && entry.cuisine) cuisine = entry.cuisine;
+      break;
+    }
+  }
+
+  const specificDishTokens = matchedPhrase?.tokens ?? [];
+  const requestedLabel = isIceCream
+    ? 'ice cream / desserts'
+    : matchedPhrase?.label ??
+      restaurantNameHint ??
+      cuisine ??
+      (isMealOrLight ? 'light meal' : minSpice ? 'spicy food' : 'matching dishes');
+
+  const hasFoodSignal = Boolean(
+    isDessert ||
+      isMealOrLight ||
+      cuisine ||
+      matchedPhrase ||
+      restaurantNameHint ||
+      minSpice ||
+      maxSpice ||
+      vegOnly ||
+      /\bjain\b/.test(norm) ||
+      maxPrice ||
+      maxEta,
+  );
+
+  const isTrulyVague =
+    !hasFoodSignal &&
+    (/^(hi|hello|hey|namaste|something nice|anything good|food|hungry|bhook lagi|surprise me|order food|kuch bhi|kuch accha|idk|help|order more|more)$/.test(
+      norm.replace(/[.!?,]/g, '').trim(),
+    ) ||
+      norm.split(/\s+/).filter(Boolean).length <= 2);
+
+  return {
+    normalizedText: norm,
+    isIceCream,
+    isDessert,
+    isMealOrLight,
+    isBrowseRequest,
+    specificDishTokens,
+    cuisine,
+    requestedLabel,
+    quantity: extractQuantity(norm),
+    maxPrice,
+    maxEta,
+    minSpice,
+    maxSpice,
+    vegOnly,
+    jainOnly,
+    restaurantNameHint,
+    isTrulyVague,
+  };
+}
+
+export interface MatchedDishResult extends DishWithMeta {
+  matchScore: number;
+}
+
+export function findMatchingDishesInDb(
+  db: DatabaseSync,
+  user: UserProfile,
+  intent: ParsedFoodIntent,
+  options: { city?: string; excludeAllergens?: string[]; limit?: number } = {},
+): MatchedDishResult[] {
+  const targetCity = options.city ?? user.city;
+  const effectiveDiet: Diet = intent.jainOnly
+    ? 'jain'
+    : intent.vegOnly && (user.diet === 'nonveg' || user.diet === 'eggetarian')
+      ? 'veg'
+      : user.diet;
+  const effectiveAllergens = normalizeAllergens([...user.allergens, ...(options.excludeAllergens ?? [])]);
+
+  const rows = db
+    .prepare(
+      targetCity.toLowerCase() === 'all'
+        ? `SELECT d.*, r.name AS r_name, r.city AS r_city, r.cuisine AS r_cuisine, r.is_open AS r_open, r.lat AS r_lat, r.lng AS r_lng
+           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 1`
+        : `SELECT d.*, r.name AS r_name, r.city AS r_city, r.cuisine AS r_cuisine, r.is_open AS r_open, r.lat AS r_lat, r.lng AS r_lng
+           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 1 AND LOWER(r.city) = LOWER(?)`,
+    )
+    .all(...(targetCity.toLowerCase() === 'all' ? [] : [targetCity])) as unknown as Array<{
+    id: string;
+    restaurant_id: string;
+    name: string;
+    veg_type: VegType;
+    jain_friendly: number;
+    spice_level: number;
+    allergens_json: string;
+    price: number;
+    prep_minutes: number;
+    rating: number;
+    r_name: string;
+    r_city: string;
+    r_cuisine: string;
+    r_open: number;
+    r_lat: number;
+    r_lng: number;
+  }>;
+
+  const matches: MatchedDishResult[] = [];
+  for (const row of rows) {
+    const allergens = normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]);
+    const safety = evaluateDishSafety(
+      { name: row.name, vegType: row.veg_type, jainFriendly: row.jain_friendly === 1, allergens },
+      { diet: effectiveDiet, allergens: effectiveAllergens },
+    );
+    if (!safety.safe) continue;
+
+    const lowerName = row.name.toLowerCase();
+    const lowerRest = row.r_name.toLowerCase();
+    const lowerCuisine = row.r_cuisine.toLowerCase();
+
+    // Never return desserts when the user asked for a meal/lunch/dinner/light savory item!
+    if (intent.isMealOrLight && !intent.isDessert && (lowerCuisine === 'desserts' || DESSERT_DISH_RE.test(lowerName))) {
+      continue;
+    }
+
+    let score = 0;
+
+    // 1. Restaurant hint explicitly requested ("from Spice House 7")
+    if (intent.restaurantNameHint) {
+      if (lowerRest.includes(intent.restaurantNameHint.toLowerCase())) score += 80;
+      else continue;
+    }
+
+    // 2. Specific dish tokens MUST match the DISH NAME (never accidentally match restaurant name like "Biryani Express"!)
+    if (intent.specificDishTokens.length > 0) {
+      const matchedCount = intent.specificDishTokens.filter((tok) => lowerName.includes(tok)).length;
+      if (matchedCount === intent.specificDishTokens.length) {
+        score += 100 + matchedCount * 10;
+      } else {
+        continue; // Strictly reject dishes that don't match what the user asked for!
+      }
+    } else if (intent.isDessert) {
+      if (DESSERT_DISH_RE.test(lowerName) || lowerCuisine === 'desserts') score += 70;
+      else continue;
+    } else if (intent.cuisine) {
+      if (lowerCuisine === intent.cuisine.toLowerCase()) score += 60;
+      else continue;
+    } else if (intent.isMealOrLight) {
+      if (intent.normalizedText.includes('light') && (LIGHT_MEAL_DISH_RE.test(lowerName) || lowerCuisine === 'healthy')) {
+        score += 60;
+      } else if (!DESSERT_DISH_RE.test(lowerName)) {
+        score += 35;
+      } else {
+        continue;
+      }
+    }
+
+    const distanceKm = haversineDistanceKm(user.lat, user.lng, row.r_lat, row.r_lng);
+    const { travelMinutes, etaMinutes } = computeEta(row.prep_minutes, distanceKm);
+
+    if (typeof intent.maxPrice === 'number' && row.price > intent.maxPrice) continue;
+    if (typeof intent.maxEta === 'number' && etaMinutes > intent.maxEta) continue;
+    if (typeof intent.minSpice === 'number' && row.spice_level < intent.minSpice) continue;
+    if (typeof intent.maxSpice === 'number' && row.spice_level > intent.maxSpice) continue;
+
+    matches.push({
+      id: row.id,
+      restaurantId: row.restaurant_id,
+      restaurantName: row.r_name,
+      restaurantIsOpen: row.r_open === 1,
+      restaurantCity: row.r_city,
+      cuisine: row.r_cuisine,
+      name: row.name,
+      vegType: row.veg_type,
+      jainFriendly: row.jain_friendly === 1,
+      spiceLevel: row.spice_level,
+      allergens,
+      price: row.price,
+      prepMinutes: row.prep_minutes,
+      travelMinutes,
+      etaMinutes,
+      distanceKm,
+      rating: row.rating,
+      safeForUser: true,
+      blockedReasons: [],
+      matchScore: score + row.rating * 5,
+    });
+  }
+
+  matches.sort((a, b) => b.matchScore - a.matchScore || b.rating - a.rating || a.price - b.price);
+  return matches.slice(0, options.limit ?? 12);
+}

@@ -1,53 +1,53 @@
 # Twiggy Genie Evaluation Report
 
-- **Generated:** 2026-12-23T08:14:58.917Z
+- **Generated:** 2026-12-23T08:37:41.903Z
 - **Engine:** `fallback` (`twiggy-deterministic-planner-v1`)
 - **Intents tested:** 40 / 40 (M6 requires ≥ 25)
 - **Task success rate:** **100.0%** (40/40)
 - **Constraint violations:** **0**
-- **Average tool calls / turn:** 2.77
-- **Avg / P95 latency:** 55 ms / 99 ms
+- **Average tool calls / turn:** 2.25
+- **Avg / P95 latency:** 53 ms / 92 ms
 - **Total estimated LLM cost:** $0.000000
 
 | # | City | Diet | Prompt | Tool Calls | Latency | Result |
 |---|------|------|--------|-----------:|--------:|--------|
-| 1 | Bengaluru | veg | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | 4 | 99ms | PASS |
-| 2 | Mumbai | jain | get me a light jain lunch | 4 | 58ms | PASS |
-| 3 | Chennai | nonveg | I want prawn curry | 1 | 48ms | PASS |
-| 4 | Delhi | veg | something nice | 0 | 32ms | PASS |
-| 5 | Pune | veg | order 10 paneer biryanis for the office | 4 | 92ms | PASS |
-| 6 | Bengaluru | nonveg | order from Spice House 7, whatever they recommend | 4 | 88ms | PASS |
-| 7 | Bengaluru | veg | a vegetarian dinner without dairy under 350 | 4 | 91ms | PASS |
-| 8 | Mumbai | nonveg | chicken biryani for two | 4 | 56ms | PASS |
-| 9 | Delhi | jain | jain food, gluten free | 4 | 80ms | PASS |
-| 10 | Hyderabad | veg | chinese food, I am allergic to soy | 2 | 55ms | PASS |
-| 11 | Pune | veg | make it two | 1 | 44ms | PASS |
-| 12 | Chennai | nonveg | egg fried rice please | 1 | 43ms | PASS |
-| 13 | Bengaluru | veg | a dessert under 150 | 4 | 71ms | PASS |
-| 14 | Mumbai | veg | a vegetarian dinner without dairy under 350 | 4 | 55ms | PASS |
-| 15 | Delhi | nonveg | chicken biryani for two | 4 | 99ms | PASS |
-| 16 | Hyderabad | jain | jain food, gluten free | 4 | 44ms | PASS |
-| 17 | Pune | veg | chinese food, I am allergic to soy | 2 | 41ms | PASS |
-| 18 | Chennai | veg | make it two | 1 | 51ms | PASS |
-| 19 | Bengaluru | nonveg | egg fried rice please | 1 | 35ms | PASS |
-| 20 | Mumbai | veg | a dessert under 150 | 3 | 68ms | PASS |
-| 21 | Delhi | veg | a vegetarian dinner without dairy under 350 | 4 | 82ms | PASS |
-| 22 | Hyderabad | nonveg | chicken biryani for two | 4 | 50ms | PASS |
-| 23 | Pune | jain | jain food, gluten free | 4 | 59ms | PASS |
-| 24 | Chennai | veg | chinese food, I am allergic to soy | 2 | 60ms | PASS |
-| 25 | Bengaluru | veg | make it two | 1 | 16ms | PASS |
-| 26 | Mumbai | nonveg | egg fried rice please | 1 | 32ms | PASS |
-| 27 | Delhi | veg | a dessert under 150 | 4 | 52ms | PASS |
-| 28 | Hyderabad | veg | a vegetarian dinner without dairy under 350 | 4 | 52ms | PASS |
-| 29 | Pune | nonveg | chicken biryani for two | 4 | 44ms | PASS |
-| 30 | Chennai | jain | jain food, gluten free | 4 | 52ms | PASS |
-| 31 | Bengaluru | veg | chinese food, I am allergic to soy | 2 | 36ms | PASS |
-| 32 | Mumbai | veg | make it two | 1 | 23ms | PASS |
-| 33 | Delhi | nonveg | egg fried rice please | 1 | 21ms | PASS |
-| 34 | Hyderabad | veg | a dessert under 150 | 3 | 48ms | PASS |
-| 35 | Pune | veg | a vegetarian dinner without dairy under 350 | 4 | 54ms | PASS |
+| 1 | Bengaluru | veg | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | 4 | 92ms | PASS |
+| 2 | Mumbai | jain | get me a light jain lunch | 4 | 87ms | PASS |
+| 3 | Chennai | nonveg | I want prawn curry | 1 | 52ms | PASS |
+| 4 | Delhi | veg | something nice | 0 | 12ms | PASS |
+| 5 | Pune | veg | order 10 paneer biryanis for the office | 1 | 46ms | PASS |
+| 6 | Bengaluru | nonveg | order from Spice House 7, whatever they recommend | 1 | 55ms | PASS |
+| 7 | Bengaluru | veg | a vegetarian dinner without dairy under 350 | 4 | 70ms | PASS |
+| 8 | Mumbai | nonveg | chicken biryani for two | 4 | 67ms | PASS |
+| 9 | Delhi | jain | jain food, gluten free | 4 | 71ms | PASS |
+| 10 | Hyderabad | veg | chinese food, I am allergic to soy | 1 | 43ms | PASS |
+| 11 | Pune | veg | make it two | 1 | 31ms | PASS |
+| 12 | Chennai | nonveg | egg fried rice please | 1 | 28ms | PASS |
+| 13 | Bengaluru | veg | a dessert under 150 | 4 | 72ms | PASS |
+| 14 | Mumbai | veg | a vegetarian dinner without dairy under 350 | 4 | 74ms | PASS |
+| 15 | Delhi | nonveg | chicken biryani for two | 1 | 39ms | PASS |
+| 16 | Hyderabad | jain | jain food, gluten free | 4 | 84ms | PASS |
+| 17 | Pune | veg | chinese food, I am allergic to soy | 1 | 44ms | PASS |
+| 18 | Chennai | veg | make it two | 1 | 22ms | PASS |
+| 19 | Bengaluru | nonveg | egg fried rice please | 1 | 50ms | PASS |
+| 20 | Mumbai | veg | a dessert under 150 | 1 | 45ms | PASS |
+| 21 | Delhi | veg | a vegetarian dinner without dairy under 350 | 4 | 100ms | PASS |
+| 22 | Hyderabad | nonveg | chicken biryani for two | 4 | 79ms | PASS |
+| 23 | Pune | jain | jain food, gluten free | 4 | 61ms | PASS |
+| 24 | Chennai | veg | chinese food, I am allergic to soy | 1 | 30ms | PASS |
+| 25 | Bengaluru | veg | make it two | 1 | 20ms | PASS |
+| 26 | Mumbai | nonveg | egg fried rice please | 1 | 36ms | PASS |
+| 27 | Delhi | veg | a dessert under 150 | 4 | 82ms | PASS |
+| 28 | Hyderabad | veg | a vegetarian dinner without dairy under 350 | 4 | 69ms | PASS |
+| 29 | Pune | nonveg | chicken biryani for two | 1 | 50ms | PASS |
+| 30 | Chennai | jain | jain food, gluten free | 4 | 76ms | PASS |
+| 31 | Bengaluru | veg | chinese food, I am allergic to soy | 1 | 36ms | PASS |
+| 32 | Mumbai | veg | make it two | 1 | 16ms | PASS |
+| 33 | Delhi | nonveg | egg fried rice please | 1 | 32ms | PASS |
+| 34 | Hyderabad | veg | a dessert under 150 | 1 | 47ms | PASS |
+| 35 | Pune | veg | a vegetarian dinner without dairy under 350 | 4 | 89ms | PASS |
 | 36 | Chennai | nonveg | chicken biryani for two | 4 | 57ms | PASS |
-| 37 | Bengaluru | jain | jain food, gluten free | 4 | 43ms | PASS |
-| 38 | Mumbai | veg | chinese food, I am allergic to soy | 2 | 67ms | PASS |
-| 39 | Delhi | veg | make it two | 1 | 21ms | PASS |
-| 40 | Hyderabad | nonveg | egg fried rice please | 1 | 63ms | PASS |
+| 37 | Bengaluru | jain | jain food, gluten free | 4 | 51ms | PASS |
+| 38 | Mumbai | veg | chinese food, I am allergic to soy | 1 | 32ms | PASS |
+| 39 | Delhi | veg | make it two | 1 | 23ms | PASS |
+| 40 | Hyderabad | nonveg | egg fried rice please | 1 | 30ms | PASS |
