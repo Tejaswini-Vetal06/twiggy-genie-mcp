@@ -140,7 +140,8 @@ function buildSystemPrompt(user: UserProfile, state: ChatSessionState, usualSumm
     `4. If the user's request is ambiguous (e.g. "something nice", or "make it two" with an empty cart), ask exactly ONE concise clarifying question before adding items.`,
     `5. If a requested dish conflicts with diet or allergens, refuse politely and propose safe alternatives from the menu or search results.`,
     `6. Always show a clear cart preview (items, subtotal, delivery fee, GST, total, ETA, delivery address) after calling preview_order and end by asking "Confirm to place this order?"`,
-    `7. Be warm, concise, and practical. Mention ₹ prices and ETA minutes clearly.`,
+    `7. Handling "no": if the user says "no <dish name>" (e.g. "no gulab jamun"), remove ONLY that dish from the cart (mode="set", quantity=0) and keep all other items. If the user says plain "no" / "nope" / "nahi", cancel ONLY the pending confirmation, KEEP the cart intact, never reset the chat, and ask what they would like to change.`,
+    `8. Be warm, concise, and practical. Mention ₹ prices and ETA minutes clearly.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -204,6 +205,52 @@ function extractMentionedAllergens(text: string): string[] {
   return [...new Set(found)];
 }
 
+function findCartItemMentionedForRemoval(text: string, items: CartSummary['items']): CartSummary['items'][number] | null {
+  const lower = text.trim().toLowerCase();
+  const removeMatch = lower.match(
+    /^(?:no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include))\s+(?:the\s+|my\s+|this\s+|that\s+)?(.+?)(?:\s+(?:please|pls|hatao|hatado|nikalo|mat\s+karo))?[.!?]*$/i,
+  );
+  const hindRemoveMatch = lower.match(/^(.+?)\s+(?:hatao|hatado|nikalo|mat\s+daalo|nahi\s+chahiye)[.!?]*$/i);
+  const targetRaw = (removeMatch?.[1] ?? hindRemoveMatch?.[1] ?? '').trim();
+  if (!targetRaw || targetRaw.length < 3) return null;
+
+  // Don't hijack allergen phrases ("no peanuts", "no dairy", etc.) unless a dish name literally matches
+  const stopTokens = new Set(['the', 'my', 'a', 'an', 'item', 'dish', 'order', 'confirmation', 'thanks', 'thank', 'you', 'please']);
+  const targetTokens = targetRaw
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !stopTokens.has(t));
+  if (targetTokens.length === 0) return null;
+
+  let best: { item: CartSummary['items'][number]; score: number } | null = null;
+  for (const item of items) {
+    const nameLower = item.name.toLowerCase();
+    let score = 0;
+    if (nameLower === targetRaw) score = 100;
+    else if (nameLower.includes(targetRaw)) score = 60 + targetRaw.length;
+    else {
+      const nameTokens = nameLower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+      const overlap = targetTokens.filter((t) => nameTokens.some((nt) => nt === t || nt.includes(t) || t.includes(nt)));
+      if (overlap.length > 0 && overlap.length === targetTokens.length) {
+        score = 40 + overlap.length * 10;
+      } else if (overlap.length >= 2) {
+        score = 20 + overlap.length * 8;
+      }
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { item, score };
+    }
+  }
+  return best?.item ?? null;
+}
+
+function isPlainNegativeReply(text: string): boolean {
+  const cleaned = text.trim().toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^(no|nope|nah|nahi|na|no thanks|no thank you|not yet|not now|hold on|wait|ruko|mat karo|stop|cancel|cancel confirmation|don'?t order|dont order|dont place|don'?t place)(?:\s+(?:please|pls|yet|now))?$/.test(
+    cleaned,
+  );
+}
+
 async function runDeterministicPlanner(
   mcp: TwiggyMcpClientSession,
   user: UserProfile,
@@ -234,6 +281,78 @@ async function runDeterministicPlanner(
   };
 
   const lower = userMessage.trim().toLowerCase();
+
+  // 0a. Handle "no <dish name>" / "remove <dish name>" WITHOUT touching other cart items or resetting chat
+  if (/\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower)) {
+    const currentCart = getCart(db, user);
+    if (currentCart.items.length > 0) {
+      const matchedItem = findCartItemMentionedForRemoval(lower, currentCart.items);
+      if (matchedItem) {
+        await call('add_to_cart', { dish_id: matchedItem.dishId, quantity: 0, mode: 'set' });
+        const nextCart = getCart(db, user);
+        state.pendingPreview = null;
+        if (nextCart.items.length === 0) {
+          return {
+            reply: `Removed **${matchedItem.name}** from your cart. Your cart is now empty — what would you like to order instead?`,
+            toolTraces,
+            preview: null,
+            order: null,
+            askedClarifyingQuestion: true,
+            highValueGate: false,
+          };
+        }
+        const prevRes = await call('preview_order', {});
+        if (prevRes.ok && prevRes.data.preview) {
+          preview = prevRes.data.preview as OrderPreview;
+          state.pendingPreview = {
+            confirmationId: preview.confirmationId,
+            total: preview.total,
+            requiresHighValue: preview.requiresHighValueReconfirmation,
+            highValueAcknowledged: false,
+            createdAt: new Date().toISOString(),
+          };
+          highValueGate = preview.requiresHighValueReconfirmation;
+          emit({ type: 'preview', data: preview });
+          return {
+            reply: formatPreviewReply(
+              preview,
+              `Removed **${matchedItem.name}** and kept everything else in your cart.`,
+            ),
+            toolTraces,
+            preview,
+            order: null,
+            askedClarifyingQuestion: false,
+            highValueGate,
+          };
+        }
+        const keptNames = nextCart.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
+        return {
+          reply: `Removed **${matchedItem.name}**. Still in your cart: ${keptNames} (₹${nextCart.total}). Would you like to change anything else or preview your order?`,
+          toolTraces,
+          preview: null,
+          order: null,
+          askedClarifyingQuestion: true,
+          highValueGate: false,
+        };
+      }
+    }
+  }
+
+  // 0b. Handle plain "no" / "nope" / "nahi" when a preview is pending:
+  // Cancel ONLY the confirmation, keep the cart intact, NEVER reset chat, and ask what to change.
+  if (state.pendingPreview && isPlainNegativeReply(lower)) {
+    const currentCart = getCart(db, user);
+    state.pendingPreview = null;
+    const itemList = currentCart.items.map((i) => `• ${i.quantity}× ${i.name} — ₹${i.lineTotal}`).join('\n');
+    return {
+      reply: `Okay, I cancelled the confirmation — your order was **not** placed and your cart is still intact:\n${itemList || '• (empty)'}\n\nWhat would you like to change? (You can say **"no <item>"** to remove one dish, **"make it two"**, or **"swap <item>"**.)`,
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
 
   // 1. Handle cancellation of active order
   if (/\bcancel\b/.test(lower) && (state.lastOrderId || /\bord_[a-z0-9]+\b/i.test(userMessage))) {

@@ -314,3 +314,70 @@ test('Genie multi-turn flow and Group Order shared link work end to end', async 
   assert.equal(grpAdd.group.items.length, 1);
   assert.equal(grpAdd.group.items[0].participantName, 'Riya');
 });
+
+test('Genie handles "no gulab jamun" (removes only that item) and plain "no" (keeps cart, cancels confirm, never resets chat)', async () => {
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+
+  // Seed cart with two items: Idli Sambar (D0005) + Gulab Jamun (Regular) (D0157)
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ dish_id: 'D0005', quantity: 1 }),
+  });
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ dish_id: 'D0157', quantity: 1 }),
+  });
+
+  // Start chat & say "no gulab jamun"
+  const r1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'no gulab jamun', stream: false }),
+    })
+  ).json()) as {
+    sessionId: string;
+    reply: string;
+    cart: { items: Array<{ dishId: string; name: string }> };
+    preview: { confirmationId: string } | null;
+    order: unknown;
+  };
+  assert.equal(r1.order, null);
+  assert.equal(r1.cart.items.length, 1, 'Should remove only Gulab Jamun and keep Idli Sambar');
+  assert.equal(r1.cart.items[0].dishId, 'D0005');
+  assert.ok(r1.preview, 'Should refresh preview for remaining item');
+  assert.match(r1.reply, /Gulab Jamun/i);
+
+  // Now say plain "no" -> cancel confirmation ONLY, keep cart, ask what to change, keep same sessionId
+  const r2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'no', sessionId: r1.sessionId, stream: false }),
+    })
+  ).json()) as {
+    sessionId: string;
+    reply: string;
+    cart: { items: Array<{ dishId: string }> };
+    preview: unknown;
+    order: unknown;
+    meta: { askedClarifyingQuestion: boolean };
+  };
+  assert.equal(r2.sessionId, r1.sessionId, 'Must never reset chat session');
+  assert.equal(r2.preview, null, 'Pending confirmation should be cleared');
+  assert.equal(r2.order, null, 'Order must not be placed');
+  assert.equal(r2.cart.items.length, 1, 'Cart must remain intact after plain no');
+  assert.equal(r2.cart.items[0].dishId, 'D0005');
+  assert.equal(r2.meta.askedClarifyingQuestion, true);
+  assert.match(r2.reply, /change/i);
+
+  // History should preserve all messages (never wiped)
+  const hist = (await (
+    await fetch(`${baseUrl}/api/chat/history/${r1.sessionId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  ).json()) as { messages: unknown[] };
+  assert.equal(hist.messages.length, 4);
+});
