@@ -93,6 +93,15 @@ test('MCP server exposes all 8 required tools and preserves dataset IDs (R001, D
       'cancel_order',
     ]) {
       assert.ok(names.includes(required), `Missing MCP tool: ${required}`);
+      const toolDef = listed.tools.find((t) => t.name === required);
+      assert.ok(toolDef?.inputSchema && toolDef.inputSchema.type === 'object', `${required} missing typed inputSchema`);
+      assert.ok(
+        toolDef?.outputSchema &&
+          toolDef.outputSchema.type === 'object' &&
+          toolDef.outputSchema.properties &&
+          Object.keys(toolDef.outputSchema.properties).length > 0,
+        `${required} missing typed outputSchema`,
+      );
     }
 
     const menuRes = parseToolPayload((await mcp.client.callTool({ name: 'get_menu', arguments: { restaurant_id: 'R001' } })) as never);
