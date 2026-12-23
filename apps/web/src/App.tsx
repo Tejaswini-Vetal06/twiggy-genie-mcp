@@ -80,6 +80,26 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   });
 }
 
+const ROTATING_HEADINGS = [
+  'Aapki craving, meri zimmedari 🍽️',
+  'Bhookh lagi? Genie hai na! 🧞',
+  'Aaj kya khaane ka mann hai? 😋',
+  'Your food wish, my command ✨',
+  'Good food, good mood 💛',
+  'Dil maange kuch teekha? 🌶️',
+  'Meetha ho jaaye? 🍮',
+  'From craving to doorstep 🛵',
+  'Sochna band, khaana shuru 🍛',
+  "Tell me your craving, I'll find it 🔍",
+];
+
+function pickNextHeadingIndex(prevIndex: number): number {
+  if (ROTATING_HEADINGS.length <= 1) return 0;
+  let next = Math.floor(Math.random() * (ROTATING_HEADINGS.length - 1));
+  if (next >= prevIndex) next += 1;
+  return next;
+}
+
 export function App() {
   const [meta, setMeta] = useState<MetaInfo | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -104,6 +124,9 @@ export function App() {
   const [statusLine, setStatusLine] = useState('');
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
   const [developerView, setDeveloperView] = useState(false);
+  const [headingIndex, setHeadingIndex] = useState<number>(() =>
+    Math.floor(Math.random() * ROTATING_HEADINGS.length),
+  );
   const [language, setLanguage] = useState<AppLanguage>(() => {
     if (typeof window === 'undefined') return 'en';
     const saved = localStorage.getItem('twiggy_lang') as AppLanguage | null;
@@ -613,11 +636,7 @@ export function App() {
                 <Bot className="h-4 w-4" />
               </div>
               <div>
-                <h1 className="text-xs font-extrabold text-[#1F1915]">Genie Assistant</h1>
-                <p className="text-[10px] text-[#7A6E63]">
-                  Powered strictly by <span className="font-mono font-semibold text-[#C2410C]">POST /mcp</span> · Hard
-                  server-side guardrails
-                </p>
+                <h1 className="text-xs font-extrabold text-[#1F1915]">{ROTATING_HEADINGS[headingIndex]}</h1>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -679,6 +698,7 @@ export function App() {
                   setStoredSessionId(null);
                   setSessionId(null);
                   setMessages([]);
+                  setHeadingIndex((prev) => pickNextHeadingIndex(prev));
                 }}
                 className="inline-flex items-center gap-1 rounded-lg border border-[#EAE1D5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5E5247] hover:bg-[#FAF6F0]"
               >
@@ -697,7 +717,7 @@ export function App() {
                     <GenieLogo size={64} className="rounded-2xl shadow-lg shadow-[#E0531F]/20" />
                   </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-[#1F1915]">
-                    {langCfg.headline}
+                    {ROTATING_HEADINGS[headingIndex]}
                   </h2>
                   <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6B5E53]">
                     {langCfg.subtitle}
