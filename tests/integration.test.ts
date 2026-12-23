@@ -540,7 +540,7 @@ test('Query accuracy: exact dish matching, typos, Devanagari, and Jain lunch nev
     })
   ).json()) as { reply: string; cart: { items: Array<{ name: string }> } };
   assert.equal(biryBlr.cart.items.length, 0, 'Must never add Rasmalai when user asks for biryani in Bengaluru');
-  assert.match(biryBlr.reply, /no open.*biryani/i);
+  assert.match(biryBlr.reply, /biryani.*isn't available|no open.*biryani/i);
 
   // 1b. "biryani" in Mumbai -> shows Biryani dish list (never asks mood), pick "1" adds real Biryani dish!
   const u1b = await mintToken({ diet: 'veg', allergens: [], city: 'Mumbai', budget: 500 });
@@ -807,4 +807,17 @@ test('Genie Rules 1-7: stage pipeline, dislikes memory, >₹2000 cart-change res
   ).json()) as { order: { id: string } | null; meta: { stage: string } };
   assert.equal(trackRes.order?.id, placedRes.order!.id);
   assert.equal(trackRes.meta.stage, 'tracking');
+
+  // Delhi "10 paneer biryani" -> offers clickable local Delhi paneer options instead of un-orderable other-city list
+  const delhiUser = await mintToken({ diet: 'veg', allergens: ['peanut'], city: 'Delhi', budget: 500 });
+  const delRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${delhiUser.token}` },
+      body: JSON.stringify({ message: '10 paneer biryani', stream: false }),
+    })
+  ).json()) as { reply: string; options?: Array<{ dishName: string }>; meta: { highValueGate: boolean } };
+  assert.ok(delRes.options && delRes.options.length > 0, 'Should return clickable local Delhi alternatives');
+  assert.ok(delRes.options!.some((o) => /paneer/i.test(o.dishName)));
+  assert.equal(delRes.meta.highValueGate, true);
 });

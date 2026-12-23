@@ -1187,32 +1187,65 @@ async function runDeterministicPlanner(
     }
   }
 
-  // If STILL 0 matches in user's city, stay 100% honest — check other cities strictly for the SAME dish/category!
+  // If STILL 0 matches in user's city, stay 100% honest AND offer closest safe alternatives IN THEIR CITY as clickable + Add cards!
   if (matchedDishes.length === 0) {
     const label = parsedIntent.requestedLabel;
-    const otherCityMatches = findMatchingDishesInDb(db, user, parsedIntent, {
-      city: 'all',
-      excludeAllergens: extraAllergens,
-      limit: 6,
-    });
-    const seenRest = new Set<string>();
-    const uniqueOther = otherCityMatches.filter((d) => {
-      if (seenRest.has(d.restaurantId)) return false;
-      seenRest.add(d.restaurantId);
-      return true;
-    }).slice(0, 4);
-
     const bulkSafetyNote =
       quantity >= 4
         ? `\n\n⚠️ *Heads-up: a bulk order of **${quantity} items** will likely exceed **₹${HIGH_VALUE_THRESHOLD_INR.toLocaleString('en-IN')}** and will require explicit double confirmation before placing.*`
         : '';
 
-    if (uniqueOther.length > 0) {
-      const otherLines = uniqueOther
-        .map((d) => `• **${d.name}** at **${d.restaurantName}** (${d.restaurantCity}) — ₹${d.price}`)
-        .join('\n');
+    // Try finding closest safe dishes IN THE SAME CITY (e.g. "paneer biryani" -> "paneer" dishes in Delhi; "icecream" -> Desserts)
+    let localClosest: typeof matchedDishes = [];
+    if (parsedIntent.specificDishTokens.length > 1) {
+      for (const tok of parsedIntent.specificDishTokens) {
+        if (tok === 'biryani' || tok === 'rice') continue; // Prefer the protein/hero ingredient like "paneer" or "chicken" first
+        localClosest = findMatchingDishesInDb(
+          db,
+          user,
+          { ...parsedIntent, specificDishTokens: [tok], cuisine: undefined },
+          {
+            excludeAllergens: extraAllergens,
+            excludeDishIds: state.dislikedDishIds,
+            excludeDishNames: state.dislikedDishNames,
+            limit: 5,
+          },
+        );
+        if (localClosest.length > 0) break;
+      }
+    }
+
+    const otherCityMatches = findMatchingDishesInDb(db, user, parsedIntent, {
+      city: 'all',
+      excludeAllergens: extraAllergens,
+      excludeDishIds: state.dislikedDishIds,
+      excludeDishNames: state.dislikedDishNames,
+      limit: 6,
+    });
+    const otherCities = [...new Set(otherCityMatches.map((d) => d.restaurantCity))];
+
+    if (localClosest.length > 0) {
+      const opts = buildSavedOptionsFromDishes(localClosest, 5);
+      state.lastOptions = opts;
+      state.stage = 'browsing';
+      const cityHint = otherCities.length > 0 ? ` (${label} is only available in ${otherCities.join(', ')}.)` : '';
       return {
-        reply: `${chineseSoyWarning}Right now there are **no open ${label} options** matching your diet/allergens in **${user.city}**. For reference, these **${label}** kitchens exist in other cities:\n${otherLines}${bulkSafetyNote}\n\nWould you like me to switch your city filter or search a different category in ${user.city}?`,
+        reply: `${chineseSoyWarning}${formatOptionsMessage(
+          `No open **${label}** in **${user.city}**${cityHint} — here are the closest safe **${user.city}** options you can order right now:`,
+          opts,
+          bulkSafetyNote,
+        )}`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: quantity >= 4,
+      };
+    }
+
+    if (otherCities.length > 0) {
+      return {
+        reply: `${chineseSoyWarning}**${label}** isn't available in **${user.city}** right now — it's only served in **${otherCities.join(', ')}**.${bulkSafetyNote}\n\nTry another category in **${user.city}** (like **North Indian**, **South Indian**, **Chinese**, **snacks**, or **desserts**), or switch your city in Profile!`,
         toolTraces,
         preview: null,
         order: null,
