@@ -16,21 +16,23 @@ const TOKEN_KEY = 'twiggy_token';
 const SESSION_KEY = 'twiggy_chat_session';
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export function setStoredToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  else sessionStorage.removeItem(TOKEN_KEY);
 }
 
 export function getStoredSessionId(): string | null {
-  return localStorage.getItem(SESSION_KEY);
+  return sessionStorage.getItem(SESSION_KEY);
 }
 
 export function setStoredSessionId(id: string | null): void {
-  if (id) localStorage.setItem(SESSION_KEY, id);
-  else localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  if (id) sessionStorage.setItem(SESSION_KEY, id);
+  else sessionStorage.removeItem(SESSION_KEY);
 }
 
 export class ApiError extends Error {

@@ -466,6 +466,15 @@ export function App() {
     );
   }
 
+  // First page: dedicated Login / Profile page before entering Assistant page
+  if (!user && groupModalCode === undefined) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2]">
+        <AuthModal meta={meta} existingUser={null} onSuccess={handleAuthSuccess} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#FAF7F2] text-[#1F1915]">
       {/* Toast */}
