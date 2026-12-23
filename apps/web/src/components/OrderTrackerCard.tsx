@@ -49,6 +49,18 @@ export function OrderTrackerCard({
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5E5247]">
+          {order.paymentMethod && (
+            <span
+              className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${
+                order.paymentStatus === 'UNVERIFIED_DEMO'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-[#F3ECE2] text-[#5E5247]'
+              }`}
+            >
+              {order.paymentMethod}
+              {order.paymentStatus === 'UNVERIFIED_DEMO' ? ' · Unverified (demo)' : ''}
+            </span>
+          )}
           <Clock className="h-3.5 w-3.5 text-[#E0531F]" />
           {isCancelled
             ? 'Cancelled'

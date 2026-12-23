@@ -119,10 +119,20 @@ export const api = {
   clearCart: () => apiFetch<{ cart: CartSummary }>('/api/cart', { method: 'DELETE' }),
   previewOrder: () =>
     apiFetch<{ preview: OrderPreview; confirmation_id: string }>('/api/orders/preview', { method: 'POST', body: '{}' }),
-  placeOrder: (confirmationId: string, highValueConfirmed = false) =>
+  placeOrder: (
+    confirmationId: string,
+    highValueConfirmed = false,
+    paymentMethod: 'COD' | 'UPI' | 'CARD' | 'PLUXEE' = 'COD',
+    paymentProofName?: string,
+  ) =>
     apiFetch<{ order: OrderView }>('/api/orders', {
       method: 'POST',
-      body: JSON.stringify({ confirmation_id: confirmationId, high_value_confirmed: highValueConfirmed }),
+      body: JSON.stringify({
+        confirmation_id: confirmationId,
+        high_value_confirmed: highValueConfirmed,
+        payment_method: paymentMethod,
+        payment_proof_name: paymentProofName,
+      }),
     }),
   orders: () => apiFetch<{ orders: OrderView[] }>('/api/orders'),
   cancelOrder: (orderId: string, reason = 'Cancelled from UI') =>

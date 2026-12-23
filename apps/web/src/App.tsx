@@ -36,6 +36,7 @@ import { GenieLogo } from './components/GenieLogo';
 import { McpConnectModal } from './components/McpConnectModal';
 import { MenuBrowser } from './components/MenuBrowser';
 import { OrderTrackerCard } from './components/OrderTrackerCard';
+import { PaymentSelectorCard } from './components/PaymentSelectorCard';
 import { ToolTraceList } from './components/ToolTrace';
 import { useVoice } from './hooks/useVoice';
 import type {
@@ -362,14 +363,18 @@ export function App() {
     }
   };
 
-  const handleConfirmPreview = async (preview: OrderPreview) => {
+  const handleConfirmPreview = async (
+    preview: OrderPreview,
+    paymentMethod: 'COD' | 'UPI' | 'CARD' | 'PLUXEE' = 'COD',
+    proofName?: string,
+  ) => {
     if (preview.requiresHighValueReconfirmation) {
       // Push through chat confirmation gate for visible double confirmation
       void sendMessage(`Yes, I confirm ₹${preview.total}`);
       return;
     }
     try {
-      const res = await api.placeOrder(preview.confirmationId, false);
+      const res = await api.placeOrder(preview.confirmationId, false, paymentMethod, proofName);
       setTrackedOrderIds((prev) => (prev.includes(res.order.id) ? prev : [...prev, res.order.id]));
       setOrders((prev) => [res.order, ...prev]);
       setMessages((prev) => [
@@ -718,32 +723,10 @@ export function App() {
                         )}
 
                         {msg.preview && (
-                          <div className="mt-3 rounded-xl border border-[#E6DDD0] bg-[#FCF9F4] p-3">
-                            <div className="mb-2 flex items-center justify-between text-[11px]">
-                              <span className="font-bold text-[#1F1915]">Order Confirmation Card</span>
-                              <span className="rounded bg-[#EFE8DD] px-1.5 py-0.5 font-mono text-[10px] text-[#5E5247]">
-                                {msg.preview.confirmationId.slice(0, 14)}…
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <span className="font-mono font-extrabold text-[#1F1915]">
-                                Total ₹{msg.preview.total} · ~{msg.preview.estimatedEtaMinutes} min
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => void handleConfirmPreview(msg.preview!)}
-                                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold text-white transition ${
-                                  msg.preview.requiresHighValueReconfirmation
-                                    ? 'bg-amber-600 hover:bg-amber-700'
-                                    : 'bg-[#E0531F] hover:bg-[#C64516]'
-                                }`}
-                              >
-                                {msg.preview.requiresHighValueReconfirmation
-                                  ? `Confirm >₹2,000 (₹${msg.preview.total})`
-                                  : 'Yes, Place Order'}
-                              </button>
-                            </div>
-                          </div>
+                          <PaymentSelectorCard
+                            preview={msg.preview}
+                            onConfirm={(method, proofName) => void handleConfirmPreview(msg.preview!, method, proofName)}
+                          />
                         )}
 
                         {msg.order && (

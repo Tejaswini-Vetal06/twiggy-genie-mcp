@@ -110,6 +110,9 @@ export interface OrderPreview extends CartSummary {
   warnings: string[];
 }
 
+export type PaymentMethod = 'COD' | 'UPI' | 'CARD' | 'PLUXEE';
+export type PaymentStatus = 'COD_PENDING' | 'UNVERIFIED_DEMO' | 'DEMO_PAID';
+
 export interface OrderView {
   id: string;
   userId: string;
@@ -127,6 +130,9 @@ export interface OrderView {
   canCancel: boolean;
   highValueConfirmed: boolean;
   cancelReason?: string | null;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  paymentProofName?: string | null;
   createdAt: string;
   updatedAt: string;
 }

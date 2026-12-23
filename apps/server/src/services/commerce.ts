@@ -21,6 +21,8 @@ import {
   type OrderStatus,
   type OrderTimelineEntry,
   type OrderView,
+  type PaymentMethod,
+  type PaymentStatus,
   type Restaurant,
   type UserProfile,
   type VegType,
@@ -83,6 +85,9 @@ interface DbOrderRow {
   high_value_confirmed: number;
   cancel_reason: string | null;
   group_code: string | null;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
+  payment_proof_name?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -942,6 +947,9 @@ function mapOrderRow(row: DbOrderRow): OrderView {
     highValueConfirmed: row.high_value_confirmed === 1,
     cancelReason: row.cancel_reason,
     groupCode: row.group_code,
+    paymentMethod: row.payment_method ?? 'COD',
+    paymentStatus: row.payment_status ?? 'COD_PENDING',
+    paymentProofName: row.payment_proof_name ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -955,6 +963,8 @@ export function placeOrder(
     highValueConfirmed?: boolean;
     deliveryAddress?: string;
     groupCode?: string;
+    paymentMethod?: PaymentMethod;
+    paymentProofName?: string | null;
   },
 ): OrderView {
   if (!input.confirmationId || typeof input.confirmationId !== 'string' || !input.confirmationId.trim()) {
@@ -1074,11 +1084,25 @@ export function placeOrder(
     const now = new Date().toISOString();
     const orderId = generateOpaqueId('ORD', 4).toUpperCase();
     const restaurantNames = [...new Set(cart.items.map((i) => i.restaurantName))];
+    const paymentMethod: PaymentMethod =
+      input.paymentMethod === 'UPI' || input.paymentMethod === 'CARD' || input.paymentMethod === 'PLUXEE'
+        ? input.paymentMethod
+        : 'COD';
+    const paymentStatus: PaymentStatus =
+      paymentMethod === 'UPI'
+        ? 'UNVERIFIED_DEMO'
+        : paymentMethod === 'CARD' || paymentMethod === 'PLUXEE'
+          ? 'DEMO_PAID'
+          : 'COD_PENDING';
+    const safeProofName =
+      paymentMethod === 'UPI' && input.paymentProofName
+        ? sanitizeUntrustedText(input.paymentProofName).cleanText.slice(0, 80)
+        : null;
     const timeline: OrderTimelineEntry[] = [
       {
         status: 'PLACED',
         at: now,
-        note: `Order placed with ${restaurantNames.join(', ')} (${cart.itemCount} item${cart.itemCount > 1 ? 's' : ''}).`,
+        note: `Order placed with ${restaurantNames.join(', ')} (${cart.itemCount} item${cart.itemCount > 1 ? 's' : ''}) · Payment: ${paymentMethod}${paymentStatus === 'UNVERIFIED_DEMO' ? ' (Unverified demo)' : paymentStatus === 'DEMO_PAID' ? ' (Demo)' : ''}.`,
       },
     ];
 
@@ -1087,8 +1111,9 @@ export function placeOrder(
       INSERT INTO orders (
         id, user_id, status, items_json, subtotal, delivery_fee, gst, total,
         estimated_eta_minutes, delivery_address, restaurant_names_json, timeline_json,
-        high_value_confirmed, group_code, created_at, updated_at
-      ) VALUES (?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        high_value_confirmed, group_code, payment_method, payment_status, payment_proof_name,
+        created_at, updated_at
+      ) VALUES (?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       orderId,
       user.id,
@@ -1103,6 +1128,9 @@ export function placeOrder(
       JSON.stringify(timeline),
       cart.total > HIGH_VALUE_THRESHOLD_INR ? 1 : 0,
       input.groupCode ?? null,
+      paymentMethod,
+      paymentStatus,
+      safeProofName,
       now,
       now,
     );

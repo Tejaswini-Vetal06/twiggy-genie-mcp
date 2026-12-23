@@ -148,10 +148,19 @@ export function createCommerceRouter(db: DatabaseSync): Router {
 
   router.post('/orders', auth, (req: AuthedRequest, res) => {
     try {
+      const rawMethod = String(req.body?.payment_method ?? req.body?.paymentMethod ?? 'COD').toUpperCase();
+      const paymentMethod =
+        rawMethod === 'UPI' || rawMethod === 'CARD' || rawMethod === 'PLUXEE' ? rawMethod : 'COD';
+      const paymentProofName =
+        typeof req.body?.payment_proof_name === 'string'
+          ? req.body.payment_proof_name.slice(0, 80)
+          : undefined;
       const order = placeOrder(db, req.user!, {
         confirmationId: String(req.body?.confirmation_id ?? req.body?.confirmationId ?? ''),
         highValueConfirmed: Boolean(req.body?.high_value_confirmed ?? req.body?.highValueConfirmed),
         deliveryAddress: typeof req.body?.delivery_address === 'string' ? req.body.delivery_address : undefined,
+        paymentMethod,
+        paymentProofName,
       });
       res.status(201).json({ order });
     } catch (err) {

@@ -407,3 +407,54 @@ test('Mixed restaurants in one cart require explicit confirmation on MCP', async
     await mcp.close();
   }
 });
+
+test('Demo payment supports UPI (Unverified demo), Card, Pluxee, and MCP defaults to COD', async () => {
+  // 1. MCP order defaults to COD without changing MCP schemas
+  const mcpUser = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+  const mcp = await openMcpClient(mcpUser.token);
+  try {
+    await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0005', quantity: 1 } });
+    const prev = parseToolPayload((await mcp.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    const placed = parseToolPayload(
+      (await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: String(prev.data.confirmation_id) } })) as never,
+    );
+    assert.equal(placed.isError, false);
+    const orderId = String(placed.data.order_id);
+    const restCheck = (await (
+      await fetch(`${baseUrl}/api/orders/${orderId}`, { headers: { Authorization: `Bearer ${mcpUser.token}` } })
+    ).json()) as { order: { paymentMethod: string; paymentStatus: string } };
+    assert.equal(restCheck.order.paymentMethod, 'COD');
+    assert.equal(restCheck.order.paymentStatus, 'COD_PENDING');
+  } finally {
+    await mcp.close();
+  }
+
+  // 2. REST UPI screenshot marks order UNVERIFIED_DEMO
+  const upiUser = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 1000 });
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upiUser.token}` },
+    body: JSON.stringify({ dish_id: 'D0005', quantity: 1 }),
+  });
+  const pv = (await (
+    await fetch(`${baseUrl}/api/orders/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upiUser.token}` },
+      body: '{}',
+    })
+  ).json()) as { confirmation_id: string };
+  const upiOrd = (await (
+    await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${upiUser.token}` },
+      body: JSON.stringify({
+        confirmation_id: pv.confirmation_id,
+        payment_method: 'UPI',
+        payment_proof_name: 'gpay_receipt.png',
+      }),
+    })
+  ).json()) as { order: { paymentMethod: string; paymentStatus: string; paymentProofName: string } };
+  assert.equal(upiOrd.order.paymentMethod, 'UPI');
+  assert.equal(upiOrd.order.paymentStatus, 'UNVERIFIED_DEMO');
+  assert.equal(upiOrd.order.paymentProofName, 'gpay_receipt.png');
+});
