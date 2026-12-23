@@ -215,6 +215,23 @@ export function App() {
           );
           if (updated.status === 'DELIVERED' || updated.status === 'CANCELLED') {
             es.close();
+            if (updated.status === 'DELIVERED') {
+              setMessages((prev) => {
+                const alreadyThanked = prev.some((m) => m.id === `thx_${updated.id}`);
+                if (alreadyThanked) return prev;
+                return [
+                  ...prev,
+                  {
+                    id: `thx_${updated.id}`,
+                    role: 'assistant',
+                    content: `Thank you for ordering with Twiggy Genie! Your order **${updated.id}** has been delivered. Need anything else, or would you like to add more items?`,
+                    quickActions: [
+                      { label: 'Order more items', value: 'Show me something nice' },
+                    ],
+                  },
+                ];
+              });
+            }
           }
         } catch {
           // Ignore malformed event
@@ -427,7 +444,7 @@ export function App() {
         {
           id: `ord_${Date.now()}`,
           role: 'assistant',
-          content: `Order **${res.order.id}** is **PLACED**! Total **₹${res.order.total}**, ETA ~**${res.order.estimatedEtaMinutes} min**. Live status updates are streaming below.`,
+          content: `Order **${res.order.id}** is **PLACED**! Total **₹${res.order.total}**, ETA ~**${res.order.estimatedEtaMinutes} min**. Live status updates are streaming below.\n\nThank you for ordering with Twiggy Genie! Need anything else, or you can also add more items anytime.`,
           order: res.order,
         },
       ]);
@@ -618,7 +635,7 @@ export function App() {
                           {
                             id: `trk_${Date.now()}`,
                             role: 'assistant',
-                            content: `Live tracker for **${ord.id}** (${ord.restaurantNames.join(', ')}):`,
+                            content: `Live tracker for **${ord.id}** (${ord.restaurantNames.join(', ')}):\n\nThank you for ordering with Twiggy Genie! Need anything else, or would you like to add more items?`,
                             order: ord,
                           },
                         ]);

@@ -782,7 +782,7 @@ async function runDeterministicPlanner(
       state.stage = 'tracking';
       emit({ type: 'order', data: ord });
       return {
-        reply: `Order **${ord.id}** is currently **${ord.status}**${ord.remainingMinutes > 0 ? ` (about ${ord.remainingMinutes} min left)` : ''}.`,
+        reply: `Order **${ord.id}** is currently **${ord.status}**${ord.remainingMinutes > 0 ? ` (about ${ord.remainingMinutes} min left)` : ''}.\n\nThank you for ordering with Twiggy Genie! Need anything else, or would you like to add more items?`,
         toolTraces,
         preview,
         order,
