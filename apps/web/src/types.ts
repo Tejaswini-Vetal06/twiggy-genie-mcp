@@ -154,6 +154,17 @@ export interface QuickActionButton {
   value: string;
 }
 
+export interface SavedDishOption {
+  index: number;
+  dishId: string;
+  dishName: string;
+  restaurantId: string;
+  restaurantName: string;
+  price: number;
+  etaMinutes: number;
+  spiceLevel?: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -162,6 +173,7 @@ export interface ChatMessage {
   preview?: OrderPreview | null;
   order?: OrderView | null;
   quickActions?: QuickActionButton[];
+  options?: SavedDishOption[];
   meta?: {
     provider?: string;
     model?: string;

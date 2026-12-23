@@ -283,6 +283,7 @@ export function App() {
                     preview: payload.preview,
                     order: payload.order,
                     quickActions: payload.quickActions,
+                    options: payload.options,
                     meta: payload.meta,
                     streaming: false,
                   }
@@ -777,6 +778,37 @@ export function App() {
                             <span className="h-2 w-2 animate-pulse rounded-full bg-[#E0531F]" />
                             {statusLine || 'Working...'}
                           </span>
+                        )}
+
+                        {msg.options && msg.options.length > 0 && !msg.streaming && (
+                          <div className="mt-3 space-y-1.5">
+                            {msg.options.map((opt) => (
+                              <div
+                                key={`${opt.index}-${opt.dishId}`}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE1D5] bg-[#FCF9F4] px-3 py-2 transition hover:border-[#E0531F]/60 hover:bg-[#FFF8F3]"
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF1EA] font-mono text-[11px] font-bold text-[#C2410C]">
+                                    {opt.index}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="truncate text-xs font-bold text-[#1F1915]">{opt.dishName}</div>
+                                    <div className="truncate text-[10.5px] text-[#7A6E63]">
+                                      {opt.restaurantName} · ₹{opt.price} · ~{opt.etaMinutes} min
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={sending}
+                                  onClick={() => void sendMessage(String(opt.index))}
+                                  className="shrink-0 rounded-lg bg-[#E0531F] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#C64516] disabled:opacity-50"
+                                >
+                                  + Add
+                                </button>
+                              </div>
+                            ))}
+                          </div>
                         )}
 
                         {msg.quickActions && msg.quickActions.length > 0 && !msg.streaming && (

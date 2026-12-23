@@ -38,6 +38,7 @@ export interface StoredChatMessage {
   preview?: OrderPreview | null;
   order?: OrderView | null;
   quickActions?: QuickActionButton[];
+  options?: SavedDishOption[];
   meta?: {
     provider?: string;
     model?: string;
@@ -86,6 +87,7 @@ export interface GenieTurnResult {
   preview: OrderPreview | null;
   order: OrderView | null;
   quickActions?: QuickActionButton[];
+  options?: SavedDishOption[];
   meta: {
     provider: string;
     model: string;
@@ -1320,6 +1322,7 @@ export async function runGenieTurn(
   let modelUsed: string = activeLlm.model;
   let totalCostUsd = 0;
   let quickActions: QuickActionButton[] | undefined;
+  let options: SavedDishOption[] | undefined;
   let askedClarifyingQuestion = false;
   let highValueGate = false;
 
@@ -1463,6 +1466,9 @@ export async function runGenieTurn(
         preview = fallbackRes.preview;
         order = fallbackRes.order;
         quickActions = fallbackRes.quickActions;
+        if (!preview && !order && !quickActions && session.state.lastOptions?.length) {
+          options = session.state.lastOptions;
+        }
         askedClarifyingQuestion = fallbackRes.askedClarifyingQuestion;
         highValueGate = fallbackRes.highValueGate;
       }
@@ -1473,6 +1479,9 @@ export async function runGenieTurn(
       preview = fallbackRes.preview;
       order = fallbackRes.order;
       quickActions = fallbackRes.quickActions;
+      if (!preview && !order && !quickActions && session.state.lastOptions?.length) {
+        options = session.state.lastOptions;
+      }
       askedClarifyingQuestion = fallbackRes.askedClarifyingQuestion;
       highValueGate = fallbackRes.highValueGate;
     }
@@ -1508,6 +1517,7 @@ export async function runGenieTurn(
     preview,
     order,
     quickActions,
+    options,
     meta,
     createdAt: new Date().toISOString(),
   });
@@ -1522,6 +1532,7 @@ export async function runGenieTurn(
     preview,
     order,
     quickActions,
+    options,
     meta,
   };
   emit({ type: 'done', data: result });

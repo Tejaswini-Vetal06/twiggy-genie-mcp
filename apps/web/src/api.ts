@@ -177,6 +177,16 @@ export interface ChatStreamCallbacks {
     preview: OrderPreview | null;
     order: OrderView | null;
     quickActions?: Array<{ label: string; value: string }>;
+    options?: Array<{
+      index: number;
+      dishId: string;
+      dishName: string;
+      restaurantId: string;
+      restaurantName: string;
+      price: number;
+      etaMinutes: number;
+      spiceLevel?: number;
+    }>;
     meta: { provider: string; model: string; latencyMs: number; toolCalls: number; estimatedCostUsd: number; highValueGate?: boolean };
   }) => void;
   onError?: (msg: string) => void;
