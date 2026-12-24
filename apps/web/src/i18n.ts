@@ -1,4 +1,4 @@
-export type AppLanguage = 'en' | 'hinglish' | 'hi' | 'mr' | 'kn' | 'te' | 'ta';
+export type AppLanguage = 'en' | 'hinglish' | 'hi' | 'mr' | 'kn' | 'te' | 'ur' | 'ta' | 'bn';
 
 export interface LanguageConfig {
   code: AppLanguage;
@@ -171,6 +171,50 @@ export const LANGUAGES: Record<AppLanguage, LanguageConfig> = {
     exploreTab: 'மெனு',
     connectMcp: 'AI உதவியாளர் (MCP)',
     groupOrder: 'குழு ஆர்டர் இணைப்பு',
+  },
+  ur: {
+    code: 'ur',
+    label: 'اردو',
+    cityHint: 'Delhi / Hyderabad',
+    speechLang: 'ur-IN',
+    headline: 'اچھا کھانا، خوشگوار موڈ۔',
+    subtitle:
+      'اردو یا رومن اردو میں بات کریں اور آرڈر کریں۔ ہر آرڈر آپ کی ڈائٹ، الرجی اور کنفرمیشن کے بعد ہی پلیس ہوتا ہے۔',
+    placeholder: 'مثال: "₹300 کے اندر تیز ویج کھانا" یا کوئی سوال پوچھیں...',
+    samplePrompts: [
+      '₹300 کے اندر کچھ مصالحے دار ویج کھانا',
+      'ہلکا جین لنچ',
+      'آفس کے لیے 10 پنیر بریانی',
+      'السلام علیکم! کیا حال ہیں؟',
+    ],
+    newChat: 'نئی چیٹ',
+    devView: 'Developer view',
+    cartTab: 'کارٹ',
+    exploreTab: 'مینو',
+    connectMcp: 'AI اسسٹنٹ جوڑیں (MCP)',
+    groupOrder: 'گروپ آرڈر لنک',
+  },
+  bn: {
+    code: 'bn',
+    label: 'বাংলা',
+    cityHint: 'Kolkata / Pan-India',
+    speechLang: 'bn-IN',
+    headline: 'ভালো খাবার, ভালো মুড।',
+    subtitle:
+      'বাংলা বা রোমান বাংলায় কথা বলুন ও অর্ডার করুন। প্রতিটি অর্ডার আপনার ডায়েট, অ্যালার্জি এবং সম্মতি যাচাই করে পাঠানো হয়।',
+    placeholder: 'যেমন: "₹300 এর মধ্যে ঝাল ভেজ খাবার" বা কোনো প্রশ্ন করুন...',
+    samplePrompts: [
+      '₹300 এর মধ্যে একটু ঝাল ভেজ খাবার',
+      'হালকা জৈন লাঞ্চ',
+      'অফিসের জন্য 10টা পনির বিরিয়ানি',
+      'নমস্কার! কেমন আছেন?',
+    ],
+    newChat: 'নতুন চ্যাট',
+    devView: 'Developer view',
+    cartTab: 'কার্ট',
+    exploreTab: 'মেনু',
+    connectMcp: 'AI অ্যাসিস্ট্যান্ট যোগ করুন (MCP)',
+    groupOrder: 'গ্রুপ অর্ডার লিঙ্ক',
   },
 };
 

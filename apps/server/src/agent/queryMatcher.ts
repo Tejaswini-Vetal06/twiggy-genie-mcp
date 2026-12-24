@@ -271,6 +271,102 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/எனக்கு/gu, ' '],
   [/ஒன்று|ஒரு|ஒன்னு/gu, ' 1 '],
   [/இரண்டு|ரெண்டு/gu, ' 2 '],
+  // Urdu (Perso-Arabic + digits)
+  [/پنیر\s*بٹر\s*مصالحہ/gu, ' paneer butter masala '],
+  [/مسالہ\s*ڈوسہ|مصالحہ\s*ڈوسہ/gu, ' masala dosa '],
+  [/گلاب\s*جامن/gu, ' gulab jamun '],
+  [/پنیر\s*بریانی/gu, ' paneer biryani '],
+  [/چکن\s*بریانی/gu, ' chicken biryani '],
+  [/بریانی/gu, ' biryani '],
+  [/پنییر|پنیر/gu, ' paneer '],
+  [/چکن/gu, ' chicken '],
+  [/ڈوسہ/gu, ' dosa '],
+  [/اڈلی/gu, ' idli '],
+  [/ویج|سبزی/gu, ' veg '],
+  [/جین/gu, ' jain '],
+  [/کم\s*مصالحہ|کم\s*تیز|ہلکا/gu, ' less spicy '],
+  [/تیز|مصالحے\s*دار|چٹپٹا/gu, ' spicy '],
+  [/میٹھا|مٹھائی|آئس\s*کریم/gu, ' dessert '],
+  [/کھانا|لنچ/gu, ' lunch '],
+  [/ڈنر/gu, ' dinner '],
+  [/کے\s*اندر|سے\s*کم/gu, ' under '],
+  [/روپے/gu, ' rs '],
+  [/ممبئی/gu, ' mumbai '],
+  [/بنگلورو/gu, ' bengaluru '],
+  [/دہلی|نئی\s*دہلی/gu, ' delhi '],
+  [/حیدرآباد/gu, ' hyderabad '],
+  [/پونے/gu, ' pune '],
+  [/چنئی/gu, ' chennai '],
+  [/کارٹ\s*دکھائیں/gu, ' view cart '],
+  [/آرڈر\s*کہاں/gu, ' track order '],
+  [/منسوخ|کینسل/gu, ' cancel order '],
+  [/ہٹائیں/gu, ' remove '],
+  [/کارٹ/gu, ' cart '],
+  [/مینو/gu, ' menu '],
+  [/ریسٹورنٹ/gu, ' restaurant '],
+  [/پریویو/gu, ' preview '],
+  [/دکھائیں|تلاش/gu, ' search '],
+  [/شامل\s*کریں|بھیجیں|آرڈر\s*کریں/gu, ' add '],
+  [/چاہیے/gu, ' want '],
+  [/مجھے|میرا/gu, ' '],
+  [/ایک(?=\s|$)/gu, ' 1 '],
+  [/دو(?=\s|$)/gu, ' 2 '],
+  // Bengali (Bangla)
+  [/পনির\s*বাটার\s*মশালা/gu, ' paneer butter masala '],
+  [/বাটার\s*চিকেন/gu, ' butter chicken '],
+  [/মশলা\s*ধোসা|মসালা\s*দোসা/gu, ' masala dosa '],
+  [/গোলাপ\s*জামুন/gu, ' gulab jamun '],
+  [/রসমালাই/gu, ' rasmalai '],
+  [/পনির\s*বিরিয়ানি/gu, ' paneer biryani '],
+  [/চিকেন\s*বিরিয়ানি/gu, ' chicken biryani '],
+  [/বিরিয়ানি/gu, ' biryani '],
+  [/পনির/gu, ' paneer '],
+  [/চিকেন/gu, ' chicken '],
+  [/ধোসা|দোসা/gu, ' dosa '],
+  [/ইডলি/gu, ' idli '],
+  [/ভেজ|নিরামিষ/gu, ' veg '],
+  [/জৈন/gu, ' jain '],
+  [/কম\s*ঝাল|হালকা/gu, ' less spicy '],
+  [/ঝাল/gu, ' spicy '],
+  [/মিষ্টি|আইসক্রিম/gu, ' dessert '],
+  [/লাঞ্চ|খাবার|দুপুরের\s*খাবার/gu, ' lunch '],
+  [/ডিনার|রাতের\s*খাবার/gu, ' dinner '],
+  [/এর\s*মধ্যে|মধ্যে|কম/gu, ' under '],
+  [/টাকা/gu, ' rs '],
+  [/বেঙ্গালুরু|ব্যাঙ্গালোর/gu, ' bengaluru '],
+  [/মুম্বাই/gu, ' mumbai '],
+  [/পুনে/gu, ' pune '],
+  [/দিল্লি/gu, ' delhi '],
+  [/হায়দ্রাবাদ/gu, ' hyderabad '],
+  [/চেন্নাই/gu, ' chennai '],
+  [/কার্ট\s*দেখাও/gu, ' view cart '],
+  [/অর্ডার\s*কোথায়/gu, ' track order '],
+  [/বাতিল/gu, ' cancel order '],
+  [/সরাও|বাদ\s*দাও/gu, ' remove '],
+  [/কার্ট/gu, ' cart '],
+  [/মেনু/gu, ' menu '],
+  [/রেস্টুরেন্ট/gu, ' restaurant '],
+  [/প্রিভিউ/gu, ' preview '],
+  [/খোঁজো|দেখাও/gu, ' search '],
+  [/যোগ\s*করো|অর্ডার\s*করো|দাও/gu, ' add '],
+  [/চাই|লাগবে/gu, ' want '],
+  [/আমার|আমাকে/gu, ' '],
+  [/একটা|একটি|এক(?=\s|$)/gu, ' 1 '],
+  [/দুটো|দুই(?=\s|$)/gu, ' 2 '],
+  // Romanized Indian languages (Marathi, Kannada, Telugu, Tamil, Bengali)
+  [/\b(pahije|paahije|hava|have|havi)\b/gi, ' want '],
+  [/\b(dya|ghya|dakhva|dakhwa|pathva)\b/gi, ' show '],
+  [/\b(changla|changli|changlya)\b/gi, ' good '],
+  [/\b(tikhat|jhanjhanit)\b/gi, ' spicy '],
+  [/\b(beku|kodi|kaavali|kavali|ivvandi|venum|vendum|kudunga|dao|chaichi|chai)\b/gi, ' want '],
+  [/\b(ellide|ekkada|enga|engay|kothay)\b/gi, ' track order '],
+  [/\b(ondu|oka|okati|oru|onnu|ekta|ektu)\b/gi, ' 1 '],
+  [/\b(eradu|rendu|duto)\b/gi, ' 2 '],
+  [/\b(oota|bhojanam|saapadu|khabar)\b/gi, ' lunch '],
+  [/\b(mishti|sweetu|goad)\b/gi, ' dessert '],
+  [/\b(khaara|kaaram|jhal)\b/gi, ' spicy '],
+  [/\b(madhe|madhle|madhye|moddhe|ke\s*andar|chya\s*aat|lopu|olage)\b/gi, ' under '],
+  [/\b(taka|rupaye|rupaya|rupees|rupee)\b/gi, ' rs '],
 ];
 
 export function normalizeUserText(raw: string): string {
@@ -279,7 +375,9 @@ export function normalizeUserText(raw: string): string {
     .replace(/[૦-૯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0ae6))
     .replace(/[০-৯]/gu, (ch) => String(ch.charCodeAt(0) - 0x09e6))
     .replace(/[੦-੯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0a66))
-    .replace(/[൦-൯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0d66));
+    .replace(/[൦-൯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0d66))
+    .replace(/[۰-۹]/gu, (ch) => String(ch.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/gu, (ch) => String(ch.charCodeAt(0) - 0x0660));
   for (const [re, rep] of MULTILINGUAL_REPLACEMENTS) {
     out = out.replace(re, rep);
   }
@@ -296,6 +394,8 @@ export interface ParsedFoodIntent {
   isAddToCartRequest: boolean;
   isSearchRestaurantsRequest: boolean;
   isGetMenuRequest: boolean;
+  isPureRefinement: boolean;
+  unsupportedItemRequested?: string;
   cityHint?: string;
   restaurantIdHint?: string;
   dishIdHint?: string;
@@ -449,6 +549,7 @@ const NON_FOOD_STOPWORDS = new Set([
   'ok', 'okay', 'yes', 'yeah', 'yep', 'haan', 'sure', 'help', 'idk', 'whatever', 'they', 'surprise', 'hungry', 'bhook',
   'mujhe', 'mera', 'meri', 'mere', 'aaj', 'abhi', 'kya', 'kaun', 'koi', 'wala', 'wali', 'batao', 'sujhao',
   'de', 'dedo', 'pe', 'par', 'tak', 'kitna', 'kitne', 'kahan', 'liye', 'saath', 'track', 'cancel', 'swap', 'make',
+  'actually', 'basically', 'honestly', 'really', 'simply', 'maybe', 'probably', 'very', 'too', 'much', 'rather', 'cold', 'warm',
 ]);
 
 function extractResidualFoodTokens(normText: string): string[] {
@@ -475,8 +576,8 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     !isDrinks;
 
   const isSearchRestaurantsRequest =
-    /\b(search[_\s]+restaurants?|find restaurants?|list restaurants?|show restaurants?|which restaurants?)\b/.test(norm) ||
-    (/\brestaurants?\b/.test(norm) && (Boolean(cityHint) || /\b(search|find|show|list|near|all)\b/.test(norm)));
+    /\b(search[_\s]+restaurants?|find restaurants?|list restaurants?|show restaurants?|suggest restaurants?|recommend restaurants?|which restaurants?)\b/.test(norm) ||
+    (/\brestaurants?\b/.test(norm) && (Boolean(cityHint) || /\b(search|find|show|list|near|all|suggest|recommend|good)\b/.test(norm)));
 
   const isGetMenuRequest =
     /\b(get[_\s]+menu|show\s+menu|view\s+menu|open\s+menu)\b/.test(norm) ||
@@ -489,10 +590,14 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
   const maxEtaMatch = norm.match(/(?:in|within|under|arrives in)\s*(\d{1,3})\s*(?:min|mins|minutes)/i);
   const maxEta = maxEtaMatch ? Number(maxEtaMatch[1]) : undefined;
 
-  const minSpice = /\bspicy\b/.test(norm) ? 3 : undefined;
-  const maxSpice = /\b(light|not spicy)\b/.test(norm) ? 2 : undefined;
+  const minSpice = /\bspicy\b/.test(norm) && !/\b(less spicy|not spicy|not too spicy)\b/.test(norm) ? 3 : undefined;
+  const maxSpice = /\b(light|not spicy|not too spicy|less spicy|mild)\b/.test(norm) ? 2 : undefined;
   const vegOnly = /\b(veg|vegetarian)\b/.test(norm);
   const jainOnly = /\bjain\b/.test(norm) || userDiet === 'jain';
+  const unsupportedGlobalMatch = norm.match(
+    /\b(pizza|pizzas|burger|burgers|pasta|sushi|taco|tacos|momos|sandwich|shawarma|ramen|cheesecake)\b/i,
+  );
+  const unsupportedWord = unsupportedGlobalMatch?.[1]?.toLowerCase();
   const restNameMatch =
     rawMessage.match(/\b(?:from|of)\s+([a-z][a-z\s'&-]{2,35}\d+)\b/i) ??
     norm.match(/\b(?:menu\s+(?:of|for)|restaurant\s+)([a-z][a-z\s'&-]{2,35}\d*)\b/i);
@@ -530,6 +635,32 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
       : [];
 
   const specificDishTokens = matchedPhrase?.tokens ?? residualTokens;
+  const unsupportedItemRequested =
+    unsupportedWord && matchedPhrase
+      ? `${matchedPhrase.label} ${unsupportedWord}`.trim()
+      : unsupportedWord && residualTokens.includes(unsupportedWord)
+        ? unsupportedWord
+        : undefined;
+  const isPureRefinement = Boolean(
+    (maxPrice !== undefined ||
+      maxEta !== undefined ||
+      minSpice !== undefined ||
+      maxSpice !== undefined ||
+      vegOnly ||
+      /\bjain\b/.test(norm) ||
+      cityHint) &&
+      !matchedPhrase &&
+      residualTokens.length === 0 &&
+      !isDessert &&
+      !isDrinks &&
+      !isMealOrLight &&
+      !cuisine &&
+      !isSearchRestaurantsRequest &&
+      !isGetMenuRequest &&
+      !dishIdHint &&
+      !restaurantIdHint &&
+      !restaurantNameHint,
+  );
   const hasExplicitAddVerb =
     /\b(add[_\s]+to[_\s]+cart|add[_\s]+cart|add|put\s+in\s+cart|jodo|daalo|ghala)\b/.test(norm) &&
     !/^\s*(add more|more items|add more items)\s*$/.test(norm);
@@ -619,6 +750,8 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     isAddToCartRequest,
     isSearchRestaurantsRequest,
     isGetMenuRequest,
+    isPureRefinement,
+    unsupportedItemRequested,
     cityHint,
     restaurantIdHint,
     dishIdHint,

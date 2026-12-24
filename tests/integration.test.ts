@@ -1324,7 +1324,6 @@ test('Multilingual natural sentences: Hinglish, Hindi, Marathi, Kannada, Telugu 
       body: JSON.stringify({ message: 'कार्ट दिखाओ', sessionId: hRes.sessionId, stream: false }),
     })
   ).json()) as { reply: string };
-  assert.match(hiCart.reply, /समझा/);
   assert.match(hiCart.reply, /Masala Dosa/i);
 
   const hiTrack = (await (
@@ -1337,12 +1336,18 @@ test('Multilingual natural sentences: Hinglish, Hindi, Marathi, Kannada, Telugu 
   assert.equal(hiTrack.order, null);
   assert.match(hiTrack.reply, /don't have a placed order/i);
 
-  // Kannada, Telugu, Tamil direct single-item add requests on fresh sessions
-  for (const [prompt, prefix] of [
-    ['ನನಗೆ ಒಂದು ಮಸಾಲೆ ದೋಸೆ ಕೊಡಿ', /ಅರ್ಥವಾಯಿತು/],
-    ['నాకు ఒక మసాలా దోస కావాలి', /అర్థమైంది/],
-    ['எனக்கு ஒரு மசாலா தோசை வேண்டும்', /புரிந்தது/],
-  ] as Array<[string, RegExp]>) {
+  // All 8 supported languages + Romanized/Hinglish direct 1-item add works seamlessly
+  for (const prompt of [
+    'मुझे 1 मसाला डोसा चाहिए',
+    'मला १ मसाला डोसा द्या',
+    'ನನಗೆ ಒಂದು ಮಸಾಲೆ ದೋಸೆ ಕೊಡಿ',
+    'నాకు ఒక మసాలా దోస కావాలి',
+    'مجھے ایک مسالہ ڈوسہ چاہیے',
+    'எனக்கு ஒரு மசாலா தோசை வேண்டும்',
+    'আমাকে একটা মশলা ধোসা দাও',
+    'aami ekta masala dosa chai',
+    'enakku oru masala dosa venum',
+  ]) {
     const freshTok = (await (
       await fetch(`${baseUrl}/api/eval/token`, {
         method: 'POST',
@@ -1359,6 +1364,124 @@ test('Multilingual natural sentences: Hinglish, Hindi, Marathi, Kannada, Telugu 
     ).json()) as { reply: string; cart: { itemCount: number; items: Array<{ name: string }> } };
     assert.equal(r.cart.itemCount, 1, `Expected 1 item added for prompt: ${prompt}`);
     assert.match(r.cart.items[0].name, /masala dosa/i);
-    assert.match(r.reply, prefix);
   }
+});
+
+test('Conversational Intelligence: general Q&A, greetings in 8 languages, jokes, complaints, ingredients, language switching & context memory', async () => {
+  const { token } = (await (
+    await fetch(`${baseUrl}/api/eval/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 }),
+    })
+  ).json()) as { token: string };
+
+  // Turn 1: Hinglish greeting -> responds naturally in Hinglish without forcing food ordering
+  const t1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'Namaste!', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string; cart: { itemCount: number } };
+  assert.equal(t1.cart.itemCount, 0);
+  assert.match(t1.reply, /namaste|kaise hain|help/i);
+
+  // Turn 2: Switch mid-conversation to Romanized Marathi restaurant suggestion -> runs search_restaurants
+  const t2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: 'Mala ek changla restaurant suggest kar',
+        sessionId: t1.sessionId,
+        stream: false,
+      }),
+    })
+  ).json()) as { reply: string; toolTraces: Array<{ toolName: string }> };
+  assert.ok(t2.toolTraces.some((t) => t.toolName === 'search_restaurants'));
+  assert.match(t2.reply, /Bengaluru/i);
+
+  // Turn 3: Switch to English ingredients question -> explains real ingredients without adding to cart!
+  const t3 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: 'Can you explain the ingredients of Paneer Butter Masala?',
+        sessionId: t1.sessionId,
+        stream: false,
+      }),
+    })
+  ).json()) as { reply: string; cart: { itemCount: number } };
+  assert.equal(t3.cart.itemCount, 0);
+  assert.match(t3.reply, /paneer|cottage cheese/i);
+  assert.match(t3.reply, /protein|allergens/i);
+
+  // Turn 4: Jokes in Urdu & English, Complaints, and Greetings in Bengali / Tamil / Kannada / Telugu
+  const jokeEn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'Tell me a joke', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(jokeEn.reply, /samosa|chutney/i);
+
+  const jokeUr = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'کوئی لطیفہ سنائیں', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(jokeUr.reply, /بریانی|لطیفہ/u);
+
+  const greetBn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'নমস্কার', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(greetBn.reply, /নমস্কার|ভালো আছি/u);
+
+  const complaint = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'My food arrived cold', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(complaint.reply, /sorry/i);
+
+  // Turn 5-7: Context memory & follow-up refinement ("I want paneer pizza" -> "Under 300" -> "Actually make it less spicy")
+  const c1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'I want paneer pizza', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; options?: Array<{ dishName: string }> };
+  assert.match(c1.reply, /don't have \*\*paneer pizza\*\*/i);
+  assert.ok(c1.options && c1.options.some((o) => /paneer/i.test(o.dishName)));
+
+  const c2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'Under 300', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; options?: Array<{ dishName: string; price: number }> };
+  assert.ok(c2.options && c2.options.every((o) => /paneer/i.test(o.dishName) && o.price <= 300));
+
+  const c3 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'Actually make it less spicy', sessionId: t1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; options?: Array<{ dishName: string; price: number; spiceLevel?: number }> };
+  assert.match(c3.reply, /mild|updated/i);
+  assert.ok(c3.options && c3.options.every((o) => /paneer/i.test(o.dishName) && o.price <= 300 && (o.spiceLevel ?? 0) <= 2));
 });

@@ -305,10 +305,10 @@ export function computeOrderTotals(subtotal: number, maxDistanceKm: number, item
 }
 
 export const CONFIRMATION_AFFIRMATIVE_RE =
-  /(?:\b(yes|yeah|yep|yup|confirm|confirmed|go ahead|place it|place order|place the order|order it|proceed|looks good|book it|do it|sure|ok|okay|haan|haanji|ha|han|kar do|kardo|theek hai|thik hai|pakka|bhej do|order kar do|ho|hoye|kara|nakki|houdu|avunu|aamam)\b|हाँ|हां|हाँजी|जी|ठीक है|कर दो|हो|होय|नक्की|करा|ಹೌದು|ಸರಿ|ಮಾಡಿ|అవును|సరే|చేయండి|ஆம்|சரி|பண்ணுங்க)/iu;
+  /(?:\b(yes|yeah|yep|yup|confirm|confirmed|go ahead|place it|place order|place the order|order it|proceed|looks good|book it|do it|sure|ok|okay|haan|haanji|ha|han|kar do|kardo|theek hai|thik hai|pakka|bhej do|order kar do|ho|hoye|kara|nakki|houdu|avunu|aamam|haanh|ji)\b|हाँ|हां|हाँजी|जी|ठीक है|कर दो|हो|होय|नक्की|करा|ಹೌದು|ಸರಿ|ಮಾಡಿ|అవును|సరే|చేయండి|ஆம்|சரி|பண்ணுங்க|হ্যাঁ|ঠিক আছে|করুন|جی ہاں|ہاں|ٹھیک ہے)/iu;
 
 export const HIGH_VALUE_AFFIRMATIVE_RE =
   /(?:\b(yes.*(confirm|over|above|2000|2,000|high|big|bulk|total|proceed)|i confirm|double confirm|confirmed.*(2000|2,000|high|total)|pakka.*order|haan.*pakka|yes,?\s*place)\b|होय.*नक्की.*ऑर्डर|हाँ.*पक्का.*ऑर्डर)/iu;
 
 export const NEGATIVE_RE =
-  /(?:\b(no|nope|cancel|stop|wait|don't|dont|not yet|hold on|change|swap|remove|nahi|mat karo|ruko|nako|beda|vaddu|vendam)\b|नहीं|नही|मत करो|रद्द|नको|थांबा|ಬೇಡ|ಇಲ್ಲ|ವద్దు|వద్దు|కాదు|வேண்டாம்|இல்லை)/iu;
+  /(?:\b(no|nope|cancel|stop|wait|don't|dont|not yet|hold on|change|swap|remove|nahi|mat karo|ruko|nako|beda|vaddu|vendam|naa)\b|नहीं|नही|मत करो|रद्द|नको|थांबा|ಬೇಡ|ಇಲ್ಲ|ವద్దు|వద్దు|కాదు|வேண்டாம்|இல்லை|না|বাতিল|نہیں|منسوخ)/iu;
