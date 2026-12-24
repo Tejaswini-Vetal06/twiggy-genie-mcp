@@ -92,6 +92,9 @@ export function PaymentSelectorCard({
               className="h-20 w-auto rounded-md border border-amber-200 object-cover"
             />
           )}
+          <p className="text-[10px] font-medium text-amber-800">
+            Note: Any uploaded screenshot is saved for demo preview only and is never treated as verified proof of payment.
+          </p>
         </div>
       )}
 

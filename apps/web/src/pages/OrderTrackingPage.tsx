@@ -300,7 +300,15 @@ export function OrderTrackingPage() {
               <span className="font-mono">{formatInr(order.gst)}</span>
             </div>
             <div className="flex justify-between border-t border-[#F3E8E0] pt-2 text-sm font-extrabold text-[#242424]">
-              <span>Total ({order.paymentMethod ?? 'COD'})</span>
+              <span>
+                Total ({order.paymentMethod ?? 'COD'}
+                {order.paymentStatus === 'UNVERIFIED_DEMO'
+                  ? ' · Unverified (demo)'
+                  : order.paymentStatus === 'DEMO_PAID'
+                    ? ' · Demo'
+                    : ''}
+                )
+              </span>
               <span className="font-mono">{formatInr(order.total)}</span>
             </div>
           </div>

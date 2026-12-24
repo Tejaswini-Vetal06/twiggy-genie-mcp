@@ -1176,6 +1176,53 @@ export function placeOrder(
   return order;
 }
 
+export function recordOrderDemoPayment(
+  db: DatabaseSync,
+  user: UserProfile,
+  orderId: string,
+  paymentMethod: PaymentMethod,
+  proofName?: string | null,
+): OrderView {
+  const row = db
+    .prepare(`SELECT * FROM orders WHERE UPPER(id) = UPPER(?) AND user_id = ?`)
+    .get(orderId.trim(), user.id) as unknown as DbOrderRow | undefined;
+  if (!row) {
+    throw new CommerceError('ORDER_NOT_FOUND', `Order '${orderId}' not found.`, 404);
+  }
+  const paymentStatus: PaymentStatus =
+    paymentMethod === 'UPI'
+      ? 'UNVERIFIED_DEMO'
+      : paymentMethod === 'CARD' || paymentMethod === 'PLUXEE'
+        ? 'DEMO_PAID'
+        : 'COD_PENDING';
+  const safeProofName =
+    paymentMethod === 'UPI' && proofName
+      ? sanitizeUntrustedText(proofName).cleanText.slice(0, 80)
+      : null;
+
+  const timeline = JSON.parse(row.timeline_json || '[]') as OrderTimelineEntry[];
+  const suffix =
+    paymentStatus === 'UNVERIFIED_DEMO'
+      ? `UPI (Unverified demo${safeProofName ? ` · screenshot ${safeProofName}` : ''})`
+      : paymentStatus === 'DEMO_PAID'
+        ? `${paymentMethod} (Demo — not real payment)`
+        : 'COD (Cash on Delivery)';
+  if (timeline.length > 0 && timeline[0].status === 'PLACED') {
+    timeline[0].note = `${timeline[0].note.replace(/\s*·\s*Payment:.*$/i, '')} · Payment: ${suffix}.`;
+  }
+
+  const now = new Date().toISOString();
+  db.prepare(`
+    UPDATE orders
+    SET payment_method = ?, payment_status = ?, payment_proof_name = ?, timeline_json = ?, updated_at = ?
+    WHERE id = ? AND user_id = ?
+  `).run(paymentMethod, paymentStatus, safeProofName, JSON.stringify(timeline), now, row.id, user.id);
+
+  const updated = trackOrder(db, user, row.id);
+  emitOrderUpdate(updated);
+  return updated;
+}
+
 export function trackOrder(db: DatabaseSync, user: UserProfile, orderId: string): OrderView {
   const row = db
     .prepare(`SELECT * FROM orders WHERE UPPER(id) = UPPER(?)`)

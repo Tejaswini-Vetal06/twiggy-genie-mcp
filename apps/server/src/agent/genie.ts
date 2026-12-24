@@ -14,7 +14,7 @@ import {
   type ToolTraceEvent,
   type UserProfile,
 } from '@twiggy/shared';
-import { getCart, getUserPreferencesSummary, listUserOrders } from '../services/commerce.js';
+import { getCart, getUserPreferencesSummary, listUserOrders, recordOrderDemoPayment } from '../services/commerce.js';
 import { callLlmStep, resolveActiveLlm, type LlmMessage } from './llm.js';
 import { TwiggyMcpClientSession } from './mcpClient.js';
 import { findMatchingDishesInDb, parseFoodIntent } from './queryMatcher.js';
@@ -57,19 +57,36 @@ function cartSignature(cart: CartSummary, address: string): string {
 
 function parsePaymentChoice(text: string): PaymentMethod | null {
   const lower = text.trim().toLowerCase();
-  if (/^(?:pay\s+(?:with|via|by)\s+)?upi(?:\s*\(demo\))?[.!?]*$/i.test(lower) || /\bpay\s+(?:with|via|by)\s+upi\b/i.test(lower)) {
+  if (
+    /^(?:pay\s+(?:with|via|by)\s+)?upi(?:\s*\(demo\))?(?:\s+.*)?[.!?]*$/i.test(lower) ||
+    /\b(?:pay\s+(?:with|via|by)\s+|via\s+)upi\b/i.test(lower)
+  ) {
     return 'UPI';
   }
-  if (/^(?:pay\s+(?:with|via|by)\s+)?(cod|cash|cash on delivery|pay on delivery)[.!?]*$/i.test(lower) || /\bcash on delivery\b/i.test(lower)) {
+  if (
+    /^(?:pay\s+(?:with|via|by)\s+)?(cod|cash|cash on delivery|pay on delivery)[.!?]*$/i.test(lower) ||
+    /\b(?:cash on delivery|via\s+cod)\b/i.test(lower)
+  ) {
     return 'COD';
   }
-  if (/^(?:pay\s+(?:with|via|by)\s+)?card(?:\s*\(demo\))?[.!?]*$/i.test(lower) || /\bpay\s+(?:with|via|by)\s+card\b/i.test(lower)) {
+  if (
+    /^(?:pay\s+(?:with|via|by)\s+)?card(?:\s*\(demo\))?(?:\s+.*)?[.!?]*$/i.test(lower) ||
+    /\b(?:pay\s+(?:with|via|by)\s+|via\s+)card\b/i.test(lower)
+  ) {
     return 'CARD';
   }
-  if (/^(?:pay\s+(?:with|via|by)\s+)?pluxee(?:\s*\(demo\))?[.!?]*$/i.test(lower) || /\bpluxee\b/i.test(lower)) {
+  if (
+    /^(?:pay\s+(?:with|via|by)\s+)?pluxee(?:\s*\(demo\))?(?:\s+.*)?[.!?]*$/i.test(lower) ||
+    /\bpluxee\b/i.test(lower)
+  ) {
     return 'PLUXEE';
   }
   return null;
+}
+
+function extractUpiProofName(text: string): string | undefined {
+  const m = text.match(/([a-zA-Z0-9_.-]{2,60}\.(?:png|jpe?g|webp|pdf))/i);
+  return m?.[1];
 }
 
 function describeToolFailure(toolName: string, data: Record<string, unknown>, nextStep: string): string {
@@ -929,6 +946,7 @@ async function runDeterministicPlanner(
         };
       }
 
+      const proofName = chosenPayment === 'UPI' ? extractUpiProofName(userMessage) : undefined;
       state.selectedPaymentMethod = chosenPayment;
       const placeRes = await call('place_order', {
         confirmation_id: state.pendingPreview.confirmationId,
@@ -936,7 +954,8 @@ async function runDeterministicPlanner(
       });
 
       if (placeRes.ok) {
-        const placed = placeRes.data.order as OrderView;
+        const placedRaw = placeRes.data.order as OrderView;
+        const placed = recordOrderDemoPayment(db, user, placedRaw.id, chosenPayment, proofName);
         order = placed;
         state.pendingPreview = null;
         state.highValueConfirmedCartHash = null;
@@ -944,8 +963,14 @@ async function runDeterministicPlanner(
         state.lastOrderId = placed.id;
         state.stage = 'placed';
         emit({ type: 'order', data: placed });
+        const paymentDesc =
+          chosenPayment === 'UPI'
+            ? `UPI · **Unverified (demo)** — uploaded screenshot is not treated as proof of payment`
+            : chosenPayment === 'CARD' || chosenPayment === 'PLUXEE'
+              ? `${chosenPayment} · **Demo online payment** (no real card charged)`
+              : `COD · Cash on Delivery`;
         return {
-          reply: `Order **${placed.id}** is **PLACED** (${chosenPayment}${chosenPayment === 'UPI' ? ' · Unverified demo' : ''})! Total: **₹${placed.total}** arriving in ~**${placed.estimatedEtaMinutes} min** at *${placed.deliveryAddress}*. Say **"track"** anytime for live updates.`,
+          reply: `Order **${placed.id}** is **PLACED** (${paymentDesc})! Total: **₹${placed.total}** arriving in ~**${placed.estimatedEtaMinutes} min** at *${placed.deliveryAddress}*. Say **"track"** anytime for live updates.`,
           toolTraces,
           preview,
           order,
@@ -1963,6 +1988,38 @@ export async function runGenieTurn(
               }
             }
 
+            if (tc.name === 'place_order') {
+              const chosenPayment = parsePaymentChoice(params.message) ?? session.state.selectedPaymentMethod;
+              if (!chosenPayment) {
+                session.state.stage = 'payment';
+                quickActions = PAYMENT_ACTIONS;
+                const blockedPayTrace: ToolTraceEvent = {
+                  id: generateOpaqueId('tr', 5),
+                  toolName: 'place_order',
+                  args: tc.args,
+                  resultSummary: 'Blocked by Genie payment gate: waiting for COD or demo payment choice (UPI/Card/Pluxee).',
+                  status: 'blocked',
+                  guardrailCode: 'PAYMENT_METHOD_REQUIRED',
+                  durationMs: 0,
+                };
+                toolTraces.push(blockedPayTrace);
+                emit({ type: 'tool_trace', data: blockedPayTrace });
+                conversation.push({
+                  role: 'tool',
+                  toolCallId: tc.id,
+                  toolName: tc.name,
+                  content: JSON.stringify({
+                    ok: false,
+                    error_code: 'PAYMENT_METHOD_REQUIRED',
+                    message:
+                      'Require user to choose Cash on Delivery (COD) or a clearly labelled demo online payment (UPI, Card, or Pluxee) before placing order. Never treat an uploaded screenshot as verified proof of payment.',
+                  }),
+                });
+                continue;
+              }
+              session.state.selectedPaymentMethod = chosenPayment;
+            }
+
             const out = await mcp.callTool(tc.name, tc.args);
             toolTraces.push(out.trace);
             emit({ type: 'tool_trace', data: out.trace });
@@ -1988,7 +2045,10 @@ export async function runGenieTurn(
             }
 
             if (tc.name === 'place_order' && out.ok && out.data.order) {
-              order = out.data.order as OrderView;
+              const placedRaw = out.data.order as OrderView;
+              const payMethod = session.state.selectedPaymentMethod ?? 'COD';
+              const proofName = payMethod === 'UPI' ? extractUpiProofName(params.message) : undefined;
+              order = recordOrderDemoPayment(db, params.user, placedRaw.id, payMethod, proofName);
               session.state.pendingPreview = null;
               session.state.highValueConfirmedCartHash = null;
               session.state.selectedPaymentMethod = null;

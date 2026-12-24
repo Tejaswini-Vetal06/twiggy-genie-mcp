@@ -301,7 +301,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const confirmPreviewInChat = useCallback(
     async (preview: OrderPreview, paymentMethod: PaymentMethod = 'COD', proofName?: string) => {
       if (preview.requiresHighValueReconfirmation) {
-        await sendMessage(`Yes, I confirm ₹${preview.total}`);
+        await sendMessage(`Yes, I confirm ₹${preview.total} via ${paymentMethod}${proofName ? ` (${proofName})` : ''}`);
         return;
       }
       try {

@@ -1126,3 +1126,94 @@ test('Task 3: exact adds, targeted "no" removal, non-repeated replies, and hones
   assert.equal(removeA.cart.itemCount, 1);
   assert.equal(removeA.cart.items[0].dishId, dishB.id);
 });
+
+test('Task 4: payment step enforces COD or clearly labelled demo payment and marks UPI screenshot as Unverified (demo)', async () => {
+  const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      diet: 'veg',
+      allergens: [],
+      city: 'Bengaluru',
+      budget: 700,
+    }),
+  });
+  assert.equal(tokenRes.status, 201);
+  const { token } = (await tokenRes.json()) as { token: string };
+
+  // Add 1 dish -> preview -> "yes" -> MUST stop at payment stage before placing!
+  const addTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'add 1 masala dosa', stream: false }),
+    })
+  ).json()) as { sessionId: string; order: unknown };
+  assert.equal(addTurn.order, null);
+
+  const prevTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'preview cart', sessionId: addTurn.sessionId, stream: false }),
+    })
+  ).json()) as { preview: { confirmationId: string } | null; order: unknown };
+  assert.ok(prevTurn.preview?.confirmationId);
+  assert.equal(prevTurn.order, null);
+
+  const yesTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'yes', sessionId: addTurn.sessionId, stream: false }),
+    })
+  ).json()) as {
+    order: unknown;
+    quickActions?: Array<{ label: string; value: string }>;
+    meta: { stage: string };
+  };
+  assert.equal(yesTurn.order, null);
+  assert.equal(yesTurn.meta.stage, 'payment');
+  assert.ok(yesTurn.quickActions?.some((a) => a.value === 'COD'));
+  assert.ok(yesTurn.quickActions?.some((a) => a.value === 'UPI'));
+
+  // Choosing UPI with an uploaded screenshot filename places order as UNVERIFIED_DEMO (never verified!)
+  const upiTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: 'UPI screenshot receipt_demo.png',
+        sessionId: addTurn.sessionId,
+        stream: false,
+      }),
+    })
+  ).json()) as {
+    reply: string;
+    order: { id: string; paymentMethod: string; paymentStatus: string; paymentProofName?: string | null } | null;
+  };
+  assert.ok(upiTurn.order?.id);
+  assert.equal(upiTurn.order?.paymentMethod, 'UPI');
+  assert.equal(upiTurn.order?.paymentStatus, 'UNVERIFIED_DEMO');
+  assert.equal(upiTurn.order?.paymentProofName, 'receipt_demo.png');
+  assert.match(upiTurn.reply, /Unverified \(demo\)/i);
+  assert.match(upiTurn.reply, /not treated as proof of payment/i);
+
+  // Confirm DB also stores UNVERIFIED_DEMO on track_order REST fetch
+  const tracked = (await (
+    await fetch(`${baseUrl}/api/orders/${upiTurn.order!.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  ).json()) as { order: { paymentMethod: string; paymentStatus: string; paymentProofName?: string | null } };
+  assert.equal(tracked.order.paymentMethod, 'UPI');
+  assert.equal(tracked.order.paymentStatus, 'UNVERIFIED_DEMO');
+  assert.equal(tracked.order.paymentProofName, 'receipt_demo.png');
+
+  // REST /api/orders rejects unknown payment method
+  const badPayRes = await fetch(`${baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ confirmation_id: 'cfm_invalid', payment_method: 'CRYPTO' }),
+  });
+  assert.equal(badPayRes.status, 400);
+});

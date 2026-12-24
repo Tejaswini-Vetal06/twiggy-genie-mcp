@@ -92,7 +92,15 @@ export function CheckoutPage() {
 
           <div className="rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-4 text-left text-xs space-y-1.5">
             <div className="flex justify-between">
-              <span className="text-[#777777]">Total Paid ({confirmedOrder.paymentMethod})</span>
+              <span className="text-[#777777]">
+                Payment ({confirmedOrder.paymentMethod}
+                {confirmedOrder.paymentStatus === 'UNVERIFIED_DEMO'
+                  ? ' · Unverified (demo)'
+                  : confirmedOrder.paymentStatus === 'DEMO_PAID'
+                    ? ' · Demo'
+                    : ''}
+                )
+              </span>
               <span className="font-mono font-extrabold text-[#242424]">{formatInr(confirmedOrder.total)}</span>
             </div>
             <div className="flex justify-between">
@@ -335,6 +343,9 @@ export function CheckoutPage() {
                     className="h-24 w-auto rounded-xl border border-[#FDE2AD] object-cover"
                   />
                 )}
+                <p className="text-[11px] font-medium text-[#B45309]">
+                  Demo mode: uploaded screenshots are marked <strong>Unverified (demo)</strong> and are never treated as verified payment proof.
+                </p>
               </div>
             )}
 
