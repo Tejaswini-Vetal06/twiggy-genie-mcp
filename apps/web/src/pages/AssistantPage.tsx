@@ -6,6 +6,7 @@ import {
   History,
   Mic,
   MicOff,
+  Navigation,
   Plus,
   RotateCcw,
   Send,
@@ -33,6 +34,8 @@ const SUGGESTED_PROMPTS = [
   'Find vegetarian restaurants.',
   'Order my previous meal.',
 ];
+
+const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 
 function renderFormattedLine(line: string): React.ReactNode[] {
   const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
@@ -102,6 +105,7 @@ export function AssistantPage() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const langCfg = LANGUAGES[language];
+  const latestActiveOrder = orders.find((o) => ACTIVE_ORDER_STATUSES.has(o.status)) ?? null;
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -219,6 +223,17 @@ export function AssistantPage() {
             >
               New Chat
             </Button>
+
+            {latestActiveOrder && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate(`/orders/${latestActiveOrder.id}`)}
+                leftIcon={<Navigation className="h-3.5 w-3.5" />}
+              >
+                Track order
+              </Button>
+            )}
           </div>
         </div>
 

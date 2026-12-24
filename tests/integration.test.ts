@@ -1217,3 +1217,81 @@ test('Task 4: payment step enforces COD or clearly labelled demo payment and mar
   });
   assert.equal(badPayRes.status, 400);
 });
+
+test('Task 5: Track order is blocked before placing and works only after an order exists with status progression', async () => {
+  const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 600 }),
+  });
+  assert.equal(tokenRes.status, 201);
+  const { token } = (await tokenRes.json()) as { token: string };
+
+  // 1. Before any order is placed, "track order" in chat MUST refuse cleanly with order: null
+  const trackBefore = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'track order', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string; order: unknown; meta: { stage: string } };
+  assert.equal(trackBefore.order, null);
+  assert.match(trackBefore.reply, /don't have a placed order/i);
+
+  // Also direct API /api/orders returns empty list before ordering
+  const listBefore = (await (
+    await fetch(`${baseUrl}/api/orders`, { headers: { Authorization: `Bearer ${token}` } })
+  ).json()) as { orders: unknown[] };
+  assert.equal(listBefore.orders.length, 0);
+
+  // 2. Add -> Preview -> Yes -> COD to create real order
+  await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'add 1 masala dosa', sessionId: trackBefore.sessionId, stream: false }),
+  });
+  await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'preview cart', sessionId: trackBefore.sessionId, stream: false }),
+  });
+  await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'yes', sessionId: trackBefore.sessionId, stream: false }),
+  });
+  const placedTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'COD', sessionId: trackBefore.sessionId, stream: false }),
+    })
+  ).json()) as { order: { id: string; status: string } | null };
+  assert.ok(placedTurn.order?.id);
+  assert.equal(placedTurn.order?.status, 'PLACED');
+
+  // 3. Advance status through simulator & track via chat
+  const adv1 = (await (
+    await fetch(`${baseUrl}/api/orders/${placedTurn.order!.id}/advance`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  ).json()) as { order: { status: string } };
+  assert.equal(adv1.order.status, 'ACCEPTED');
+
+  const trackAfter = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'track order', sessionId: trackBefore.sessionId, stream: false }),
+    })
+  ).json()) as {
+    reply: string;
+    order: { id: string; status: string; timeline: Array<{ status: string }> } | null;
+    meta: { stage: string };
+  };
+  assert.equal(trackAfter.order?.id, placedTurn.order!.id);
+  assert.equal(trackAfter.order?.status, 'ACCEPTED');
+  assert.equal(trackAfter.meta.stage, 'tracking');
+  assert.match(trackAfter.reply, /ACCEPTED/);
+});
