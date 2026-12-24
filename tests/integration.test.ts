@@ -1485,3 +1485,105 @@ test('Conversational Intelligence: general Q&A, greetings in 8 languages, jokes,
   assert.match(c3.reply, /mild|updated/i);
   assert.ok(c3.options && c3.options.every((o) => /paneer/i.test(o.dishName) && o.price <= 300 && (o.spiceLevel ?? 0) <= 2));
 });
+
+test('Task 6: MCP client end-to-end 8-tool lifecycle, budget warning & expired confirmation_id enforcement', async () => {
+  const { token: tokA } = await mintToken({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 150 });
+  const { token: tokB } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const mcpA = await openMcpClient(tokA);
+  const mcpB = await openMcpClient(tokB);
+
+  try {
+    // 1. search_restaurants
+    const sRes = parseToolPayload(
+      (await mcpA.client.callTool({
+        name: 'search_restaurants',
+        arguments: { city: 'Bengaluru', veg_only: true, limit: 3 },
+      })) as never,
+    );
+    assert.equal(sRes.isError, false);
+    const rests = sRes.data.restaurants as Array<{ id: string }>;
+    assert.ok(rests.length >= 1);
+
+    // 2. get_menu
+    const mRes = parseToolPayload(
+      (await mcpA.client.callTool({
+        name: 'get_menu',
+        arguments: { restaurant_id: rests[0].id, safe_only: true },
+      })) as never,
+    );
+    assert.equal(mRes.isError, false);
+    const safeDishes = mRes.data.dishes as Array<{ id: string; price: number }>;
+    assert.ok(safeDishes.length >= 1);
+    const targetDish = safeDishes[0];
+
+    // 3. add_to_cart (qty 2 so total > budget 150)
+    const aRes = parseToolPayload(
+      (await mcpA.client.callTool({
+        name: 'add_to_cart',
+        arguments: { dish_id: targetDish.id, quantity: 2 },
+      })) as never,
+    );
+    assert.equal(aRes.isError, false);
+
+    // 4. view_cart -> verifies exceedsUserBudget warning when total > ₹150
+    const vRes = parseToolPayload((await mcpA.client.callTool({ name: 'view_cart', arguments: {} })) as never);
+    assert.equal(vRes.isError, false);
+    const cartObj = vRes.data.cart as { itemCount: number; exceedsUserBudget: boolean; total: number };
+    assert.equal(cartObj.itemCount, 2);
+    assert.equal(cartObj.exceedsUserBudget, true);
+
+    // 5. preview_order -> returns warnings including budget + confirmation_id
+    const pRes = parseToolPayload((await mcpA.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    assert.equal(pRes.isError, false);
+    const prevObj = pRes.data.preview as { confirmationId: string; warnings: string[]; exceedsUserBudget: boolean };
+    assert.equal(prevObj.exceedsUserBudget, true);
+    assert.ok(prevObj.warnings.some((w) => /exceeds your default budget/i.test(w)));
+
+    // Backdate confirmation_id to test CONFIRMATION_EXPIRED guardrail explicitly
+    db.prepare(`UPDATE order_confirmations SET expires_at = ? WHERE confirmation_id = ?`).run(
+      '2020-01-01T00:00:00.000Z',
+      prevObj.confirmationId,
+    );
+    const expRes = parseToolPayload(
+      (await mcpA.client.callTool({
+        name: 'place_order',
+        arguments: { confirmation_id: prevObj.confirmationId },
+      })) as never,
+    );
+    assert.equal(expRes.isError, true);
+    assert.equal(expRes.data.error_code, 'CONFIRMATION_EXPIRED');
+
+    // Fresh preview -> 6. place_order
+    const p2Res = parseToolPayload((await mcpA.client.callTool({ name: 'preview_order', arguments: {} })) as never);
+    const cfm2 = String(p2Res.data.confirmation_id);
+    const oRes = parseToolPayload(
+      (await mcpA.client.callTool({ name: 'place_order', arguments: { confirmation_id: cfm2 } })) as never,
+    );
+    assert.equal(oRes.isError, false);
+    const orderId = String(oRes.data.order_id);
+    assert.match(orderId, /^ORD_/);
+
+    // 7. track_order (owner succeeds, cross-user B is blocked FORBIDDEN)
+    const trA = parseToolPayload(
+      (await mcpA.client.callTool({ name: 'track_order', arguments: { order_id: orderId } })) as never,
+    );
+    assert.equal(trA.isError, false);
+    assert.equal((trA.data.order as { status: string }).status, 'PLACED');
+
+    const trB = parseToolPayload(
+      (await mcpB.client.callTool({ name: 'track_order', arguments: { order_id: orderId } })) as never,
+    );
+    assert.equal(trB.isError, true);
+    assert.equal(trB.data.error_code, 'FORBIDDEN');
+
+    // 8. cancel_order
+    const cRes = parseToolPayload(
+      (await mcpA.client.callTool({ name: 'cancel_order', arguments: { order_id: orderId, reason: 'MCP test' } })) as never,
+    );
+    assert.equal(cRes.isError, false);
+    assert.equal((cRes.data.order as { status: string }).status, 'CANCELLED');
+  } finally {
+    await mcpA.close();
+    await mcpB.close();
+  }
+});
