@@ -821,3 +821,70 @@ test('Genie Rules 1-7: stage pipeline, dislikes memory, >₹2000 cart-change res
   assert.ok(delRes.options!.some((o) => /paneer/i.test(o.dishName)));
   assert.equal(delRes.meta.highValueGate, true);
 });
+
+test('Genie clears stale pendingPreview after REST order placement and handles "Show me something nice"', async () => {
+  const u = await mintToken({ diet: 'nonveg', allergens: ['peanut'], city: 'Delhi', budget: 500 });
+  // Step 1: Add dish & preview in chat (creating state.pendingPreview)
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u.token}` },
+    body: JSON.stringify({ dish_id: 'D0001', quantity: 1 }),
+  });
+  const pv = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u.token}` },
+      body: JSON.stringify({ message: 'checkout', stream: false }),
+    })
+  ).json()) as { sessionId: string; preview: { confirmationId: string } | null };
+  assert.ok(pv.preview?.confirmationId);
+
+  // Step 2: Place the order via REST API (like PaymentSelectorCard does)
+  const ordRes = await fetch(`${baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u.token}` },
+    body: JSON.stringify({ confirmation_id: pv.preview!.confirmationId, payment_method: 'COD' }),
+  });
+  assert.equal(ordRes.status, 201);
+
+  // Step 3: User clicks "Order more items" ("Add more items") or asks "Show me something nice"
+  // -> MUST NOT preview empty cart; MUST ask what they want to eat next (something related or sweet/dessert)
+  const addMoreTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u.token}` },
+      body: JSON.stringify({ message: 'Add more items', sessionId: pv.sessionId, stream: false }),
+    })
+  ).json()) as {
+    reply: string;
+    quickActions?: Array<{ label: string; value: string }>;
+    preview: unknown;
+    meta: { askedClarifyingQuestion: boolean };
+  };
+
+  assert.equal(addMoreTurn.preview, null);
+  assert.doesNotMatch(addMoreTurn.reply, /EMPTY_CART|cart is empty/i);
+  assert.equal(addMoreTurn.meta.askedClarifyingQuestion, true);
+  assert.match(addMoreTurn.reply, /sweet|dessert/i);
+  assert.match(addMoreTurn.reply, /related/i);
+  assert.ok(
+    addMoreTurn.quickActions && addMoreTurn.quickActions.some((a) => /sweet|dessert/i.test(a.label)),
+    'Should include a Something Sweet / Dessert quick-action chip',
+  );
+
+  const niceTurn = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u.token}` },
+      body: JSON.stringify({ message: 'Show me something nice', sessionId: pv.sessionId, stream: false }),
+    })
+  ).json()) as {
+    reply: string;
+    preview: unknown;
+    meta: { askedClarifyingQuestion: boolean };
+  };
+
+  assert.equal(niceTurn.preview, null);
+  assert.doesNotMatch(niceTurn.reply, /EMPTY_CART|cart is empty/i);
+  assert.equal(niceTurn.meta.askedClarifyingQuestion, true);
+});

@@ -261,7 +261,7 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
   const maxSpice = /\b(light|not spicy)\b/.test(norm) ? 2 : undefined;
   const vegOnly = /\b(veg|vegetarian)\b/.test(norm);
   const jainOnly = /\bjain\b/.test(norm) || userDiet === 'jain';
-  const restNameMatch = rawMessage.match(/\bfrom\s+([a-z][a-z\s]{2,25}\d+)\b/i);
+  const restNameMatch = rawMessage.match(/\bfrom\s+([a-z][a-z\s'&-]{2,35}\d+)\b/i);
   const restaurantNameHint = restNameMatch?.[1]?.trim();
 
   let cuisine: string | undefined;
@@ -307,10 +307,15 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
       maxEta,
   );
 
+  const cleanedNorm = norm
+    .replace(/^(?:show me|suggest|give me|find me|i want to)\s+/i, '')
+    .replace(/[.!?,]/g, '')
+    .trim();
+
   const isTrulyVague =
     !hasFoodSignal &&
-    (/^(hi|hello|hey|namaste|something nice|anything good|food|hungry|bhook lagi|surprise me|order food|kuch bhi|kuch accha|idk|help|order more|more)$/.test(
-      norm.replace(/[.!?,]/g, '').trim(),
+    (/^(hi|hello|hey|namaste|something nice|something good|anything good|food|hungry|bhook lagi|surprise me|order food|kuch bhi|kuch accha|idk|help|order more|order more items|add more|add more items|more items|more food|more)$/.test(
+      cleanedNorm,
     ) ||
       norm.split(/\s+/).filter(Boolean).length <= 2);
 

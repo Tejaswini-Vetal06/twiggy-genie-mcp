@@ -14,7 +14,7 @@ import {
   type ToolTraceEvent,
   type UserProfile,
 } from '@twiggy/shared';
-import { getCart, getUserPreferencesSummary } from '../services/commerce.js';
+import { getCart, getUserPreferencesSummary, listUserOrders } from '../services/commerce.js';
 import { callLlmStep, resolveActiveLlm, type LlmMessage } from './llm.js';
 import { TwiggyMcpClientSession } from './mcpClient.js';
 import { findMatchingDishesInDb, parseFoodIntent } from './queryMatcher.js';
@@ -803,16 +803,31 @@ async function runDeterministicPlanner(
   // 3. Confirmation -> Payment -> Placed pipeline (enforces exact cart hash, >₹2,000 extra confirm, AND payment choice!)
   if (state.pendingPreview && !NEGATIVE_RE.test(lower)) {
     const liveCart = getCart(db, user);
+    // If cart was cleared/ordered outside this turn (e.g. UI Checkout or PaymentSelectorCard),
+    // clear stale pendingPreview so subsequent browsing/craving prompts don't preview an empty cart.
+    if (liveCart.items.length === 0) {
+      state.pendingPreview = null;
+      state.highValueConfirmedCartHash = null;
+      state.selectedPaymentMethod = null;
+      if (state.stage === 'confirm' || state.stage === 'payment') {
+        state.stage = 'browsing';
+      }
+    }
+  }
+
+  if (state.pendingPreview && !NEGATIVE_RE.test(lower)) {
+    const liveCart = getCart(db, user);
     const liveHash = cartSignature(liveCart, user.address);
     const chosenPayment = parsePaymentChoice(userMessage);
     const isYes = CONFIRMATION_AFFIRMATIVE_RE.test(lower);
+    const isCheckoutFollowup = /\b(checkout|place order|confirm|order now|proceed|pay)\b/i.test(lower);
     const isHighValueConfirm =
       HIGH_VALUE_AFFIRMATIVE_RE.test(lower) ||
       (state.pendingPreview.highValueAcknowledged && isYes) ||
       state.highValueConfirmedCartHash === liveHash;
 
-    // If cart changed after preview/high-value confirmation -> invalidate & re-preview!
-    if (liveHash !== state.pendingPreview.cartHash) {
+    // If cart changed after preview/high-value confirmation and user is confirming/paying -> invalidate & re-preview!
+    if (liveHash !== state.pendingPreview.cartHash && (isYes || chosenPayment || isCheckoutFollowup)) {
       state.highValueConfirmedCartHash = null;
       state.selectedPaymentMethod = null;
       return previewAndAskPlace('Your cart changed since the last preview, so I refreshed your total and confirmation:');
@@ -1016,30 +1031,82 @@ async function runDeterministicPlanner(
     };
   }
 
+  // 6b. Checkout / preview cart shortcut
+  if (/^(checkout|check out|place order|preview order|bill please|bill dikhao)$/i.test(lower.replace(/[.!?]/g, '').trim())) {
+    return previewAndAskPlace();
+  }
+
   // 7. Parse intent with typo + multilingual (EN/Hinglish/HI/MR/KN/TE/TA) normalization
   const parsedIntent = parseFoodIntent(userMessage, user.diet);
   const normLower = parsedIntent.normalizedText;
 
-  // "order more" / "add more" -> ask which dish or repeat last item
-  if (/^(order more|add more|more food|more)$/i.test(normLower.replace(/[.!?,]/g, '').trim())) {
-    const cartNow = getCart(db, user);
-    askedClarifyingQuestion = true;
-    if (cartNow.items.length > 0) {
-      const last = cartNow.items[cartNow.items.length - 1];
+  // Shared helper for "order/add more items" or vague craving prompts:
+  // Always asks what the user wants to eat (something related, sweet/dessert, spicy, or drinks) + quick-action chips!
+  const buildAddMoreOrMoodReply = (cartNow: CartSummary) => {
+    const prefs = getUserPreferencesSummary(db, user);
+    const latestOrder = listUserOrders(db, user)[0];
+    const refDish =
+      cartNow.items[cartNow.items.length - 1]?.name ??
+      latestOrder?.items[0]?.name ??
+      prefs.usualDish?.name ??
+      null;
+    const refRest =
+      cartNow.items[cartNow.items.length - 1]?.restaurantName ??
+      latestOrder?.restaurantNames[0] ??
+      prefs.usualDish?.restaurantName ??
+      null;
+
+    const actions: QuickActionButton[] = [
+      ...(refRest
+        ? [{ label: `🍽️ Related from ${refRest}`, value: `Show me more dishes from ${refRest}` }]
+        : []),
+      { label: '🍨 Something Sweet / Dessert', value: 'Show me desserts' },
+      { label: '🌶️ Something Spicy', value: 'Show me spicy food' },
+      { label: '🥤 Drinks / Beverages', value: 'Show me drinks' },
+      { label: '🥗 Light & Healthy', value: 'Show me healthy vegetarian food' },
+    ];
+
+    if (cartNow.items.length > 0 && refDish && refRest) {
       return {
-        reply: `You currently have **${last.quantity}× ${last.name}** in your cart. Say **"make it ${last.quantity + 1}"** to add another, or tell me which new dish you'd like!`,
-        toolTraces,
-        preview: null,
-        order: null,
-        askedClarifyingQuestion,
-        highValueGate: false,
+        reply: `You currently have **${cartNow.items[cartNow.items.length - 1].quantity}× ${refDish}** from **${refRest}** in your cart. What would you like to add — **something related** from ${refRest}, **something sweet / dessert**, **spicy snacks**, or **drinks**?`,
+        quickActions: actions,
       };
     }
+
+    if (refDish && refRest) {
+      return {
+        reply: `What would you like to eat next? Would you like **something related** to **${refDish}** (more from **${refRest}**), **something sweet / dessert** (like Gulab Jamun or Ice Cream), **spicy snacks**, or **drinks**?`,
+        quickActions: actions,
+      };
+    }
+
     return {
-      reply: 'What dish would you like to order? Tell me a dish name (like **Paneer Biryani**, **Masala Dosa**, or **Desserts**) and your budget.',
+      reply: `I'd love to help! What kind of food are you in the mood for — **something sweet / dessert**, **spicy**, **light/healthy**, **South Indian**, or **Biryani** — and do you have a budget in mind?`,
+      quickActions: [
+        { label: '🍨 Something Sweet / Dessert', value: 'Show me desserts' },
+        { label: '🌶️ Something Spicy', value: 'Show me spicy food' },
+        { label: '🥗 Light & Healthy', value: 'Show me healthy vegetarian food' },
+        { label: '🥞 South Indian', value: 'Show me South Indian food' },
+        { label: '🍛 Biryani', value: 'Show me biryani' },
+      ],
+    };
+  };
+
+  // "order more items" / "add more items" -> ask what they want (related dish, sweet/dessert, etc.)
+  if (
+    /^(?:i want to\s+)?(order more|order more items|add more|add more items|add another item|more items|more food|more)$/i.test(
+      normLower.replace(/[.!?,]/g, '').trim(),
+    )
+  ) {
+    const cartNow = getCart(db, user);
+    askedClarifyingQuestion = true;
+    const { reply, quickActions } = buildAddMoreOrMoodReply(cartNow);
+    return {
+      reply,
       toolTraces,
       preview: null,
       order: null,
+      quickActions,
       askedClarifyingQuestion,
       highValueGate: false,
     };
@@ -1081,15 +1148,14 @@ async function runDeterministicPlanner(
   // Only ask mood clarifying question when the request is genuinely vague (NEVER for dish names or Devanagari/regional food queries!)
   if (parsedIntent.isTrulyVague) {
     askedClarifyingQuestion = true;
-    const prefs = getUserPreferencesSummary(db, user);
-    const usualHint = prefs.usualDish
-      ? ` Or want your usual **${prefs.usualDish.name}** from ${prefs.usualDish.restaurantName}?`
-      : '';
+    const cartNow = getCart(db, user);
+    const { reply, quickActions } = buildAddMoreOrMoodReply(cartNow);
     return {
-      reply: `I'd love to help! What kind of mood are you in — something **spicy**, **light/healthy**, **South Indian**, **Biryani**, or **dessert** — and do you have a budget in mind?${usualHint}`,
+      reply,
       toolTraces,
       preview,
       order,
+      quickActions,
       askedClarifyingQuestion,
       highValueGate,
     };

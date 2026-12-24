@@ -23,6 +23,17 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface RestaurantSampleDish {
+  id: string;
+  name: string;
+  price: number;
+  spiceLevel: number;
+  vegType: VegType;
+  jainFriendly: boolean;
+  etaMinutes: number;
+  rating: number;
+}
+
 export interface RestaurantItem {
   id: string;
   name: string;
@@ -41,6 +52,7 @@ export interface RestaurantItem {
   safeDishCount: number;
   totalDishCount: number;
   minSafePrice: number | null;
+  sampleSafeDishes?: RestaurantSampleDish[];
 }
 
 export interface DishItem {
@@ -169,6 +181,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  createdAt?: string;
   toolTraces?: ToolTraceEvent[];
   preview?: OrderPreview | null;
   order?: OrderView | null;
@@ -237,4 +250,43 @@ export interface MetaInfo {
   diets: Diet[];
   llm: { provider: string; model: string };
   publicBaseUrl: string;
+}
+
+export interface SavedAddress {
+  id: string;
+  label: 'Home' | 'Work' | 'Other';
+  fullAddress: string;
+  landmark?: string;
+  contactNumber?: string;
+  isDefault?: boolean;
+}
+
+export interface NotificationPrefs {
+  orderUpdates: boolean;
+  offersAndDeals: boolean;
+  aiRecommendations: boolean;
+  soundEffects: boolean;
+}
+
+export interface FavouriteRestaurantEntry {
+  id: string;
+  name: string;
+  cuisine: string;
+  city: string;
+  rating: number;
+  etaMinutes: number;
+  openHours: string;
+  isOpen: boolean;
+}
+
+export interface FavouriteDishEntry {
+  id: string;
+  restaurantId: string;
+  restaurantName: string;
+  name: string;
+  price: number;
+  vegType: VegType;
+  spiceLevel: number;
+  rating: number;
+  etaMinutes: number;
 }

@@ -92,6 +92,26 @@ export function createTwiggyApp(options?: {
     });
     app.use((req, res, next) => {
       if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/mcp')) {
+        const spaPrefixes = [
+          '/splash',
+          '/onboarding',
+          '/login',
+          '/signup',
+          '/home',
+          '/assistant',
+          '/restaurants',
+          '/dishes',
+          '/cart',
+          '/checkout',
+          '/orders',
+          '/favourites',
+          '/profile',
+          '/settings',
+        ];
+        if (spaPrefixes.some((p) => req.path === p || req.path.startsWith(`${p}/`))) {
+          res.sendFile(path.join(config.webDistDir, 'index.html'));
+          return;
+        }
         const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
         res.redirect(302, `/${qs}`);
         return;
