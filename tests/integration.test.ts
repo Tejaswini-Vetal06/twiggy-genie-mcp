@@ -1010,3 +1010,119 @@ test('Task 2: adding 1 food item shows added item + cart snapshot, plus city sea
   const mrData = (await mrRes.json()) as { reply: string; preview: { confirmationId: string } | null };
   assert.match(mrData.reply, /Masala Dosa/i);
 });
+
+test('Task 3: exact adds, targeted "no" removal, non-repeated replies, and honest empty matches', async () => {
+  const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      diet: 'veg',
+      allergens: [],
+      city: 'Mumbai',
+      budget: 800,
+    }),
+  });
+  assert.equal(tokenRes.status, 201);
+  const { token } = (await tokenRes.json()) as { token: string };
+
+  // 1. Out-of-catalog dish ("spicy pizza under 300" / "order sushi") -> must NOT silently substitute another dish!
+  const pizza1 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'spicy pizza under 300', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string; cart: { itemCount: number } };
+  assert.equal(pizza1.cart.itemCount, 0);
+  assert.match(pizza1.reply, /couldn't find|no .*pizza/i);
+
+  // 2. Non-repeat check across 3 identical turns (consecutive + ping-pong protection)
+  const pizza2 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'spicy pizza under 300', sessionId: pizza1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  const pizza3 = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'spicy pizza under 300', sessionId: pizza1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.notEqual(pizza2.reply, pizza1.reply);
+  assert.notEqual(pizza3.reply, pizza2.reply);
+  assert.notEqual(pizza3.reply, pizza1.reply);
+
+  // 3. Impossible budget -> honest empty response, zero silent substitution
+  const tightBudget = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'masala dosa under 10', sessionId: pizza1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; cart: { itemCount: number } };
+  assert.equal(tightBudget.cart.itemCount, 0);
+  assert.match(tightBudget.reply, /couldn't find|no open/i);
+
+  // 4. Targeted "no" removal across two distinct items in cart (even with mid-sentence phrasing & missing item honesty)
+  const mumbaiSearch = (await (
+    await fetch(`${baseUrl}/api/restaurants?city=Mumbai&veg_only=true&limit=3`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  ).json()) as { restaurants: Array<{ id: string }> };
+
+  let chosenRestDishes: Array<{ id: string; name: string }> = [];
+  for (const r of mumbaiSearch.restaurants) {
+    const m = (await (
+      await fetch(`${baseUrl}/api/restaurants/${r.id}/menu?safe_only=true`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    ).json()) as { dishes: Array<{ id: string; name: string }> };
+    if (m.dishes.length >= 2) {
+      chosenRestDishes = m.dishes;
+      break;
+    }
+  }
+  assert.ok(chosenRestDishes.length >= 2);
+  const dishA = chosenRestDishes[0];
+  const dishB = chosenRestDishes[1];
+
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ dish_id: dishA.id, quantity: 1 }),
+  });
+  await fetch(`${baseUrl}/api/cart/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ dish_id: dishB.id, quantity: 1 }),
+  });
+
+  // Explicit removal of something NOT in cart must stay honest
+  const removeMissing = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: 'remove burger', sessionId: pizza1.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; cart: { itemCount: number } };
+  assert.equal(removeMissing.cart.itemCount, 2);
+  assert.match(removeMissing.reply, /couldn't find/i);
+
+  // Mid-sentence removal ("I don't want <dishA>") removes ONLY dishA and keeps dishB
+  const removeA = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: `I don't want ${dishA.name}`,
+        sessionId: pizza1.sessionId,
+        stream: false,
+      }),
+    })
+  ).json()) as { reply: string; cart: { itemCount: number; items: Array<{ dishId: string; name: string }> } };
+  assert.equal(removeA.cart.itemCount, 1);
+  assert.equal(removeA.cart.items[0].dishId, dishB.id);
+});

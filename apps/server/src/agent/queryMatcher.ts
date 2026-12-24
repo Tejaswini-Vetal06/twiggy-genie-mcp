@@ -338,6 +338,39 @@ export function extractQuantity(text: string): number {
   return 1;
 }
 
+const NON_FOOD_STOPWORDS = new Set([
+  'i', 'me', 'my', 'mine', 'we', 'our', 'you', 'your', 'it', 'its', 'this', 'that', 'these', 'those',
+  'want', 'need', 'would', 'like', 'love', 'craving', 'feeling', 'feel', 'order', 'add', 'buy', 'get', 'give',
+  'show', 'list', 'find', 'search', 'suggest', 'recommend', 'pick', 'choose', 'select', 'put', 'send', 'deliver',
+  'looking', 'ask', 'asking', 'check', 'view', 'open', 'make', 'set', 'change', 'swap', 'replace', 'keep', 'remove',
+  'please', 'pls', 'plz', 'thanks', 'thank', 'hey', 'hi', 'hello', 'namaste', 'bro', 'yaar', 'genie', 'twiggy',
+  'am', 'is', 'are', 'was', 'be', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'can', 'could', 'will',
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'for', 'from', 'in', 'on', 'at', 'by', 'with', 'without', 'into',
+  'some', 'something', 'anything', 'nothing', 'everything', 'any', 'all', 'more', 'most', 'less', 'else', 'another',
+  'good', 'nice', 'best', 'top', 'great', 'tasty', 'yummy', 'delicious', 'popular', 'trending', 'special', 'fresh',
+  'available', 'open', 'near', 'nearby', 'here', 'there', 'now', 'today', 'tonight', 'urgent', 'quick', 'fast',
+  'food', 'foods', 'dish', 'dishes', 'item', 'items', 'option', 'options', 'choice', 'choices', 'menu', 'restaurant',
+  'restaurants', 'cart', 'preview', 'checkout', 'bill', 'budget', 'cheap', 'affordable', 'under', 'below', 'max',
+  'within', 'above', 'over', 'less', 'than', 'min', 'mins', 'minute', 'minutes', 'arrives', 'arrive', 'arriving',
+  'eta', 'time', 'rs', 'inr', 'rupees', 'price', 'people', 'person', 'two', 'three', 'four', 'five', 'six', 'ten',
+  'one', 'ek', 'do', 'teen', 'char', 'paanch', 'das', 'karo', 'kardo', 'chahiye', 'dikhao', 'daalo', 'jodo',
+  'bhej', 'bhejo', 'hai', 'ka', 'ki', 'ke', 'se', 'me', 'mei', 'ko', 'kuch', 'accha', 'acha', 'bhi', 'nahi',
+  'no', 'not', 'only', 'just', 'free', 'allergy', 'allergic', 'avoid', 'avoids', 'peanut', 'peanuts', 'groundnut',
+  'dairy', 'milk', 'lactose', 'gluten', 'wheat', 'soy', 'soya', 'egg', 'eggs', 'shellfish', 'nut', 'nuts',
+  'veg', 'vegetarian', 'jain', 'nonveg', 'spicy', 'light', 'mild', 'hot', 'creamy', 'crispy', 'comfort',
+  'bengaluru', 'bangalore', 'mumbai', 'bombay', 'delhi', 'hyderabad', 'pune', 'chennai', 'madras',
+  'ok', 'okay', 'yes', 'yeah', 'yep', 'haan', 'sure', 'help', 'idk', 'whatever', 'they', 'surprise', 'hungry', 'bhook',
+]);
+
+function extractResidualFoodTokens(normText: string): string[] {
+  return normText
+    .replace(/\b[rd]\d{3,4}\b/gi, ' ')
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter((tok) => tok.length >= 3 && !NON_FOOD_STOPWORDS.has(tok))
+    .slice(0, 4);
+}
+
 export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodIntent {
   const norm = normalizeUserText(rawMessage);
   const cityHint = extractCityHint(norm);
@@ -393,7 +426,21 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     }
   }
 
-  const specificDishTokens = matchedPhrase?.tokens ?? [];
+  const residualTokens =
+    !matchedPhrase &&
+    !dishIdHint &&
+    !restaurantIdHint &&
+    !restaurantNameHint &&
+    !isSearchRestaurantsRequest &&
+    !isGetMenuRequest &&
+    !isDrinks &&
+    !isDessert &&
+    !isMealOrLight &&
+    !cuisine
+      ? extractResidualFoodTokens(norm)
+      : [];
+
+  const specificDishTokens = matchedPhrase?.tokens ?? residualTokens;
   const hasExplicitAddVerb =
     /\b(add[_\s]+to[_\s]+cart|add[_\s]+cart|add|put\s+in\s+cart|jodo|daalo|ghala)\b/.test(norm) &&
     !/^\s*(add more|more items|add more items)\s*$/.test(norm);
@@ -401,8 +448,9 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     /\b(order|buy)\s+\d{1,2}\b/.test(norm) ||
     /\bfor\s+(two|three|four|five|ten|\d{1,2})\b/.test(norm) ||
     /\bunder\s+\d+\s+.*in\s+\d+\s+min/.test(norm) ||
-    (Boolean(matchedPhrase || dishIdHint) && /\b(order|buy|add|add_cart|add_to_cart|want)\s+(?:\d{1,2}|a|an)\b/.test(norm)) ||
-    (hasExplicitAddVerb && Boolean(matchedPhrase || dishIdHint || restaurantIdHint));
+    ((Boolean(matchedPhrase || dishIdHint) || specificDishTokens.length > 0) &&
+      /\b(order|buy|add|add_cart|add_to_cart|want)\s+(?:\d{1,2}|a|an)\b/.test(norm)) ||
+    (hasExplicitAddVerb && (Boolean(matchedPhrase || dishIdHint || restaurantIdHint) || specificDishTokens.length > 0));
 
   const isAddToCartRequest =
     !isSearchRestaurantsRequest &&
@@ -410,7 +458,7 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     !isIceCream &&
     !isDrinks &&
     hasExplicitAddVerb &&
-    Boolean(matchedPhrase || dishIdHint || /\b\d{1,2}\b/.test(norm));
+    (Boolean(matchedPhrase || dishIdHint) || specificDishTokens.length > 0 || /\b\d{1,2}\b/.test(norm));
 
   const isBrowseRequest =
     isIceCream ||
@@ -425,6 +473,7 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     : isIceCream
       ? 'ice cream / desserts'
       : matchedPhrase?.label ??
+        (residualTokens.length > 0 ? residualTokens.join(' ') : undefined) ??
         restaurantNameHint ??
         restaurantIdHint ??
         cuisine ??
@@ -439,6 +488,7 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
       isAddToCartRequest ||
       cuisine ||
       matchedPhrase ||
+      residualTokens.length > 0 ||
       dishIdHint ||
       restaurantIdHint ||
       restaurantNameHint ||

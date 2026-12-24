@@ -96,19 +96,51 @@ function recordLike(state: ChatSessionState, dishName: string): void {
 }
 
 function ensureNonRepeatedReply(candidate: string, state: ChatSessionState): string {
-  const prev = state.lastAssistantReply?.trim();
   const next = candidate.trim();
-  if (!prev || prev !== next) return next;
-  const stageHint: Record<GenieStage, string> = {
-    browsing: 'Tell me a craving, category, or dish number to continue.',
-    cart: 'Reply **"add more"**, **"no <item>"**, or **"checkout"**.',
-    confirm: 'Reply **"yes"** to proceed to payment or **"no"** to keep editing your cart.',
-    payment: 'Choose **UPI**, **COD**, **Card**, or **Pluxee** to place your order.',
-    placed: 'Say **"track"** to view live status or start a new craving anytime.',
-    tracking: 'Say **"cancel"** while preparing, or tell me another craving.',
+  const baseOf = (s: string) => s.replace(/\n\n\*\(Current step:[\s\S]*$/i, '').trim();
+  const recent = state.recentReplies ?? [];
+  const wasRepeated =
+    state.lastAssistantReply?.trim() === next ||
+    recent.includes(next) ||
+    recent.some((prev) => baseOf(prev) === baseOf(next));
+  if (!wasRepeated) return next;
+
+  const stageHints: Record<GenieStage, string[]> = {
+    browsing: [
+      'Tell me a craving, category, or dish number to continue.',
+      'Pick a dish name or ask to search restaurants in your city.',
+      'Share your preferred cuisine or budget (for example, "veg under ₹250").',
+    ],
+    cart: [
+      'Reply **"add more"**, **"no <item>"**, or **"checkout"**.',
+      'Say **"view cart"** to review items, or **"preview cart"** to proceed.',
+      'You can remove any item by name (`no <dish>`) or add another dish.',
+    ],
+    confirm: [
+      'Reply **"yes"** to proceed to payment or **"no"** to keep editing your cart.',
+      'Confirm with **"yes"** to lock in this cart, or say **"no <item>"** to edit.',
+      'Say **"yes"** to choose a payment method, or **"no"** to return to cart editing.',
+    ],
+    payment: [
+      'Choose **UPI**, **COD**, **Card**, or **Pluxee** to place your order.',
+      'Tap or type **COD**, **UPI**, **Card**, or **Pluxee** when ready.',
+      'Pick one payment option (**UPI**, **COD**, **Card**, or **Pluxee**) or reply **"no"** to cancel.',
+    ],
+    placed: [
+      'Say **"track"** to view live status or start a new craving anytime.',
+      'Ask **"track order"** for live updates or add new dishes anytime.',
+      'You can say **"track"** for delivery progress or browse a new meal.',
+    ],
+    tracking: [
+      'Say **"cancel"** while preparing, or tell me another craving.',
+      'Ask for an updated status anytime or start a fresh order.',
+      'Want something else? Tell me your next craving or **"track"** again later.',
+    ],
   };
   const stage = state.stage ?? 'browsing';
-  return `${next}\n\n*(Current step: **${stage}** — ${stageHint[stage]})*`;
+  const variants = stageHints[stage];
+  const hint = variants[recent.length % variants.length];
+  return `${baseOf(next)}\n\n*(Current step: **${stage}** — ${hint})*`;
 }
 
 export interface StoredChatMessage {
@@ -147,6 +179,7 @@ export interface ChatSessionState {
   dislikedDishIds?: string[];
   dislikedDishNames?: string[];
   lastAssistantReply?: string | null;
+  recentReplies?: string[];
   pendingMixedAdd?: {
     dishId: string;
     dishName: string;
@@ -350,14 +383,39 @@ function extractMentionedAllergens(text: string): string[] {
   return [...new Set(found)];
 }
 
-function findCartItemMentionedForRemoval(text: string, items: CartSummary['items']): CartSummary['items'][number] | null {
-  const lower = text.trim().toLowerCase();
+function extractRemovalTarget(text: string): string {
+  const lower = text
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:please|pls|can you|could you|hey genie|twiggy)\s+/i, '')
+    .replace(/\bfrom\s+(?:the\s+|my\s+)?cart\b/i, '')
+    .replace(/\s+(?:please|pls|only|hatao|hatado|nikalo|mat karo|nahi chahiye)[.!?]*$/i, '')
+    .trim();
+
   const removeMatch = lower.match(
-    /^(?:no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include))\s+(?:the\s+|my\s+|this\s+|that\s+)?(.+?)(?:\s+(?:please|pls|hatao|hatado|nikalo|mat\s+karo))?[.!?]*$/i,
+    /^(?:i\s+)?(?:no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|need|add|include)|do\s+not\s+(?:want|need|add|include))\s+(?:the\s+|my\s+|this\s+|that\s+)?(.+?)[.!?]*$/i,
+  );
+  const midRemoveMatch = lower.match(
+    /\b(?:remove|delete|drop|skip|cancel|don'?t\s+(?:want|need|add|include))\s+(?:the\s+|my\s+|this\s+|that\s+)?([a-z0-9\s#-]{2,50})$/i,
   );
   const hindRemoveMatch = lower.match(/^(.+?)\s+(?:hatao|hatado|nikalo|mat\s+daalo|nahi\s+chahiye)[.!?]*$/i);
-  const targetRaw = (removeMatch?.[1] ?? hindRemoveMatch?.[1] ?? '').trim();
-  if (!targetRaw || targetRaw.length < 3) return null;
+  return (removeMatch?.[1] ?? midRemoveMatch?.[1] ?? hindRemoveMatch?.[1] ?? '').trim();
+}
+
+function findCartItemMentionedForRemoval(text: string, items: CartSummary['items']): CartSummary['items'][number] | null {
+  const targetRaw = extractRemovalTarget(text);
+  if (!targetRaw || targetRaw.length < 1) return null;
+
+  // Support index removal ("remove 1", "no #2", "remove first", "remove last")
+  const indexMatch = targetRaw.match(/^#?(\d{1,2})$/);
+  if (indexMatch) {
+    const idx = Number(indexMatch[1]) - 1;
+    return items[idx] ?? null;
+  }
+  if (targetRaw === 'first') return items[0] ?? null;
+  if (targetRaw === 'second') return items[1] ?? null;
+  if (targetRaw === 'last') return items[items.length - 1] ?? null;
+  if (targetRaw.length < 3) return null;
 
   // Don't hijack allergen phrases ("no peanuts", "no dairy", etc.) unless a dish name literally matches
   const stopTokens = new Set(['the', 'my', 'a', 'an', 'item', 'dish', 'order', 'confirmation', 'thanks', 'thank', 'you', 'please']);
@@ -370,16 +428,19 @@ function findCartItemMentionedForRemoval(text: string, items: CartSummary['items
   let best: { item: CartSummary['items'][number]; score: number } | null = null;
   for (const item of items) {
     const nameLower = item.name.toLowerCase();
+    const baseNameLower = stripSizeSuffix(item.name).toLowerCase();
     let score = 0;
-    if (nameLower === targetRaw) score = 100;
-    else if (nameLower.includes(targetRaw)) score = 60 + targetRaw.length;
+    if (nameLower === targetRaw || baseNameLower === targetRaw) score = 100;
+    else if (baseNameLower.includes(targetRaw)) score = 70 + Math.min(20, targetRaw.length);
     else {
-      const nameTokens = nameLower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+      const nameTokens = baseNameLower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
       const overlap = targetTokens.filter((t) => nameTokens.some((nt) => nt === t || nt.includes(t) || t.includes(nt)));
       if (overlap.length > 0 && overlap.length === targetTokens.length) {
-        score = 40 + overlap.length * 10;
+        const specificity = overlap.length / Math.max(1, nameTokens.length);
+        score = 40 + overlap.length * 12 + Math.round(specificity * 15);
       } else if (overlap.length >= 2) {
-        score = 20 + overlap.length * 8;
+        const specificity = overlap.length / Math.max(1, nameTokens.length);
+        score = 22 + overlap.length * 8 + Math.round(specificity * 10);
       }
     }
     if (score > 0 && (!best || score > best.score)) {
@@ -715,6 +776,20 @@ async function runDeterministicPlanner(
         return previewAndAskPlace(
           `Removed **${matchedItem.name}** (won't suggest it again this session) and kept everything else.\n\n${formatCartSnapshot(nextCart)}`,
         );
+      }
+      // Explicit removal of a dish that is NOT in the cart -> stay honest instead of ordering it!
+      if (/^(?:remove|delete|drop)\s+/i.test(lower)) {
+        const missed = extractRemovalTarget(lower);
+        if (missed && !/\b(peanut|dairy|gluten|soy|egg|shellfish|nut)\b/.test(missed)) {
+          return {
+            reply: `I couldn't find **${missed}** in your cart right now:\n${formatCartSnapshot(currentCart)}\n\nSay **"no <exact dish name>"** to remove one of those items.`,
+            toolTraces,
+            preview: null,
+            order: null,
+            askedClarifyingQuestion: true,
+            highValueGate: false,
+          };
+        }
       }
     }
   }
@@ -1969,9 +2044,10 @@ export async function runGenieTurn(
     await mcp.close();
   }
 
-  // Rule 7: Never emit the exact same reply verbatim twice in a row
+  // Rule 7: Never emit the exact same reply verbatim twice in a row (nor ping-pong recent replies)
   reply = ensureNonRepeatedReply(reply, session.state);
   session.state.lastAssistantReply = reply;
+  session.state.recentReplies = [...(session.state.recentReplies ?? []), reply].slice(-6);
 
   // Stream the reply in smooth word chunks for SSE UX
   const chunks = reply.match(/\S+\s*/g) ?? [reply];
