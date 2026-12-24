@@ -17,7 +17,7 @@ import {
 import { getCart, getUserPreferencesSummary, listUserOrders, recordOrderDemoPayment } from '../services/commerce.js';
 import { callLlmStep, resolveActiveLlm, type LlmMessage } from './llm.js';
 import { TwiggyMcpClientSession } from './mcpClient.js';
-import { findMatchingDishesInDb, parseFoodIntent } from './queryMatcher.js';
+import { findMatchingDishesInDb, normalizeUserText, parseFoodIntent } from './queryMatcher.js';
 import {
   ANYTHING_ELSE_ACTIONS,
   buildSavedOptionsFromDishes,
@@ -474,6 +474,33 @@ function isPlainNegativeReply(text: string): boolean {
   );
 }
 
+function detectReplyLanguage(userMessage: string, explicitLang = 'en'): string {
+  if (/[\u0C80-\u0CFF]/.test(userMessage)) return 'kn';
+  if (/[\u0C00-\u0C7F]/.test(userMessage)) return 'te';
+  if (/[\u0B80-\u0BFF]/.test(userMessage)) return 'ta';
+  if (/[\u0900-\u097F]/.test(userMessage)) {
+    if (/(मला|पाहिजे|द्या|दाखवा|आहे|नाही|काढा|बिर्याणी|तिखट|आत|दोन|जेवण)/.test(userMessage)) {
+      return 'mr';
+    }
+    return 'hi';
+  }
+  if (explicitLang && explicitLang !== 'en') return explicitLang;
+  if (/\b(mujhe|chahiye|bhejo|mangwao|kardo|dikhao|teekha|meetha|nahi|haan|kitna|kahan)\b/i.test(userMessage)) {
+    return 'hinglish';
+  }
+  return 'en';
+}
+
+const MULTILINGUAL_PREFIX: Record<string, string> = {
+  hi: '👍 समझा — ',
+  mr: '👍 समजलं — ',
+  kn: '👍 ಅರ್ಥವಾಯಿತು — ',
+  te: '👍 అర్థమైంది — ',
+  ta: '👍 புரிந்தது — ',
+  hinglish: '',
+  en: '',
+};
+
 async function runDeterministicPlanner(
   mcp: TwiggyMcpClientSession,
   user: UserProfile,
@@ -481,6 +508,7 @@ async function runDeterministicPlanner(
   state: ChatSessionState,
   db: DatabaseSync,
   emit: (event: GenieStreamEvent) => void,
+  language = 'en',
 ): Promise<{
   reply: string;
   toolTraces: ToolTraceEvent[];
@@ -604,6 +632,9 @@ async function runDeterministicPlanner(
   };
 
   const lower = userMessage.trim().toLowerCase();
+  const normInput = normalizeUserText(userMessage);
+  const langPrefix = MULTILINGUAL_PREFIX[language] ?? '';
+  void langPrefix;
 
   // 000. Resolve pending "Did you mean ...?" fuzzy confirmation FIRST
   if (state.pendingFuzzyChoice) {
@@ -767,11 +798,15 @@ async function runDeterministicPlanner(
     recordLike(state, likePhrase[1].trim());
   }
 
-  // 0a. Handle "no <dish name>" / "remove <dish name>" WITHOUT touching other cart items or resetting chat
-  if (/\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower)) {
+  // 0a. Handle "no <dish name>" / "remove <dish name>" (English + Hindi/Marathi/Kannada/Telugu/Tamil/Hinglish)
+  if (
+    /\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower) ||
+    /\bremove\b/i.test(normInput)
+  ) {
     const currentCart = getCart(db, user);
     if (currentCart.items.length > 0) {
-      const matchedItem = findCartItemMentionedForRemoval(lower, currentCart.items);
+      const removalInput = /\bremove\b/i.test(normInput) ? normInput : lower;
+      const matchedItem = findCartItemMentionedForRemoval(removalInput, currentCart.items);
       if (matchedItem) {
         await call('add_to_cart', { dish_id: matchedItem.dishId, quantity: 0, mode: 'set' });
         recordDislike(state, matchedItem.dishId, matchedItem.name);
@@ -828,8 +863,11 @@ async function runDeterministicPlanner(
     };
   }
 
-  // 1. Handle cancellation of active order
-  if (/\bcancel\b/.test(lower) && (state.lastOrderId || /\bord_[a-z0-9]+\b/i.test(userMessage))) {
+  // 1. Handle cancellation of active order (English + localized)
+  if (
+    (/\bcancel\b/.test(lower) || /\bcancel order\b/.test(normInput)) &&
+    (state.lastOrderId || /\bord_[a-z0-9]+\b/i.test(userMessage))
+  ) {
     const idMatch = userMessage.match(/\b(ORD_[A-Z0-9]+)\b/i);
     const targetId = idMatch?.[1] ?? state.lastOrderId;
     if (targetId) {
@@ -858,8 +896,8 @@ async function runDeterministicPlanner(
     }
   }
 
-  // 2. Track ONLY after a real order ID exists!
-  if (/\b(track|status|where is my order|kahan hai)\b/.test(lower)) {
+  // 2. Track ONLY after a real order ID exists! (English + localized)
+  if (/\b(track|status|where is my order|kahan hai)\b/.test(lower) || /\btrack order\b/.test(normInput)) {
     const idMatch = userMessage.match(/\b(ORD_[A-Z0-9]+)\b/i);
     const targetId = idMatch?.[1] ?? state.lastOrderId;
     if (!targetId) {
@@ -1036,8 +1074,11 @@ async function runDeterministicPlanner(
     }
   }
 
-  // 4. Multi-turn: "make it two" / "do kar do" / "change quantity"
-  if (/\b(make it|change to|set quantity|kar do|do kar do)\b/.test(lower) && !/\b(spicy|mild|less|biryani|dosa|paneer|chicken)\b/.test(lower)) {
+  // 4. Multi-turn: "make it two" / "do kar do" / "दो कर दो" / "दोन करा" / "ಎರಡು ಮಾಡಿ"
+  if (
+    (/\b(make it|change to|set quantity|kar do|do kar do)\b/.test(lower) || /\bmake it\b/.test(normInput)) &&
+    !/\b(spicy|mild|less|biryani|dosa|paneer|chicken)\b/.test(normInput)
+  ) {
     const cartRes = await call('view_cart', {});
     const cartData = (cartRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
     if (!cartData || cartData.items.length === 0) {
@@ -1051,7 +1092,7 @@ async function runDeterministicPlanner(
         highValueGate,
       };
     }
-    const qty = extractQuantityFromText(lower);
+    const qty = extractQuantityFromText(normInput);
     const targetItem = cartData.items[cartData.items.length - 1];
     await call('add_to_cart', { dish_id: targetItem.dishId, quantity: qty, mode: 'set' });
     state.highValueConfirmedCartHash = null; // Cart changed -> require fresh >₹2,000 confirmation!
@@ -1060,15 +1101,16 @@ async function runDeterministicPlanner(
     return previewAndAskPlace(`Updated **${targetItem.name}** to **×${qty}**.\n\n${formatCartSnapshot(updatedCart)}`);
   }
 
-  // 5. Multi-turn: "swap <item> for something less spicy"
-  if (/\b(swap|replace|instead|change|less spicy|kam teekha)\b/.test(lower)) {
+  // 5. Multi-turn: "swap <item> for something less spicy" / "बदलो" / "कम तीखा"
+  if (/\b(swap|replace|instead|change|less spicy|kam teekha)\b/.test(lower) || /\b(swap|less spicy)\b/.test(normInput)) {
     const cartRes = await call('view_cart', {});
     const cartData = (cartRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
     if (cartData && cartData.items.length > 0) {
-      const target = cartData.items.find((i) => lower.includes(i.name.toLowerCase().split(' ')[0])) ?? cartData.items[0];
-      const maxSpice = /\b(less spicy|mild|not spicy|kam teekha)\b/.test(lower)
-        ? Math.max(1, target.spiceLevel - 1)
-        : undefined;
+      const target = cartData.items.find((i) => normInput.includes(i.name.toLowerCase().split(' ')[0])) ?? cartData.items[0];
+      const maxSpice =
+        /\b(less spicy|mild|not spicy|kam teekha|light)\b/.test(normInput)
+          ? Math.max(1, target.spiceLevel - 1)
+          : undefined;
       const menuRes = await call('get_menu', {
         restaurant_id: target.restaurantId,
         safe_only: true,
@@ -1893,6 +1935,7 @@ export async function runGenieTurn(
   let askedClarifyingQuestion = false;
   let highValueGate = false;
 
+  const detectedLang = detectReplyLanguage(params.message, params.language ?? 'en');
   try {
     await mcp.connect();
 
@@ -1908,7 +1951,7 @@ export async function runGenieTurn(
         const conversation: LlmMessage[] = [
           {
             role: 'system',
-            content: buildSystemPrompt(params.user, session.state, usualSummary, params.language ?? 'en', cartNowSnap),
+            content: buildSystemPrompt(params.user, session.state, usualSummary, detectedLang, cartNowSnap),
           },
           ...session.messages.slice(-20).map((m) => ({
             role: m.role as 'user' | 'assistant',
@@ -2075,7 +2118,7 @@ export async function runGenieTurn(
         // Gracefully degrade to deterministic MCP planner if live LLM call fails
         providerUsed = 'fallback';
         modelUsed = 'twiggy-deterministic-planner-v1';
-        const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit);
+        const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, detectedLang);
         reply = fallbackRes.reply;
         toolTraces = [...toolTraces, ...fallbackRes.toolTraces];
         preview = fallbackRes.preview;
@@ -2088,8 +2131,9 @@ export async function runGenieTurn(
         highValueGate = fallbackRes.highValueGate;
       }
     } else {
-      const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit);
-      reply = fallbackRes.reply;
+      const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, detectedLang);
+      const prefix = MULTILINGUAL_PREFIX[detectedLang] ?? '';
+      reply = prefix && fallbackRes.reply ? `${prefix}${fallbackRes.reply}` : fallbackRes.reply;
       toolTraces = fallbackRes.toolTraces;
       preview = fallbackRes.preview;
       order = fallbackRes.order;

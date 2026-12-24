@@ -1295,3 +1295,70 @@ test('Task 5: Track order is blocked before placing and works only after an orde
   assert.equal(trackAfter.meta.stage, 'tracking');
   assert.match(trackAfter.reply, /ACCEPTED/);
 });
+
+test('Multilingual natural sentences: Hinglish, Hindi, Marathi, Kannada, Telugu & Tamil direct add, budget, cart & track work', async () => {
+  const tok = (await (
+    await fetch(`${baseUrl}/api/eval/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 600 }),
+    })
+  ).json()) as { token: string };
+
+  // Hinglish: "mujhe 1 masala dosa bhejo" -> adds 1 Masala Dosa immediately
+  const hRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok.token}` },
+      body: JSON.stringify({ message: 'mujhe 1 masala dosa bhejo', stream: false }),
+    })
+  ).json()) as { sessionId: string; reply: string; cart: { itemCount: number; items: Array<{ name: string }> } };
+  assert.equal(hRes.cart.itemCount, 1);
+  assert.match(hRes.cart.items[0].name, /masala dosa/i);
+
+  // Hindi: "कार्ट दिखाओ" -> shows cart, and "ऑर्डर कहाँ है" before placing -> refuses cleanly
+  const hiCart = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok.token}` },
+      body: JSON.stringify({ message: 'कार्ट दिखाओ', sessionId: hRes.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string };
+  assert.match(hiCart.reply, /समझा/);
+  assert.match(hiCart.reply, /Masala Dosa/i);
+
+  const hiTrack = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok.token}` },
+      body: JSON.stringify({ message: 'ऑर्डर कहाँ है', sessionId: hRes.sessionId, stream: false }),
+    })
+  ).json()) as { reply: string; order: unknown };
+  assert.equal(hiTrack.order, null);
+  assert.match(hiTrack.reply, /don't have a placed order/i);
+
+  // Kannada, Telugu, Tamil direct single-item add requests on fresh sessions
+  for (const [prompt, prefix] of [
+    ['ನನಗೆ ಒಂದು ಮಸಾಲೆ ದೋಸೆ ಕೊಡಿ', /ಅರ್ಥವಾಯಿತು/],
+    ['నాకు ఒక మసాలా దోస కావాలి', /అర్థమైంది/],
+    ['எனக்கு ஒரு மசாலா தோசை வேண்டும்', /புரிந்தது/],
+  ] as Array<[string, RegExp]>) {
+    const freshTok = (await (
+      await fetch(`${baseUrl}/api/eval/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 600 }),
+      })
+    ).json()) as { token: string };
+    const r = (await (
+      await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${freshTok.token}` },
+        body: JSON.stringify({ message: prompt, stream: false }),
+      })
+    ).json()) as { reply: string; cart: { itemCount: number; items: Array<{ name: string }> } };
+    assert.equal(r.cart.itemCount, 1, `Expected 1 item added for prompt: ${prompt}`);
+    assert.match(r.cart.items[0].name, /masala dosa/i);
+    assert.match(r.reply, prefix);
+  }
+});
