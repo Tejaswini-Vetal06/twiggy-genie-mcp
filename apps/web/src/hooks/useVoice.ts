@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LANGUAGES, type AppLanguage } from '../i18n';
 
 interface SpeechRecEvent {
   resultIndex?: number;
@@ -26,15 +27,15 @@ function describeSpeechError(code: string | undefined, lang: string): string {
   switch (code) {
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'Microphone permission denied (error: not-allowed). Click the lock icon in Chrome address bar → Allow Microphone.';
+      return 'Microphone permission denied (error: not-allowed). Click the lock icon in your browser address bar → Allow Microphone.';
     case 'no-speech':
       return 'No speech detected (error: no-speech). Tap the mic and speak clearly.';
     case 'audio-capture':
       return 'No microphone found (error: audio-capture). Check that your mic is connected and enabled.';
     case 'network':
-      return 'Speech service network error (error: network). Check your internet connection or try Chrome.';
+      return 'Speech service network error (error: network). Check your internet connection or try Google Chrome.';
     case 'language-not-supported':
-      return `Voice language "${lang}" is not supported by this browser (error: language-not-supported). Try English (en-IN) or Hindi (hi-IN).`;
+      return `Voice recognition language "${lang}" is not supported by this browser engine (error: language-not-supported). Try Google Chrome or Edge.`;
     case 'aborted':
       return 'Listening stopped.';
     default:
@@ -42,28 +43,132 @@ function describeSpeechError(code: string | undefined, lang: string): string {
   }
 }
 
-export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
+export function inferSpeechLangFromText(text: string, defaultSpeechLang: string): string {
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0900-\u097F]/.test(text)) {
+    // Distinguish Marathi vs Hindi Devanagari markers
+    if (/(आहे|तुम्हाला|तुमच्या|पाहिजे|आवडेल|नक्की|माझी|पदार्थ|जेवण|शेंगदाणे|काढ)/.test(text)) {
+      return 'mr-IN';
+    }
+    return 'hi-IN';
+  }
+  return defaultSpeechLang;
+}
+
+function stripMarkdownForSpeech(text: string): string {
+  return text
+    .replace(/\*\*/g, '')
+    .replace(/[*_`#~>]/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/₹\s*([\d,]+)/g, '$1 rupees ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 420);
+}
+
+export function useVoice(
+  onTranscript: (text: string, meta: { speechLang: string; editBeforeSend: boolean }) => void,
+  langCode: AppLanguage = 'en',
+) {
+  const langCfg = LANGUAGES[langCode] ?? LANGUAGES.en;
+  const speechLang = langCfg.speechLang;
+
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [ttsEnabled, setTtsEnabledState] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [ttsEnabled, setTtsEnabledState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('twiggy_tts_enabled') === '1';
+  });
+  const [editBeforeSend, setEditBeforeSendState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('twiggy_voice_edit_first') === '1';
+  });
+  const [lastTranscript, setLastTranscript] = useState('');
   const [interimText, setInterimText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+
   const recRef = useRef<SpeechRecLike | null>(null);
   const userStoppedRef = useRef(false);
 
   const w = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : {};
   const SpeechCtor = (w.SpeechRecognition ?? w.webkitSpeechRecognition) as (new () => SpeechRecLike) | undefined;
   const supported = Boolean(SpeechCtor);
+  const ttsApiSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  useEffect(() => {
+    if (!ttsApiSupported) return;
+    const loadVoices = () => {
+      try {
+        const list = window.speechSynthesis.getVoices() ?? [];
+        setVoices(list);
+      } catch {
+        setVoices([]);
+      }
+    };
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    return () => {
+      if (window.speechSynthesis.onvoiceschanged === loadVoices) {
+        window.speechSynthesis.onvoiceschanged = null;
+      }
+    };
+  }, [ttsApiSupported]);
+
+  const pickBestVoice = useCallback(
+    (targetBcp47: string, fallbackList: string[] = ['en-IN']): { voice: SpeechSynthesisVoice | null; exact: boolean } => {
+      if (!voices.length) return { voice: null, exact: false };
+      const targetLower = targetBcp47.toLowerCase();
+      const targetPrefix = targetLower.split('-')[0];
+
+      const exactMatch =
+        voices.find((v) => v.lang.toLowerCase() === targetLower) ??
+        voices.find((v) => v.lang.toLowerCase().replace('_', '-').startsWith(`${targetPrefix}-`));
+      if (exactMatch) {
+        return { voice: exactMatch, exact: true };
+      }
+
+      for (const fb of fallbackList) {
+        const fbLower = fb.toLowerCase();
+        const fbPrefix = fbLower.split('-')[0];
+        const fbVoice =
+          voices.find((v) => v.lang.toLowerCase() === fbLower) ??
+          voices.find((v) => v.lang.toLowerCase().replace('_', '-').startsWith(`${fbPrefix}-`));
+        if (fbVoice) {
+          return { voice: fbVoice, exact: false };
+        }
+      }
+
+      return { voice: voices[0] ?? null, exact: false };
+    },
+    [voices],
+  );
+
+  const voiceCapability = useMemo(() => {
+    const picked = pickBestVoice(speechLang, langCfg.ttsFallbackLangs);
+    return {
+      sttSupported: supported,
+      ttsSupported: ttsApiSupported,
+      hasExactTtsVoice: picked.exact,
+      matchedVoiceName: picked.voice?.name ?? null,
+      matchedVoiceLang: picked.voice?.lang ?? null,
+      totalSystemVoices: voices.length,
+    };
+  }, [pickBestVoice, speechLang, langCfg.ttsFallbackLangs, supported, ttsApiSupported, voices.length]);
 
   const stopSpeaking = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
       } catch {
-        // Ignore synthesis cancel error
+        // Ignore cancel error
       }
     }
     setSpeaking(false);
+    setSpeakingMessageId(null);
   }, []);
 
   const stopListening = useCallback(() => {
@@ -98,6 +203,9 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
     (next: boolean | ((prev: boolean) => boolean)) => {
       setTtsEnabledState((prev) => {
         const value = typeof next === 'function' ? next(prev) : next;
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('twiggy_tts_enabled', value ? '1' : '0');
+        }
         if (!value) stopSpeaking();
         return value;
       });
@@ -105,10 +213,17 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
     [stopSpeaking],
   );
 
+  const setEditBeforeSend = useCallback((next: boolean) => {
+    setEditBeforeSendState(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('twiggy_voice_edit_first', next ? '1' : '0');
+    }
+  }, []);
+
   const clearError = useCallback(() => setError(null), []);
+  const clearLastTranscript = useCallback(() => setLastTranscript(''), []);
 
   const toggleListening = useCallback(async () => {
-    // Second tap stops BOTH listening and speaking immediately
     if (listening || speaking) {
       stopAll();
       return;
@@ -116,25 +231,29 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
 
     setError(null);
     if (!SpeechCtor) {
-      setError('Web Speech API is not supported in this browser. Please use Google Chrome or Edge.');
+      setError('Web Speech API is not supported in this browser. Please use Google Chrome or Microsoft Edge.');
       return;
     }
 
-    if (typeof window !== 'undefined' && !window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    if (
+      typeof window !== 'undefined' &&
+      !window.isSecureContext &&
+      location.hostname !== 'localhost' &&
+      location.hostname !== '127.0.0.1'
+    ) {
       setError('Microphone requires HTTPS or http://localhost.');
       return;
     }
 
     stopSpeaking();
 
-    // Explicit permission preflight so Chrome surfaces exact mic errors immediately
     if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
       } catch (permErr) {
         const name = permErr instanceof Error ? permErr.name : 'PermissionError';
-        setError(`Microphone access failed (${name}). Allow microphone access in Chrome settings and retry.`);
+        setError(`Microphone access failed (${name}). Allow microphone access in browser settings and retry.`);
         return;
       }
     }
@@ -142,7 +261,7 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
     try {
       userStoppedRef.current = false;
       const rec = new SpeechCtor();
-      rec.lang = lang;
+      rec.lang = speechLang;
       rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
@@ -165,15 +284,17 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
         }
         if (interim) setInterimText(interim.trim());
         if (finalTranscript.trim()) {
+          const cleaned = finalTranscript.trim();
           setInterimText('');
-          onTranscript(finalTranscript.trim());
+          setLastTranscript(cleaned);
+          onTranscript(cleaned, { speechLang, editBeforeSend });
         }
       };
 
       rec.onerror = (event) => {
         const code = event?.error;
         if (userStoppedRef.current && code === 'aborted') return;
-        setError(describeSpeechError(code, lang));
+        setError(describeSpeechError(code, speechLang));
         recRef.current = null;
         setListening(false);
         setInterimText('');
@@ -193,26 +314,69 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
       recRef.current = null;
       setListening(false);
     }
-  }, [SpeechCtor, lang, listening, speaking, onTranscript, stopAll, stopSpeaking]);
+  }, [SpeechCtor, speechLang, editBeforeSend, listening, speaking, onTranscript, stopAll, stopSpeaking]);
 
-  const speak = useCallback(
-    (text: string) => {
-      if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const speakMessage = useCallback(
+    (messageId: string | null, text: string, forceSpeak = false) => {
+      if ((!ttsEnabled && !forceSpeak) || !ttsApiSupported) return;
+      if (forceSpeak && speaking && speakingMessageId === messageId) {
+        stopSpeaking();
+        return;
+      }
       try {
         window.speechSynthesis.cancel();
-        const plain = text.replace(/\*\*/g, '').replace(/[*_`#]/g, '').replace(/₹/g, 'rupees ').slice(0, 320);
+        const plain = stripMarkdownForSpeech(text);
+        if (!plain) return;
+
+        const targetSpeechLang = inferSpeechLangFromText(plain, speechLang);
+        const picked = pickBestVoice(targetSpeechLang, langCfg.ttsFallbackLangs);
+
+        // If text is in a non-Latin Indic script and the OS has no matching voice for that script,
+        // avoid feeding unreadable Devanagari/Dravidian glyphs to a US-English-only voice silently.
+        const isIndicScript = /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF]/.test(plain);
+        if (isIndicScript && !picked.exact && picked.voice && !picked.voice.lang.toLowerCase().includes('in')) {
+          if (forceSpeak) {
+            setError(
+              `Your OS/browser does not have a "${targetSpeechLang}" speech voice pack installed yet (current voice: ${picked.voice.name}). Install the Windows/Chrome speech pack for ${langCfg.englishName} to hear native pronunciation.`,
+            );
+          }
+          setSpeaking(false);
+          setSpeakingMessageId(null);
+          return;
+        }
+
         const utter = new SpeechSynthesisUtterance(plain);
-        utter.lang = lang;
-        utter.rate = 1.05;
-        utter.onstart = () => setSpeaking(true);
-        utter.onend = () => setSpeaking(false);
-        utter.onerror = () => setSpeaking(false);
+        utter.lang = picked.exact ? targetSpeechLang : picked.voice?.lang || targetSpeechLang;
+        if (picked.voice) {
+          utter.voice = picked.voice;
+        }
+        utter.rate = 1.02;
+        utter.onstart = () => {
+          setSpeaking(true);
+          setSpeakingMessageId(messageId);
+        };
+        utter.onend = () => {
+          setSpeaking(false);
+          setSpeakingMessageId(null);
+        };
+        utter.onerror = () => {
+          setSpeaking(false);
+          setSpeakingMessageId(null);
+        };
         window.speechSynthesis.speak(utter);
       } catch {
         setSpeaking(false);
+        setSpeakingMessageId(null);
       }
     },
-    [ttsEnabled, lang],
+    [ttsEnabled, ttsApiSupported, speaking, speakingMessageId, stopSpeaking, speechLang, pickBestVoice, langCfg],
+  );
+
+  const speak = useCallback(
+    (text: string) => {
+      speakMessage(null, text, false);
+    },
+    [speakMessage],
   );
 
   useEffect(() => {
@@ -223,9 +387,16 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
 
   return {
     supported,
+    speechLang,
+    voiceCapability,
     listening,
     speaking,
+    speakingMessageId,
     interimText,
+    lastTranscript,
+    clearLastTranscript,
+    editBeforeSend,
+    setEditBeforeSend,
     error,
     clearError,
     ttsEnabled,
@@ -234,5 +405,6 @@ export function useVoice(onTranscript: (text: string) => void, lang = 'en-IN') {
     stopAll,
     stopSpeaking,
     speak,
+    speakMessage,
   };
 }

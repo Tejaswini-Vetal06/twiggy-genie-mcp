@@ -3,7 +3,9 @@ import { Clock, Heart, Plus, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState, FoodImage, RatingPill, VegBadge } from '../components/ui';
 import { useCart } from '../context/CartContext';
+import { useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
+import { translateCuisine } from '../i18n';
 import { formatEta, formatInr } from '../utils/format';
 
 export function FavouritesPage() {
@@ -14,42 +16,41 @@ export function FavouritesPage() {
     toggleFavouriteDish,
   } = usePreferences();
   const { addToCart } = useCart();
+  const { uiLanguage, t } = useI18n();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<'all' | 'restaurants' | 'dishes'>('all');
-
   const totalCount = favouriteRestaurants.length + favouriteDishes.length;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">Favourites</h1>
-          <p className="text-xs text-[#777777]">Your saved restaurants and go-to dishes for quick ordering.</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('favourites.title')}</h1>
+          <p className="text-xs text-[#777777]">{t('favourites.subtitle')}</p>
         </div>
         <Button variant="primary" size="sm" onClick={() => navigate('/restaurants')}>
-          Discover More
+          {t('favourites.discoverMore')}
         </Button>
       </div>
 
-      {/* Tabs */}
       <div className="inline-flex rounded-2xl border border-[#F0E3DA] bg-white p-1 text-xs font-bold">
         {(
           [
-            { id: 'all', label: `All (${totalCount})` },
-            { id: 'restaurants', label: `Restaurants (${favouriteRestaurants.length})` },
-            { id: 'dishes', label: `Dishes (${favouriteDishes.length})` },
+            { id: 'all', label: `${t('common.all')} (${totalCount})` },
+            { id: 'restaurants', label: t('favourites.tabRestaurants', { count: favouriteRestaurants.length }) },
+            { id: 'dishes', label: t('favourites.tabDishes', { count: favouriteDishes.length }) },
           ] as const
-        ).map((t) => (
+        ).map((tabOpt) => (
           <button
-            key={t.id}
+            key={tabOpt.id}
             type="button"
-            onClick={() => setTab(t.id)}
+            onClick={() => setTab(tabOpt.id)}
             className={`rounded-xl px-4 py-2 transition ${
-              tab === t.id ? 'bg-[#FF6B2C] text-white' : 'text-[#777777] hover:text-[#242424]'
+              tab === tabOpt.id ? 'bg-[#FF6B2C] text-white' : 'text-[#777777] hover:text-[#242424]'
             }`}
           >
-            {t.label}
+            {tabOpt.label}
           </button>
         ))}
       </div>
@@ -57,21 +58,20 @@ export function FavouritesPage() {
       {totalCount === 0 ? (
         <EmptyState
           mood="waving"
-          title="No favourites saved yet"
-          description="Tap the heart icon on any restaurant or dish while browsing to bookmark it here."
+          title={t('favourites.emptyTitle')}
+          description={t('favourites.emptyDesc')}
           action={
             <Button variant="primary" onClick={() => navigate('/restaurants')}>
-              Explore Restaurants
+              {t('nav.restaurants')}
             </Button>
           }
         />
       ) : (
         <div className="space-y-8">
-          {/* Favourite Restaurants */}
           {(tab === 'all' || tab === 'restaurants') && favouriteRestaurants.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-base font-extrabold text-[#242424]">
-                Favourite Restaurants ({favouriteRestaurants.length})
+                {t('favourites.favRestaurants', { count: favouriteRestaurants.length })}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {favouriteRestaurants.map((rest) => (
@@ -86,7 +86,7 @@ export function FavouritesPage() {
                         />
                         {!rest.isOpen && (
                           <div className="absolute left-3 top-3">
-                            <Badge tone="error">Closed</Badge>
+                            <Badge tone="error">{t('common.closed')}</Badge>
                           </div>
                         )}
                       </div>
@@ -95,7 +95,7 @@ export function FavouritesPage() {
                           <div className="min-w-0">
                             <h3 className="truncate text-sm font-extrabold text-[#242424]">{rest.name}</h3>
                             <p className="text-xs text-[#777777]">
-                              {rest.cuisine} · {rest.city}
+                              {translateCuisine(uiLanguage, rest.cuisine)} · {rest.city}
                             </p>
                           </div>
                           <RatingPill rating={rest.rating} />
@@ -114,7 +114,7 @@ export function FavouritesPage() {
                         to={`/restaurants/${rest.id}`}
                         className="text-xs font-extrabold text-[#FF6B2C] hover:underline"
                       >
-                        View Menu
+                        {t('favourites.viewMenu')}
                       </Link>
                       <button
                         type="button"
@@ -122,7 +122,7 @@ export function FavouritesPage() {
                         className="inline-flex items-center gap-1 text-xs font-bold text-[#777777] hover:text-[#E5484D]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Remove
+                        {t('common.remove')}
                       </button>
                     </div>
                   </Card>
@@ -131,11 +131,10 @@ export function FavouritesPage() {
             </section>
           )}
 
-          {/* Favourite Food Items */}
           {(tab === 'all' || tab === 'dishes') && favouriteDishes.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-base font-extrabold text-[#242424]">
-                Favourite Food Items ({favouriteDishes.length})
+                {t('favourites.favDishes', { count: favouriteDishes.length })}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {favouriteDishes.map((dish) => (
@@ -166,7 +165,9 @@ export function FavouritesPage() {
                         <p className="truncate text-xs text-[#777777]">{dish.restaurantName}</p>
                         <div className="mt-2 flex items-center justify-between">
                           <span className="text-sm font-extrabold text-[#242424]">{formatInr(dish.price)}</span>
-                          <span className="text-[11px] text-[#777777]">~{dish.etaMinutes} min</span>
+                          <span className="text-[11px] text-[#777777]">
+                            ~{dish.etaMinutes} {t('common.min')}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -178,7 +179,7 @@ export function FavouritesPage() {
                         className="inline-flex items-center gap-1 text-xs font-bold text-[#777777] hover:text-[#E5484D]"
                       >
                         <Heart className="h-3.5 w-3.5 fill-[#FF6B2C] text-[#FF6B2C]" />
-                        Remove
+                        {t('common.remove')}
                       </button>
 
                       <Button
@@ -187,7 +188,7 @@ export function FavouritesPage() {
                         leftIcon={<Plus className="h-3.5 w-3.5" />}
                         onClick={() => void addToCart(dish.id, 1)}
                       >
-                        Add to Cart
+                        {t('common.addToCart')}
                       </Button>
                     </div>
                   </Card>

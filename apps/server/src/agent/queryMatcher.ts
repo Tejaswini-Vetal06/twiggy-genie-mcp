@@ -547,9 +547,11 @@ const NON_FOOD_STOPWORDS = new Set([
   'veg', 'vegetarian', 'jain', 'nonveg', 'spicy', 'light', 'mild', 'hot', 'creamy', 'crispy', 'comfort',
   'bengaluru', 'bangalore', 'mumbai', 'bombay', 'delhi', 'hyderabad', 'pune', 'chennai', 'madras',
   'ok', 'okay', 'yes', 'yeah', 'yep', 'haan', 'sure', 'help', 'idk', 'whatever', 'they', 'surprise', 'hungry', 'bhook',
-  'mujhe', 'mera', 'meri', 'mere', 'aaj', 'abhi', 'kya', 'kaun', 'koi', 'wala', 'wali', 'batao', 'sujhao',
+  'mujhe', 'mera', 'meri', 'mere', 'aaj', 'abhi', 'kya', 'kaun', 'koi', 'wala', 'wali', 'wale', 'batao', 'bata', 'bataiye', 'sujhao',
   'de', 'dedo', 'pe', 'par', 'tak', 'kitna', 'kitne', 'kahan', 'liye', 'saath', 'track', 'cancel', 'swap', 'make',
   'actually', 'basically', 'honestly', 'really', 'simply', 'maybe', 'probably', 'very', 'too', 'much', 'rather', 'cold', 'warm',
+  'hone', 'hona', 'honi', 'mein', 'andar', 'achha', 'bina', 'toh', 'nako', 'naahi', 'nahin', 'hain', 'hogi', 'hoga',
+  'kar', 'karna', 'karni', 'karne', 'mann', 'khaane', 'khane', 'moongphali', 'shengdane', 'illa', 'ledu', 'illai',
 ]);
 
 function extractResidualFoodTokens(normText: string): string[] {

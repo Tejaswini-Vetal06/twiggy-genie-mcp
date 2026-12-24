@@ -19,28 +19,18 @@ import { api } from '../api';
 import { Badge, Button, Card, EmptyState, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { useChat } from '../context/ChatContext';
+import { useChat, useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
-import { formatInr } from '../utils/format';
+import { translateAddressLabel } from '../i18n';
 import type { OrderView, PaymentMethod, SavedAddress } from '../types';
-
-const PAYMENT_OPTIONS: Array<{
-  id: PaymentMethod;
-  label: string;
-  subtitle: string;
-  icon: React.ReactNode;
-}> = [
-  { id: 'UPI', label: 'UPI (Demo)', subtitle: 'Upload screenshot · Unverified demo', icon: <Smartphone className="h-4 w-4" /> },
-  { id: 'COD', label: 'Cash on Delivery', subtitle: 'Pay cash/UPI at doorstep', icon: <Banknote className="h-4 w-4" /> },
-  { id: 'CARD', label: 'Credit / Debit Card', subtitle: 'Demo card checkout · No real card data', icon: <CreditCard className="h-4 w-4" /> },
-  { id: 'PLUXEE', label: 'Pluxee Meal Card', subtitle: 'Demo corporate meal wallet', icon: <Utensils className="h-4 w-4" /> },
-];
+import { formatInr } from '../utils/format';
 
 export function CheckoutPage() {
   const { user, updateProfile } = useAuth();
   const { cart, refreshCart } = useCart();
   const { refreshOrdersAndSuggestions, trackOrderId } = useChat();
+  const { uiLanguage, t } = useI18n();
   const { savedAddresses, addSavedAddress, phone } = usePreferences();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -49,7 +39,6 @@ export function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>(defaultAddr?.id ?? '');
   const [addressModalOpen, setAddressModalOpen] = useState(false);
 
-  // Add new address form state
   const [newLabel, setNewLabel] = useState<'Home' | 'Work' | 'Other'>('Home');
   const [newFullAddress, setNewFullAddress] = useState('');
   const [newLandmark, setNewLandmark] = useState('');
@@ -65,14 +54,25 @@ export function CheckoutPage() {
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderView | null>(null);
 
+  const paymentOptions: Array<{
+    id: PaymentMethod;
+    label: string;
+    subtitle: string;
+    icon: React.ReactNode;
+  }> = [
+    { id: 'UPI', label: 'UPI (Demo)', subtitle: t('payment.upiSub'), icon: <Smartphone className="h-4 w-4" /> },
+    { id: 'COD', label: t('payment.codLabel'), subtitle: t('payment.codSub'), icon: <Banknote className="h-4 w-4" /> },
+    { id: 'CARD', label: t('payment.cardLabel'), subtitle: t('payment.cardSub'), icon: <CreditCard className="h-4 w-4" /> },
+    { id: 'PLUXEE', label: t('payment.pluxeeLabel'), subtitle: t('payment.pluxeeSub'), icon: <Utensils className="h-4 w-4" /> },
+  ];
+
   const selectedAddrObj: SavedAddress | undefined =
     savedAddresses.find((a) => a.id === selectedAddressId) ?? defaultAddr;
-  const effectiveAddress =
-    selectedAddrObj
-      ? [selectedAddrObj.fullAddress, selectedAddrObj.landmark ? `Near ${selectedAddrObj.landmark}` : '']
-          .filter(Boolean)
-          .join(', ')
-      : user?.address ?? '';
+  const effectiveAddress = selectedAddrObj
+    ? [selectedAddrObj.fullAddress, selectedAddrObj.landmark ? `Near ${selectedAddrObj.landmark}` : '']
+        .filter(Boolean)
+        .join(', ')
+    : user?.address ?? '';
 
   if (confirmedOrder) {
     return (
@@ -82,43 +82,42 @@ export function CheckoutPage() {
             <CheckCircle2 className="h-9 w-9" />
           </div>
           <div>
-            <Badge tone="success">Order Confirmed</Badge>
-            <h1 className="mt-2 text-2xl font-extrabold text-[#242424]">Thank you for ordering!</h1>
+            <Badge tone="success">{t('checkout.confirmedBadge')}</Badge>
+            <h1 className="mt-2 text-2xl font-extrabold text-[#242424]">{t('checkout.thankYou')}</h1>
             <p className="mt-1 text-xs text-[#777777]">
-              Order <strong className="font-mono text-[#242424]">{confirmedOrder.id}</strong> has been placed with{' '}
-              {confirmedOrder.restaurantNames.join(', ')}.
+              {t('checkout.placedWith', {
+                id: confirmedOrder.id,
+                restaurants: confirmedOrder.restaurantNames.join(', '),
+              })}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-4 text-left text-xs space-y-1.5">
+          <div className="space-y-1.5 rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-4 text-left text-xs">
             <div className="flex justify-between">
               <span className="text-[#777777]">
-                Payment ({confirmedOrder.paymentMethod}
-                {confirmedOrder.paymentStatus === 'UNVERIFIED_DEMO'
-                  ? ' · Unverified (demo)'
-                  : confirmedOrder.paymentStatus === 'DEMO_PAID'
-                    ? ' · Demo'
-                    : ''}
-                )
+                {confirmedOrder.paymentMethod}
+                {confirmedOrder.paymentStatus === 'UNVERIFIED_DEMO' ? ` · ${t('payment.unverifiedDemo')}` : ''}
               </span>
               <span className="font-mono font-extrabold text-[#242424]">{formatInr(confirmedOrder.total)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#777777]">Estimated Arrival</span>
-              <span className="font-bold text-[#FF6B2C]">~{confirmedOrder.estimatedEtaMinutes} mins</span>
+              <span className="text-[#777777]">{t('checkout.estimatedArrival')}</span>
+              <span className="font-bold text-[#FF6B2C]">
+                ~{confirmedOrder.estimatedEtaMinutes} {t('common.mins')}
+              </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="shrink-0 text-[#777777]">Delivering to</span>
+              <span className="shrink-0 text-[#777777]">{t('checkout.deliveringTo')}</span>
               <span className="text-right font-medium text-[#242424]">{confirmedOrder.deliveryAddress}</span>
             </div>
           </div>
 
           <div className="flex flex-wrap justify-center gap-3">
             <Button variant="primary" size="lg" onClick={() => navigate(`/orders/${confirmedOrder.id}`)}>
-              Track Live Order
+              {t('checkout.trackLiveOrder')}
             </Button>
             <Button variant="outline" size="lg" onClick={() => navigate('/home')}>
-              Back to Home
+              {t('checkout.backToHome')}
             </Button>
           </div>
         </Card>
@@ -130,11 +129,11 @@ export function CheckoutPage() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
         <EmptyState
-          title="Nothing to checkout"
-          description="Your cart is currently empty. Add some dishes before heading to checkout."
+          title={t('checkout.nothingTitle')}
+          description={t('checkout.nothingDesc')}
           action={
             <Button variant="primary" onClick={() => navigate('/restaurants')}>
-              Explore Restaurants
+              {t('nav.restaurants')}
             </Button>
           }
         />
@@ -145,7 +144,7 @@ export function CheckoutPage() {
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newFullAddress.trim().length < 5) {
-      setError('Please enter a complete delivery address (at least 5 characters).');
+      setError(t('checkout.fullAddress'));
       return;
     }
     const created = addSavedAddress({
@@ -160,31 +159,36 @@ export function CheckoutPage() {
       try {
         await updateProfile({ address: newFullAddress.trim() });
       } catch {
-        // Keep local saved address if profile update fails
+        // Keep local saved address
       }
     }
     setAddressModalOpen(false);
     setNewFullAddress('');
     setNewLandmark('');
-    showToast('Delivery address saved!', 'success');
+    showToast(t('checkout.saveAddress'), 'success');
   };
 
   const handlePlaceOrder = async () => {
     setError('');
     if (!effectiveAddress || effectiveAddress.trim().length < 5) {
-      setError('Please select or add a valid delivery address.');
+      setError(t('checkout.deliveryAddress'));
       return;
     }
     if (!paymentMethod) {
-      setError('Please select a payment method.');
+      setError(t('payment.selectMethodBtn'));
       return;
     }
     if (paymentMethod === 'UPI' && !upiProofName) {
-      setError('Please upload a demo UPI payment screenshot before placing.');
+      setError(t('payment.uploadScreenshot'));
       return;
     }
     if (cart.requiresHighValueReconfirmation && !highValueAck) {
-      setError(`Order total exceeds ${formatInr(cart.highValueThreshold)}. Check the high-value confirmation box.`);
+      setError(
+        t('checkout.highValueAck', {
+          total: formatInr(cart.total),
+          threshold: formatInr(cart.highValueThreshold),
+        }),
+      );
       return;
     }
 
@@ -202,7 +206,7 @@ export function CheckoutPage() {
       trackOrderId(ordRes.order.id);
       setConfirmedOrder(ordRes.order);
       await Promise.all([refreshCart(), refreshOrdersAndSuggestions()]);
-      showToast(`Order ${ordRes.order.id} placed!`, 'success');
+      showToast(`${ordRes.order.id} — ${t('checkout.confirmedBadge')}`, 'success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout failed.');
     } finally {
@@ -218,23 +222,22 @@ export function CheckoutPage() {
         className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF6B2C] hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Cart
+        {t('checkout.backToCart')}
       </button>
 
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">Checkout</h1>
-        <p className="text-xs text-[#777777]">Confirm your delivery address, choose a payment method, and place your order.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('checkout.title')}</h1>
+        <p className="text-xs text-[#777777]">{t('checkout.subtitle')}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Delivery Address & Payment Method */}
         <div className="space-y-5 lg:col-span-7">
           {/* Delivery Address */}
           <Card className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-[#FF6B2C]" />
-                <h2 className="text-base font-extrabold text-[#242424]">Delivery Address</h2>
+                <h2 className="text-base font-extrabold text-[#242424]">{t('checkout.deliveryAddress')}</h2>
               </div>
               <Button
                 variant="secondary"
@@ -242,7 +245,7 @@ export function CheckoutPage() {
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setAddressModalOpen(true)}
               >
-                Add New Address
+                {t('checkout.addNewAddress')}
               </Button>
             </div>
 
@@ -264,12 +267,12 @@ export function CheckoutPage() {
                     <div className="flex w-full items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#242424]">
                         <Icon className="h-3.5 w-3.5 text-[#FF6B2C]" />
-                        {addr.label}
+                        {translateAddressLabel(uiLanguage, addr.label)}
                       </span>
-                      {addr.isDefault && <Badge tone="accent">Default</Badge>}
+                      {addr.isDefault && <Badge tone="accent">{t('common.default')}</Badge>}
                     </div>
                     <p className="text-xs leading-relaxed text-[#242424]">{addr.fullAddress}</p>
-                    {addr.landmark && <p className="text-[11px] text-[#777777]">Landmark: {addr.landmark}</p>}
+                    {addr.landmark && <p className="text-[11px] text-[#777777]">{addr.landmark}</p>}
                     {addr.contactNumber && <p className="text-[11px] text-[#777777]">📞 {addr.contactNumber}</p>}
                   </button>
                 );
@@ -279,9 +282,9 @@ export function CheckoutPage() {
 
           {/* Payment Method */}
           <Card className="space-y-4">
-            <h2 className="text-base font-extrabold text-[#242424]">Payment Method (Demo)</h2>
+            <h2 className="text-base font-extrabold text-[#242424]">{t('checkout.paymentMethodDemo')}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              {PAYMENT_OPTIONS.map((opt) => {
+              {paymentOptions.map((opt) => {
                 const active = paymentMethod === opt.id;
                 return (
                   <button
@@ -314,14 +317,16 @@ export function CheckoutPage() {
               <div className="space-y-2.5 rounded-2xl border border-[#FDE2AD] bg-[#FFF7E6] p-4 text-xs text-[#242424]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    Pay to Demo UPI ID: <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold">twiggy.demo@upi</code>
+                    Demo UPI ID: <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold">twiggy.demo@upi</code>
                   </span>
-                  <Badge tone="warning">Unverified (demo)</Badge>
+                  <Badge tone="warning">{t('payment.unverifiedDemo')}</Badge>
                 </div>
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#D97706] bg-white px-3 py-2.5 font-semibold hover:bg-[#FFFDFC]">
                   <ImagePlus className="h-4 w-4 text-[#D97706]" />
                   <span className="truncate">
-                    {upiProofName ? `Attached: ${upiProofName}` : 'Upload UPI payment screenshot (required for UPI demo)'}
+                    {upiProofName
+                      ? t('payment.screenshotAttached', { name: upiProofName })
+                      : t('payment.uploadScreenshot')}
                   </span>
                   <input
                     type="file"
@@ -343,18 +348,7 @@ export function CheckoutPage() {
                     className="h-24 w-auto rounded-xl border border-[#FDE2AD] object-cover"
                   />
                 )}
-                <p className="text-[11px] font-medium text-[#B45309]">
-                  Demo mode: uploaded screenshots are marked <strong>Unverified (demo)</strong> and are never treated as verified payment proof.
-                </p>
-              </div>
-            )}
-
-            {(paymentMethod === 'CARD' || paymentMethod === 'PLUXEE') && (
-              <div className="rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] px-3.5 py-2.5 text-xs text-[#777777]">
-                <strong className="text-[#242424]">
-                  {paymentMethod === 'CARD' ? 'Demo Card Mode' : 'Demo Pluxee Wallet'}:
-                </strong>{' '}
-                No real card numbers or CVV credentials are collected or transmitted.
+                <p className="text-[11px] font-medium text-[#B45309]">{t('payment.upiDisclaimer')}</p>
               </div>
             )}
           </Card>
@@ -363,7 +357,7 @@ export function CheckoutPage() {
         {/* Right: Order Summary & Confirm */}
         <div className="lg:col-span-5">
           <Card className="sticky top-20 space-y-4">
-            <h2 className="text-base font-extrabold text-[#242424]">Order Summary</h2>
+            <h2 className="text-base font-extrabold text-[#242424]">{t('checkout.orderSummary')}</h2>
 
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1 text-xs">
               {cart.items.map((item) => (
@@ -381,23 +375,23 @@ export function CheckoutPage() {
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-[#777777]">
-                <span>Subtotal</span>
+                <span>{t('cart.itemSubtotal')}</span>
                 <span className="font-mono">{formatInr(cart.subtotal)}</span>
               </div>
               <div className="flex justify-between text-[#777777]">
-                <span>Delivery Fee</span>
+                <span>{t('cart.deliveryFee', { km: cart.maxDistanceKm.toFixed(1) })}</span>
                 <span className="font-mono">{formatInr(cart.deliveryFee)}</span>
               </div>
               <div className="flex justify-between text-[#777777]">
-                <span>Taxes (GST 5%)</span>
+                <span>{t('cart.taxesGst')}</span>
                 <span className="font-mono">{formatInr(cart.gst)}</span>
               </div>
               <div className="flex justify-between text-[#777777]">
-                <span>Discount</span>
+                <span>{t('cart.discount')}</span>
                 <span className="font-mono text-[#22A06B]">-₹0</span>
               </div>
               <div className="flex justify-between border-t border-[#F3E8E0] pt-2.5 text-base font-extrabold text-[#242424]">
-                <span>Final Amount</span>
+                <span>{t('checkout.finalAmount')}</span>
                 <span className="font-mono">{formatInr(cart.total)}</span>
               </div>
             </div>
@@ -411,8 +405,10 @@ export function CheckoutPage() {
                   className="mt-0.5 h-4 w-4 accent-[#FF6B2C]"
                 />
                 <span>
-                  I explicitly confirm placing this high-value order totaling{' '}
-                  <strong>{formatInr(cart.total)}</strong> (above {formatInr(cart.highValueThreshold)}).
+                  {t('checkout.highValueAck', {
+                    total: formatInr(cart.total),
+                    threshold: formatInr(cart.highValueThreshold),
+                  })}
                 </span>
               </label>
             )}
@@ -426,7 +422,7 @@ export function CheckoutPage() {
 
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#22A06B]">
               <ShieldCheck className="h-4 w-4" />
-              Server confirmation token &amp; safety checks run automatically on Place Order.
+              {t('checkout.serverTokenNote')}
             </div>
 
             <Button
@@ -436,19 +432,14 @@ export function CheckoutPage() {
               onClick={() => void handlePlaceOrder()}
               className="w-full"
             >
-              Place Order · {formatInr(cart.total)}
+              {t('checkout.placeOrderBtn', { total: formatInr(cart.total) })}
             </Button>
           </Card>
         </div>
       </div>
 
       {/* Add New Address Modal */}
-      <Modal
-        open={addressModalOpen}
-        onClose={() => setAddressModalOpen(false)}
-        title="Add Delivery Address"
-        subtitle="Select Home, Work, or Other and enter landmark details"
-      >
+      <Modal open={addressModalOpen} onClose={() => setAddressModalOpen(false)} title={t('checkout.addAddrTitle')}>
         <form onSubmit={handleSaveAddress} className="space-y-3.5 text-xs">
           <div className="flex gap-2">
             {(['Home', 'Work', 'Other'] as const).map((lbl) => (
@@ -462,39 +453,36 @@ export function CheckoutPage() {
                     : 'border-[#E8D5C7] bg-white text-[#242424]'
                 }`}
               >
-                {lbl}
+                {translateAddressLabel(uiLanguage, lbl)}
               </button>
             ))}
           </div>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-[#242424]">Full Address</span>
+            <span className="mb-1 block font-bold text-[#242424]">{t('checkout.fullAddress')}</span>
             <textarea
               required
               rows={2}
               value={newFullAddress}
               onChange={(e) => setNewFullAddress(e.target.value)}
-              placeholder="House/Flat No, Building, Street, Area"
               className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#FF6B2C]"
             />
           </label>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block font-bold text-[#242424]">Landmark (Optional)</span>
+              <span className="mb-1 block font-bold text-[#242424]">{t('checkout.landmark')}</span>
               <input
                 value={newLandmark}
                 onChange={(e) => setNewLandmark(e.target.value)}
-                placeholder="Near Metro Pillar 42"
                 className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block font-bold text-[#242424]">Contact Number</span>
+              <span className="mb-1 block font-bold text-[#242424]">{t('checkout.contactNumber')}</span>
               <input
                 value={newContact}
                 onChange={(e) => setNewContact(e.target.value)}
-                placeholder="+91 98765 43210"
                 className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
               />
             </label>
@@ -507,15 +495,15 @@ export function CheckoutPage() {
               onChange={(e) => setSyncToProfile(e.target.checked)}
               className="h-4 w-4 accent-[#FF6B2C]"
             />
-            Also set as my default account address
+            {t('checkout.setDefaultAddr')}
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setAddressModalOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Save Address
+              {t('checkout.saveAddress')}
             </Button>
           </div>
         </form>

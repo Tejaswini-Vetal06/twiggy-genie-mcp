@@ -21,21 +21,19 @@ import { ConnectAssistantPanel } from '../components/McpConnectModal';
 import { Badge, Button, Card, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
-import { formatInr } from '../utils/format';
+import { translateAddressLabel, translateAllergen, translateDiet } from '../i18n';
 import type { Diet } from '../types';
+import { formatInr } from '../utils/format';
 
-const DIET_CHOICES: Array<{ value: Diet; label: string }> = [
-  { value: 'veg', label: 'Vegetarian' },
-  { value: 'jain', label: 'Jain' },
-  { value: 'eggetarian', label: 'Eggetarian' },
-  { value: 'nonveg', label: 'Non-Veg' },
-];
+const DIET_VALUES: Diet[] = ['veg', 'jain', 'eggetarian', 'nonveg'];
 
 export function ProfilePage() {
   const { user, meta, updateProfile, logout } = useAuth();
   const { refreshCart } = useCart();
+  const { uiLanguage, t } = useI18n();
   const {
     savedAddresses,
     addSavedAddress,
@@ -102,7 +100,7 @@ export function ProfilePage() {
       });
       setPhone(phoneInput.trim());
       await refreshCart();
-      showToast('Profile & dietary guardrails updated!', 'success');
+      showToast(t('profile.saveChanges'), 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to update profile', 'error');
     } finally {
@@ -123,7 +121,7 @@ export function ProfilePage() {
     setAddrModalOpen(false);
     setNewFullAddr('');
     setNewLandmark('');
-    showToast('Address added to your saved list!', 'success');
+    showToast(t('checkout.saveAddress'), 'success');
   };
 
   const handleLogout = async () => {
@@ -133,7 +131,6 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      {/* Header Profile Banner */}
       <Card className="flex flex-wrap items-center justify-between gap-4 border-[#FFD2B8] bg-gradient-to-r from-[#FFF1E8] via-white to-[#FFFDFC]">
         <div className="flex items-center gap-4">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FF6B2C] text-xl font-extrabold text-white shadow-md">
@@ -142,14 +139,14 @@ export function ProfilePage() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-extrabold text-[#242424]">{user.name}</h1>
-              <Badge tone="success">{user.diet.toUpperCase()}</Badge>
-              {user.isEval && <Badge tone="accent">Instant Diner</Badge>}
+              <Badge tone="success">{translateDiet(uiLanguage, user.diet)}</Badge>
+              {user.isEval && <Badge tone="accent">{t('login.instantTab')}</Badge>}
             </div>
             <p className="mt-0.5 text-xs text-[#777777]">
               {user.email} {phone ? `· ${phone}` : ''}
             </p>
             <p className="mt-0.5 text-xs font-semibold text-[#FF6B2C]">
-              {user.city} · Budget {formatInr(user.budget)}
+              {t('nav.budgetLine', { city: user.city, budget: formatInr(user.budget) })}
             </p>
           </div>
         </div>
@@ -161,7 +158,7 @@ export function ProfilePage() {
             leftIcon={<Users className="h-3.5 w-3.5" />}
             onClick={() => setGroupOpen(true)}
           >
-            Start Group Order
+            {t('profile.startGroupOrder')}
           </Button>
           <Button
             variant="danger"
@@ -169,18 +166,17 @@ export function ProfilePage() {
             leftIcon={<LogOut className="h-3.5 w-3.5" />}
             onClick={() => void handleLogout()}
           >
-            Logout
+            {t('nav.logout')}
           </Button>
         </div>
       </Card>
 
-      {/* Quick Navigation Tiles */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { to: '/orders', label: 'My Orders', icon: Package },
-          { to: '/favourites', label: 'Favourites', icon: Heart },
-          { to: '/settings', label: 'Settings', icon: Settings },
-          { to: '/settings#support', label: 'Help & Support', icon: HelpCircle },
+          { to: '/orders', label: t('nav.orders'), icon: Package },
+          { to: '/favourites', label: t('nav.favourites'), icon: Heart },
+          { to: '/settings', label: t('nav.settings'), icon: Settings },
+          { to: '/settings#support', label: t('nav.helpSupport'), icon: HelpCircle },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -197,20 +193,19 @@ export function ProfilePage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Edit Profile & Guardrails */}
         <div className="space-y-6 lg:col-span-7">
           <Card className="space-y-4">
             <div className="flex items-center justify-between border-b border-[#F3E8E0] pb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[#22A06B]" />
-                <h2 className="text-base font-extrabold text-[#242424]">Edit Profile &amp; Safety Guardrails</h2>
+                <h2 className="text-base font-extrabold text-[#242424]">{t('profile.editTitle')}</h2>
               </div>
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">Full Name</span>
+                  <span className="mb-1 block font-bold text-[#242424]">{t('signup.fullName')}</span>
                   <input
                     required
                     value={name}
@@ -219,9 +214,7 @@ export function ProfilePage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">
-                    Phone Number <span className="font-normal text-[#777777]">(saved locally)</span>
-                  </span>
+                  <span className="mb-1 block font-bold text-[#242424]">{t('profile.phoneLocal')}</span>
                   <input
                     type="tel"
                     value={phoneInput}
@@ -234,7 +227,7 @@ export function ProfilePage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">City</span>
+                  <span className="mb-1 block font-bold text-[#242424]">{t('login.cityLabel')}</span>
                   <select
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
@@ -248,7 +241,7 @@ export function ProfilePage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">Default Budget (₹)</span>
+                  <span className="mb-1 block font-bold text-[#242424]">{t('login.defaultBudget')}</span>
                   <input
                     type="number"
                     min={50}
@@ -261,7 +254,7 @@ export function ProfilePage() {
               </div>
 
               <label className="block">
-                <span className="mb-1 block font-bold text-[#242424]">Primary Delivery Address</span>
+                <span className="mb-1 block font-bold text-[#242424]">{t('profile.primaryAddress')}</span>
                 <input
                   required
                   value={address}
@@ -271,30 +264,31 @@ export function ProfilePage() {
               </label>
 
               <div>
-                <span className="mb-1.5 block font-bold text-[#242424]">Diet Preference</span>
+                <span className="mb-1.5 block font-bold text-[#242424]">{t('signup.dietPreference')}</span>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {DIET_CHOICES.map((d) => (
+                  {DIET_VALUES.map((d) => (
                     <button
-                      key={d.value}
+                      key={d}
                       type="button"
-                      onClick={() => setDiet(d.value)}
+                      onClick={() => setDiet(d)}
                       className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                        diet === d.value
+                        diet === d
                           ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
                           : 'border-[#E8D5C7] bg-white text-[#242424]'
                       }`}
                     >
-                      {d.label}
+                      {translateDiet(uiLanguage, d)}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <span className="mb-1.5 block font-bold text-[#242424]">Blocked Allergens</span>
+                <span className="mb-1.5 block font-bold text-[#242424]">{t('profile.blockedAllergens')}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {availableAllergens.map((a) => {
                     const active = allergens.includes(a);
+                    const label = translateAllergen(uiLanguage, a);
                     return (
                       <button
                         key={a}
@@ -302,13 +296,13 @@ export function ProfilePage() {
                         onClick={() =>
                           setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]))
                         }
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold capitalize transition ${
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                           active
                             ? 'border-[#E5484D] bg-[#FDEEEE] text-[#E5484D]'
                             : 'border-[#F0E3DA] bg-[#FFFDFC] text-[#777777]'
                         }`}
                       >
-                        {active ? `✕ ${a.replace('_', ' ')}` : a.replace('_', ' ')}
+                        {active ? `✕ ${label}` : label}
                       </button>
                     );
                   })}
@@ -316,17 +310,16 @@ export function ProfilePage() {
               </div>
 
               <Button type="submit" loading={saving} size="md">
-                Save Profile Changes
+                {t('profile.saveChanges')}
               </Button>
             </form>
           </Card>
 
-          {/* Saved Addresses */}
           <Card className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-[#FF6B2C]" />
-                <h2 className="text-base font-extrabold text-[#242424]">Saved Addresses</h2>
+                <h2 className="text-base font-extrabold text-[#242424]">{t('profile.savedAddresses')}</h2>
               </div>
               <Button
                 variant="secondary"
@@ -334,7 +327,7 @@ export function ProfilePage() {
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setAddrModalOpen(true)}
               >
-                Add Address
+                {t('profile.addAddress')}
               </Button>
             </div>
 
@@ -351,22 +344,22 @@ export function ProfilePage() {
                     <div className="flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 font-extrabold text-[#242424]">
                         <Icon className="h-3.5 w-3.5 text-[#FF6B2C]" />
-                        {addr.label}
+                        {translateAddressLabel(uiLanguage, addr.label)}
                       </span>
                       {addr.isDefault ? (
-                        <Badge tone="primary">Default</Badge>
+                        <Badge tone="primary">{t('common.default')}</Badge>
                       ) : (
                         <button
                           type="button"
                           onClick={() => setDefaultAddress(addr.id)}
                           className="font-bold text-[#FF6B2C] hover:underline"
                         >
-                          Set default
+                          {t('common.setDefault')}
                         </button>
                       )}
                     </div>
                     <p className="mt-1.5 text-[#242424]">{addr.fullAddress}</p>
-                    {addr.landmark && <p className="mt-0.5 text-[11px] text-[#777777]">Landmark: {addr.landmark}</p>}
+                    {addr.landmark && <p className="mt-0.5 text-[11px] text-[#777777]">{addr.landmark}</p>}
                     <div className="mt-2.5 flex justify-end">
                       {savedAddresses.length > 1 && (
                         <button
@@ -375,7 +368,7 @@ export function ProfilePage() {
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-[#777777] hover:text-[#E5484D]"
                         >
                           <Trash2 className="h-3 w-3" />
-                          Delete
+                          {t('common.delete')}
                         </button>
                       )}
                     </div>
@@ -385,18 +378,18 @@ export function ProfilePage() {
             </div>
           </Card>
 
-          {/* Payment Methods Overview */}
           <Card className="space-y-3">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-[#FF6B2C]" />
-              <h2 className="text-base font-extrabold text-[#242424]">Supported Payment Methods (Demo)</h2>
+              <h2 className="text-base font-extrabold text-[#242424]">{t('profile.paymentMethodsTitle')}</h2>
             </div>
-            <p className="text-xs text-[#777777]">
-              Checkout supports UPI (demo screenshot marked Unverified), Cash on Delivery, Demo Card (no real card
-              storage), and Pluxee Meal Card.
-            </p>
             <div className="flex flex-wrap gap-2">
-              {['UPI · twiggy.demo@upi', 'Cash on Delivery (COD)', 'Card (Demo)', 'Pluxee (Demo)'].map((pm) => (
+              {[
+                `UPI · twiggy.demo@upi`,
+                t('payment.codLabel'),
+                t('payment.cardLabel'),
+                t('payment.pluxeeLabel'),
+              ].map((pm) => (
                 <Badge key={pm} tone="accent">
                   {pm}
                 </Badge>
@@ -405,14 +398,13 @@ export function ProfilePage() {
           </Card>
         </div>
 
-        {/* Right: Connect External AI Assistants over MCP */}
         <div className="lg:col-span-5">
           <Card padding="none" className="overflow-hidden">
             <div className="flex items-center gap-2 border-b border-[#F3E8E0] bg-[#FFFDFC] px-5 py-4">
               <Terminal className="h-4 w-4 text-[#FF6B2C]" />
               <div>
-                <h2 className="text-sm font-extrabold text-[#242424]">Connect AI Assistant (MCP)</h2>
-                <p className="text-[11px] text-[#777777]">Create, copy, or revoke personal bearer tokens</p>
+                <h2 className="text-sm font-extrabold text-[#242424]">{t('profile.connectMcpTitle')}</h2>
+                <p className="text-[11px] text-[#777777]">{t('profile.connectMcpSub')}</p>
               </div>
             </div>
             <ConnectAssistantPanel publicBaseUrl={meta?.publicBaseUrl ?? 'http://localhost:3000'} />
@@ -420,8 +412,7 @@ export function ProfilePage() {
         </div>
       </div>
 
-      {/* Add Address Modal */}
-      <Modal open={addrModalOpen} onClose={() => setAddrModalOpen(false)} title="Save New Delivery Address">
+      <Modal open={addrModalOpen} onClose={() => setAddrModalOpen(false)} title={t('checkout.addAddrTitle')}>
         <form onSubmit={handleAddAddress} className="space-y-3 text-xs">
           <div className="flex gap-2">
             {(['Home', 'Work', 'Other'] as const).map((lbl) => (
@@ -433,7 +424,7 @@ export function ProfilePage() {
                   newLabel === lbl ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]' : 'border-[#E8D5C7]'
                 }`}
               >
-                {lbl}
+                {translateAddressLabel(uiLanguage, lbl)}
               </button>
             ))}
           </div>
@@ -442,27 +433,27 @@ export function ProfilePage() {
             rows={2}
             value={newFullAddr}
             onChange={(e) => setNewFullAddr(e.target.value)}
-            placeholder="Full street address"
+            placeholder={t('checkout.fullAddress')}
             className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#FF6B2C]"
           />
           <input
             value={newLandmark}
             onChange={(e) => setNewLandmark(e.target.value)}
-            placeholder="Landmark (optional)"
+            placeholder={t('checkout.landmark')}
             className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
           />
           <input
             value={newContact}
             onChange={(e) => setNewContact(e.target.value)}
-            placeholder="Contact phone (optional)"
+            placeholder={t('checkout.contactNumber')}
             className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setAddrModalOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Save
+              {t('common.save')}
             </Button>
           </div>
         </form>
@@ -473,7 +464,7 @@ export function ProfilePage() {
           user={user}
           onLoadedToCart={() => {
             void refreshCart();
-            showToast('Group order loaded into cart!', 'success');
+            showToast(t('nav.cart'), 'success');
             navigate('/cart');
           }}
           onClose={() => setGroupOpen(false)}

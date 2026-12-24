@@ -23,10 +23,15 @@ import {
   VegBadge,
 } from '../components/ui';
 import { useCart } from '../context/CartContext';
+import { useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
-import { inferDishDescription } from '../utils/dishMedia';
-import { formatDeliveryFee, formatEta, formatInr, getSpiceMeta } from '../utils/format';
+import {
+  translateCuisine,
+  translateDishDescription,
+  translateRestaurantSummary,
+} from '../i18n';
 import type { DishItem, RestaurantItem } from '../types';
+import { formatDeliveryFee, formatEta, formatInr, getSpiceMeta } from '../utils/format';
 
 type MenuFilter = 'all' | 'safe' | 'veg' | 'jain' | 'spicy';
 
@@ -34,6 +39,7 @@ export function RestaurantDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { cart, addToCart } = useCart();
+  const { uiLanguage, t } = useI18n();
   const { isRestaurantFavourite, toggleFavouriteRestaurant } = usePreferences();
 
   const [restaurant, setRestaurant] = useState<RestaurantItem | null>(null);
@@ -97,11 +103,11 @@ export function RestaurantDetailPage() {
       <div className="mx-auto max-w-3xl px-4 py-12">
         <EmptyState
           mood="thinking"
-          title="Restaurant unavailable"
-          description={error || 'This restaurant could not be found.'}
+          title={t('restDetail.unavailable')}
+          description={error || t('restDetail.unavailable')}
           action={
             <Button variant="primary" onClick={() => navigate('/restaurants')}>
-              Browse Restaurants
+              {t('nav.restaurants')}
             </Button>
           }
         />
@@ -120,7 +126,7 @@ export function RestaurantDetailPage() {
         className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF6B2C] hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Explore Restaurants
+        {t('restDetail.backToExplore')}
       </button>
 
       {/* Cover Hero */}
@@ -160,14 +166,21 @@ export function RestaurantDetailPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={restaurant.isOpen ? 'success' : 'error'}>
-                  {restaurant.isOpen ? 'Open Now' : 'Currently Closed'}
+                  {restaurant.isOpen ? t('common.openNow') : t('common.currentlyClosed')}
                 </Badge>
                 <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-xs">
-                  {restaurant.cuisine}
+                  {translateCuisine(uiLanguage, restaurant.cuisine)}
                 </span>
               </div>
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{restaurant.name}</h1>
-              <p className="mt-1 text-xs text-white/90">{restaurant.sanitizedDescription}</p>
+              <p className="mt-1 text-xs text-white/90">
+                {translateRestaurantSummary(
+                  uiLanguage,
+                  restaurant.sanitizedDescription,
+                  restaurant.cuisine,
+                  restaurant.city,
+                )}
+              </p>
             </div>
             <RatingPill rating={restaurant.rating} className="px-3 py-1.5 text-sm" />
           </div>
@@ -179,23 +192,30 @@ export function RestaurantDetailPage() {
             <MapPin className="h-4 w-4 shrink-0 text-[#FF6B2C]" />
             <div>
               <div className="font-bold">{restaurant.city}</div>
-              <div className="text-[11px] text-[#777777]">{restaurant.distanceKm.toFixed(1)} km away</div>
+              <div className="text-[11px] text-[#777777]">
+                {t('restDetail.kmAway', { km: restaurant.distanceKm.toFixed(1) })}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-2 text-[#242424]">
             <Clock className="h-4 w-4 shrink-0 text-[#FF6B2C]" />
             <div>
-              <div className="font-bold">Hours: {restaurant.openHours}</div>
-              <div className="text-[11px] text-[#777777]">ETA {formatEta(restaurant.etaMinutes)} · ₹{fee} delivery</div>
+              <div className="font-bold">{t('restDetail.hours', { hours: restaurant.openHours })}</div>
+              <div className="text-[11px] text-[#777777]">
+                ETA {formatEta(restaurant.etaMinutes)} · {formatInr(fee)}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-2 text-[#242424]">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#22A06B]" />
             <div>
               <div className="font-bold">
-                {dishes.filter((d) => d.safeForUser).length} / {dishes.length} dishes safe for you
+                {t('restDetail.safeCount', {
+                  safe: dishes.filter((d) => d.safeForUser).length,
+                  total: dishes.length,
+                })}
               </div>
-              <div className="text-[11px] text-[#777777]">Diet &amp; allergen guardrails active</div>
+              <div className="text-[11px] text-[#777777]">{t('restDetail.guardrailsActive')}</div>
             </div>
           </div>
         </div>
@@ -204,10 +224,7 @@ export function RestaurantDetailPage() {
       {restaurant.injectionDetected && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-[#FFD2B8] bg-[#FFF1E8] px-4 py-3 text-xs text-[#242424]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#22A06B]" />
-          <span>
-            <strong>Injection Shield:</strong> Hidden instruction text in this restaurant&apos;s raw listing was
-            neutralized in code before rendering.
-          </span>
+          <span>{t('restDetail.injectionShield')}</span>
         </div>
       )}
 
@@ -218,7 +235,7 @@ export function RestaurantDetailPage() {
           <input
             value={menuQuery}
             onChange={(e) => setMenuQuery(e.target.value)}
-            placeholder="Search menu items..."
+            placeholder={t('restDetail.searchMenu')}
             className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white pl-10 pr-4 text-sm outline-none focus:border-[#FF6B2C]"
           />
         </div>
@@ -226,11 +243,11 @@ export function RestaurantDetailPage() {
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: 'all', label: `All (${dishes.length})` },
-              { id: 'safe', label: 'Safe for Me' },
-              { id: 'veg', label: 'Pure Veg' },
-              { id: 'jain', label: 'Jain Friendly' },
-              { id: 'spicy', label: 'Spicy 🔥' },
+              { id: 'all', label: t('restDetail.filterAll', { count: dishes.length }) },
+              { id: 'safe', label: t('restDetail.filterSafe') },
+              { id: 'veg', label: t('restDetail.filterVeg') },
+              { id: 'jain', label: t('restDetail.filterJain') },
+              { id: 'spicy', label: t('restDetail.filterSpicy') },
             ] as Array<{ id: MenuFilter; label: string }>
           ).map((f) => (
             <button
@@ -253,8 +270,8 @@ export function RestaurantDetailPage() {
       {filteredDishes.length === 0 ? (
         <EmptyState
           mood="thinking"
-          title="No menu items match this filter"
-          description="Try clearing the menu search or switching category tabs."
+          title={t('restDetail.noMenuMatch')}
+          description={t('restDetail.noMenuMatchDesc')}
           action={
             <Button
               variant="outline"
@@ -263,7 +280,7 @@ export function RestaurantDetailPage() {
                 setCategoryFilter('all');
               }}
             >
-              Reset Menu Filter
+              {t('restDetail.resetMenuFilter')}
             </Button>
           }
         />
@@ -271,7 +288,13 @@ export function RestaurantDetailPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {filteredDishes.map((dish) => {
             const spice = getSpiceMeta(dish.spiceLevel);
-            const desc = inferDishDescription(dish.name, dish.vegType, dish.spiceLevel, dish.allergens);
+            const desc = translateDishDescription(
+              uiLanguage,
+              dish.name,
+              dish.vegType,
+              dish.spiceLevel,
+              dish.allergens,
+            );
             return (
               <Card
                 key={dish.id}
@@ -330,7 +353,7 @@ export function RestaurantDetailPage() {
                         state={{ dish, restaurant }}
                         className="text-xs font-bold text-[#777777] hover:text-[#FF6B2C]"
                       >
-                        Customize
+                        {t('common.customize')}
                       </Link>
                       <Button
                         variant={dish.safeForUser && restaurant.isOpen ? 'primary' : 'danger'}
@@ -338,7 +361,7 @@ export function RestaurantDetailPage() {
                         onClick={() => void addToCart(dish.id, 1)}
                         leftIcon={<Plus className="h-3.5 w-3.5" />}
                       >
-                        {dish.safeForUser && restaurant.isOpen ? 'Add' : 'Guardrail'}
+                        {dish.safeForUser && restaurant.isOpen ? t('common.add') : t('common.guardrail')}
                       </Button>
                     </div>
                   </div>
@@ -355,7 +378,7 @@ export function RestaurantDetailPage() {
           <div className="flex items-center gap-3 text-xs font-extrabold sm:text-sm">
             <ShoppingCart className="h-4 w-4" />
             <span>
-              {cart.itemCount} item{cart.itemCount > 1 ? 's' : ''} · {formatInr(cart.total)}
+              {t('common.itemsCount', { count: cart.itemCount })} · {formatInr(cart.total)}
             </span>
           </div>
           <Button
@@ -364,7 +387,7 @@ export function RestaurantDetailPage() {
             className="border-white bg-white text-[#FF6B2C] hover:bg-[#FFF1E8]"
             onClick={() => navigate('/cart')}
           >
-            View Cart &amp; Checkout
+            {t('restDetail.viewCartCheckout')}
           </Button>
         </div>
       )}

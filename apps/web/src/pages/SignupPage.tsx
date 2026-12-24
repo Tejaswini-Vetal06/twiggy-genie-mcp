@@ -1,22 +1,21 @@
 import { useState } from 'react';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Globe, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GenieLogo } from '../components/GenieLogo';
 import { Button, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
+import { LANGUAGE_LIST, translateAllergen, translateDiet, translateDietDesc } from '../i18n';
+import type { PrimaryLanguage } from '../i18n/translations';
 import type { Diet } from '../types';
 
-const DIET_CHOICES: Array<{ value: Diet; label: string; desc: string }> = [
-  { value: 'veg', label: 'Vegetarian', desc: 'Pure veg only' },
-  { value: 'jain', label: 'Jain', desc: 'Strict Jain-friendly' },
-  { value: 'eggetarian', label: 'Eggetarian', desc: 'Veg + egg' },
-  { value: 'nonveg', label: 'Non-Veg', desc: 'All dishes' },
-];
+const DIET_VALUES: Diet[] = ['veg', 'jain', 'eggetarian', 'nonveg'];
 
 export function SignupPage() {
   const { meta, signup } = useAuth();
+  const { uiLanguage, setUiLanguage, t } = useI18n();
   const { setPhone } = usePreferences();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -43,15 +42,15 @@ export function SignupPage() {
     e.preventDefault();
     setError('');
     if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+      setError(t('signup.errShortPwd'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Password and Confirm Password do not match.');
+      setError(t('signup.errMismatch'));
       return;
     }
     if (!acceptedTerms) {
-      setError('Please accept the Terms and Conditions to create your account.');
+      setError(t('signup.errTerms'));
       return;
     }
 
@@ -72,7 +71,7 @@ export function SignupPage() {
       if (mobile.trim()) {
         setPhone(mobile.trim());
       }
-      showToast(`Account created for ${created.name}!`, 'success');
+      showToast(`${created.name}!`, 'success');
       navigate('/home', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signup failed.');
@@ -82,25 +81,43 @@ export function SignupPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#FFFDFC] px-4 py-8 sm:px-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFDFC] px-4 py-8 sm:px-6">
+      <div className="mb-4 flex w-full max-w-2xl justify-end">
+        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#F0E3DA] bg-white px-3 py-1.5 text-xs font-extrabold text-[#242424] shadow-2xs">
+          <Globe className="h-3.5 w-3.5 text-[#FF6B2C]" />
+          <select
+            aria-label={t('topbar.uiLanguage')}
+            value={uiLanguage}
+            onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
+            className="bg-transparent outline-none"
+          >
+            {LANGUAGE_LIST.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <div className="w-full max-w-2xl rounded-3xl border border-[#F0E3DA] bg-white p-6 shadow-[0_18px_48px_rgba(36,36,36,0.08)] sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3E8E0] pb-5">
           <div className="flex items-center gap-3">
             <GenieLogo size={42} className="rounded-xl shadow-xs" />
             <div>
-              <h1 className="text-xl font-extrabold text-[#242424]">Create your Twiggy Genie account</h1>
-              <p className="text-xs text-[#777777]">Craving? Just Ask Twiggy! — Safe AI ordering tailored to you.</p>
+              <h1 className="text-xl font-extrabold text-[#242424]">{t('signup.title')}</h1>
+              <p className="text-xs text-[#777777]">{t('signup.subtitle')}</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF8F1] px-3 py-1 text-xs font-bold text-[#22A06B]">
-            <ShieldCheck className="h-3.5 w-3.5" /> Diet &amp; Allergen Guardrails
+            <ShieldCheck className="h-3.5 w-3.5" /> {t('signup.guardrailBadge')}
           </span>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-[#242424]">Full Name</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('signup.fullName')}</span>
               <input
                 required
                 value={name}
@@ -110,7 +127,7 @@ export function SignupPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-[#242424]">Email Address</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('login.emailLabel')}</span>
               <input
                 type="email"
                 required
@@ -124,7 +141,7 @@ export function SignupPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="block sm:col-span-1">
-              <span className="mb-1.5 block text-xs font-bold text-[#242424]">Mobile Number</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('signup.mobile')}</span>
               <input
                 type="tel"
                 value={mobile}
@@ -134,7 +151,7 @@ export function SignupPage() {
               />
             </label>
             <label className="block sm:col-span-1">
-              <span className="mb-1.5 block text-xs font-bold text-[#242424]">City</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('login.cityLabel')}</span>
               <select
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
@@ -148,7 +165,7 @@ export function SignupPage() {
               </select>
             </label>
             <label className="block sm:col-span-1">
-              <span className="mb-1.5 block text-xs font-bold text-[#242424]">Default Budget (₹)</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('login.defaultBudget')}</span>
               <input
                 type="number"
                 min={50}
@@ -163,7 +180,7 @@ export function SignupPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-[#242424]" htmlFor="signup-password">
-                Password
+                {t('login.passwordLabel')}
               </label>
               <div className="relative">
                 <input
@@ -173,7 +190,7 @@ export function SignupPage() {
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min 6 characters"
+                  placeholder={t('signup.minChars')}
                   className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] pl-3.5 pr-10 text-sm outline-none focus:border-[#FF6B2C] focus:bg-white"
                 />
                 <button
@@ -186,45 +203,46 @@ export function SignupPage() {
               </div>
             </div>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-[#242424]">Confirm Password</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('signup.confirmPassword')}</span>
               <input
                 type={showPwd ? 'text' : 'password'}
                 required
                 minLength={6}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
+                placeholder={t('signup.reenterPassword')}
                 className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3.5 text-sm outline-none focus:border-[#FF6B2C] focus:bg-white"
               />
             </label>
           </div>
 
           <div>
-            <span className="mb-1.5 block text-xs font-bold text-[#242424]">Diet Preference</span>
+            <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('signup.dietPreference')}</span>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {DIET_CHOICES.map((d) => (
+              {DIET_VALUES.map((d) => (
                 <button
-                  key={d.value}
+                  key={d}
                   type="button"
-                  onClick={() => setDiet(d.value)}
+                  onClick={() => setDiet(d)}
                   className={`rounded-xl border p-2.5 text-left transition ${
-                    diet === d.value
+                    diet === d
                       ? 'border-[#FF6B2C] bg-[#FFF1E8]'
                       : 'border-[#F0E3DA] bg-white hover:border-[#FFD2B8]'
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-[#242424]">{d.label}</div>
-                  <div className="text-[10.5px] text-[#777777]">{d.desc}</div>
+                  <div className="text-xs font-extrabold text-[#242424]">{translateDiet(uiLanguage, d)}</div>
+                  <div className="text-[10.5px] text-[#777777]">{translateDietDesc(uiLanguage, d)}</div>
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <span className="mb-1.5 block text-xs font-bold text-[#242424]">Allergens to Block (Optional)</span>
+            <span className="mb-1.5 block text-xs font-bold text-[#242424]">{t('signup.allergensOptional')}</span>
             <div className="flex flex-wrap gap-1.5">
               {availableAllergens.map((a) => {
                 const active = allergens.includes(a);
+                const label = translateAllergen(uiLanguage, a);
                 return (
                   <button
                     key={a}
@@ -232,13 +250,13 @@ export function SignupPage() {
                     onClick={() =>
                       setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]))
                     }
-                    className={`rounded-full border px-3 py-1 text-xs font-bold capitalize transition ${
+                    className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                       active
                         ? 'border-[#E5484D] bg-[#FDEEEE] text-[#E5484D]'
                         : 'border-[#F0E3DA] bg-[#FFFDFC] text-[#777777]'
                     }`}
                   >
-                    {active ? `✕ ${a.replace('_', ' ')}` : a.replace('_', ' ')}
+                    {active ? `✕ ${label}` : label}
                   </button>
                 );
               })}
@@ -253,15 +271,15 @@ export function SignupPage() {
               className="h-4 w-4 rounded border-[#E8D5C7] accent-[#FF6B2C]"
             />
             <span>
-              I accept the{' '}
+              {t('signup.acceptTermsPrefix')}{' '}
               <button
                 type="button"
                 onClick={() => setTermsOpen(true)}
                 className="font-bold text-[#FF6B2C] hover:underline"
               >
-                Terms &amp; Conditions
+                {t('signup.termsLink')}
               </button>{' '}
-              and food-safety guardrail policies.
+              {t('signup.acceptTermsSuffix')}
             </span>
           </label>
 
@@ -272,28 +290,21 @@ export function SignupPage() {
           )}
 
           <Button type="submit" loading={busy} size="lg" className="w-full">
-            Create Account
+            {t('signup.createBtn')}
           </Button>
         </form>
 
         <p className="mt-5 text-center text-xs text-[#777777]">
-          Already have an account?{' '}
+          {t('signup.alreadyHave')}{' '}
           <Link to="/login" className="font-extrabold text-[#FF6B2C] hover:underline">
-            Log in here
+            {t('signup.loginHere')}
           </Link>
         </p>
       </div>
 
-      <Modal open={termsOpen} onClose={() => setTermsOpen(false)} title="Twiggy Genie Terms & Conditions">
+      <Modal open={termsOpen} onClose={() => setTermsOpen(false)} title={t('settings.termsTitle')}>
         <div className="space-y-3 text-xs leading-relaxed text-[#777777]">
-          <p>
-            Twiggy Genie is an AI-assisted food ordering platform operating with server-enforced dietary and allergen
-            guardrails and a simulated order-delivery lifecycle.
-          </p>
-          <p>
-            Orders placed in demo mode use demo payment selections (UPI screenshot upload marked Unverified demo, COD,
-            Card, Pluxee) and never charge real payment instruments.
-          </p>
+          <p>{t('settings.termsDesc')}</p>
           <div className="flex justify-end">
             <Button
               variant="primary"
@@ -303,7 +314,7 @@ export function SignupPage() {
                 setTermsOpen(false);
               }}
             >
-              Accept &amp; Continue
+              {t('common.apply')}
             </Button>
           </div>
         </div>

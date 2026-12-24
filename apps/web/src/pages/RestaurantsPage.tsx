@@ -5,11 +5,14 @@ import { api } from '../api';
 import { RestaurantCard } from '../components/food';
 import { Badge, Button, Card, EmptyState, RestaurantCardSkeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { POPULAR_FOOD_CATEGORIES } from '../utils/format';
+import { useI18n } from '../context/ChatContext';
+import { translateCategory, translateCuisine, translateDiet } from '../i18n';
 import type { RestaurantItem } from '../types';
+import { POPULAR_FOOD_CATEGORIES } from '../utils/format';
 
 export function RestaurantsPage() {
   const { user, meta } = useAuth();
+  const { uiLanguage, t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -93,10 +96,12 @@ export function RestaurantsPage() {
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">Explore Restaurants</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('restaurants.title')}</h1>
           <p className="text-xs text-[#777777]">
-            Showing verified menus in <strong className="text-[#242424]">{city}</strong> filtered for your{' '}
-            <strong className="text-[#22A06B]">{user?.diet.toUpperCase()}</strong> guardrails
+            {t('restaurants.subtitle', {
+              city,
+              diet: user ? translateDiet(uiLanguage, user.diet) : '',
+            })}
           </p>
         </div>
         <Button
@@ -105,7 +110,7 @@ export function RestaurantsPage() {
           leftIcon={<Sparkles className="h-3.5 w-3.5" />}
           onClick={() => navigate('/assistant')}
         >
-          Ask Twiggy Instead
+          {t('restaurants.askInstead')}
         </Button>
       </div>
 
@@ -123,7 +128,7 @@ export function RestaurantsPage() {
               : 'border-[#F0E3DA] bg-white text-[#242424] hover:border-[#FFD2B8]'
           }`}
         >
-          All Categories
+          {t('cat.all')}
         </button>
         {POPULAR_FOOD_CATEGORIES.map((cat) => {
           const active = query.toLowerCase() === cat.query.toLowerCase();
@@ -139,7 +144,7 @@ export function RestaurantsPage() {
               }`}
             >
               <span>{cat.emoji}</span>
-              <span>{cat.label}</span>
+              <span>{translateCategory(uiLanguage, cat.id, cat.label)}</span>
             </button>
           );
         })}
@@ -148,20 +153,18 @@ export function RestaurantsPage() {
       {/* Search & Filter Panel */}
       <Card padding="md" className="space-y-4">
         <div className="grid gap-3 md:grid-cols-12">
-          {/* Search Input */}
           <div className="relative md:col-span-5">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search restaurant or dish (e.g. paneer, dosa, pizza)..."
+              placeholder={t('restaurants.searchPlaceholder')}
               className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] pl-10 pr-3 text-sm outline-none focus:border-[#FF6B2C] focus:bg-white"
             />
           </div>
 
-          {/* City Selector */}
           <select
-            aria-label="City"
+            aria-label={t('login.cityLabel')}
             value={city}
             onChange={(e) => setCity(e.target.value)}
             className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-bold text-[#242424] outline-none focus:border-[#FF6B2C] md:col-span-2"
@@ -173,32 +176,30 @@ export function RestaurantsPage() {
             ))}
           </select>
 
-          {/* Cuisine Selector */}
           <select
-            aria-label="Cuisine"
+            aria-label={t('restaurants.allCuisines')}
             value={cuisine}
             onChange={(e) => setCuisine(e.target.value)}
             className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-bold text-[#242424] outline-none focus:border-[#FF6B2C] md:col-span-3"
           >
-            <option value="">All Cuisines</option>
+            <option value="">{t('restaurants.allCuisines')}</option>
             {cuisines.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {translateCuisine(uiLanguage, c)}
               </option>
             ))}
           </select>
 
-          {/* Sort */}
           <select
             aria-label="Sort by"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'rating' | 'eta' | 'distance' | 'price')}
             className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-bold text-[#242424] outline-none focus:border-[#FF6B2C] md:col-span-2"
           >
-            <option value="rating">Popularity / Rating</option>
-            <option value="eta">Fastest Delivery</option>
-            <option value="distance">Nearest First</option>
-            <option value="price">Price: Low to High</option>
+            <option value="rating">{t('restaurants.sortRating')}</option>
+            <option value="eta">{t('restaurants.sortEta')}</option>
+            <option value="distance">{t('restaurants.sortDistance')}</option>
+            <option value="price">{t('restaurants.sortPrice')}</option>
           </select>
         </div>
 
@@ -206,7 +207,7 @@ export function RestaurantsPage() {
         <div className="flex flex-wrap items-center gap-2 border-t border-[#F5ECE4] pt-3">
           <span className="inline-flex items-center gap-1 text-xs font-bold text-[#777777]">
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF6B2C]" />
-            Filters:
+            {t('restaurants.filters')}
           </span>
 
           <select
@@ -215,9 +216,9 @@ export function RestaurantsPage() {
             onChange={(e) => setMinRating(e.target.value)}
             className="h-8 rounded-lg border border-[#E8D5C7] bg-white px-2.5 text-xs font-semibold text-[#242424]"
           >
-            <option value="">Any Rating</option>
-            <option value="4.0">Rating 4.0+</option>
-            <option value="4.4">Rating 4.4+</option>
+            <option value="">{t('restaurants.anyRating')}</option>
+            <option value="4.0">{t('restaurants.rating40')}</option>
+            <option value="4.4">{t('restaurants.rating44')}</option>
           </select>
 
           <select
@@ -226,16 +227,16 @@ export function RestaurantsPage() {
             onChange={(e) => setMaxEta(e.target.value)}
             className="h-8 rounded-lg border border-[#E8D5C7] bg-white px-2.5 text-xs font-semibold text-[#242424]"
           >
-            <option value="">Any Delivery Time</option>
-            <option value="25">Under 25 mins</option>
-            <option value="35">Under 35 mins</option>
-            <option value="45">Under 45 mins</option>
+            <option value="">{t('restaurants.anyEta')}</option>
+            <option value="25">{t('restaurants.under25')}</option>
+            <option value="35">{t('restaurants.under35')}</option>
+            <option value="45">{t('restaurants.under45')}</option>
           </select>
 
           {[
-            { band: 1, label: '₹ Budget' },
-            { band: 2, label: '₹₹ Mid-range' },
-            { band: 3, label: '₹₹₹ Premium' },
+            { band: 1, label: t('restaurants.band1') },
+            { band: 2, label: t('restaurants.band2') },
+            { band: 3, label: t('restaurants.band3') },
           ].map((p) => {
             const active = priceBandFilter === p.band;
             return (
@@ -263,7 +264,7 @@ export function RestaurantsPage() {
                 : 'border-[#E8D5C7] bg-white text-[#242424]'
             }`}
           >
-            Veg Only
+            {t('restaurants.vegOnly')}
           </button>
 
           <button
@@ -275,7 +276,7 @@ export function RestaurantsPage() {
                 : 'border-[#E8D5C7] bg-white text-[#242424]'
             }`}
           >
-            Jain Friendly
+            {t('restaurants.jainFriendly')}
           </button>
 
           <button
@@ -287,7 +288,7 @@ export function RestaurantsPage() {
                 : 'border-[#E8D5C7] bg-white text-[#777777]'
             }`}
           >
-            Include Closed
+            {t('restaurants.includeClosed')}
           </button>
 
           <button
@@ -296,7 +297,7 @@ export function RestaurantsPage() {
             className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-[#FF6B2C] hover:underline"
           >
             <RotateCcw className="h-3 w-3" />
-            Reset
+            {t('common.reset')}
           </button>
         </div>
       </Card>
@@ -304,12 +305,8 @@ export function RestaurantsPage() {
       {/* Injection Security Notice */}
       {injectionAlerts.length > 0 && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#FFD2B8] bg-[#FFF1E8] px-4 py-2.5 text-xs text-[#242424]">
-          <span>
-            <strong className="text-[#FF6B2C]">Security Shield:</strong> {injectionAlerts.length} restaurant description
-            {injectionAlerts.length > 1 ? 's' : ''} had untrusted prompt-injection instructions sanitized before
-            display.
-          </span>
-          <Badge tone="success">Protected</Badge>
+          <span>{t('restaurants.securityShield', { count: injectionAlerts.length })}</span>
+          <Badge tone="success">{t('common.protected')}</Badge>
         </div>
       )}
 
@@ -317,7 +314,7 @@ export function RestaurantsPage() {
       <div className="flex items-center justify-between text-xs font-bold text-[#777777]">
         <span className="inline-flex items-center gap-1.5">
           <Filter className="h-3.5 w-3.5 text-[#FF6B2C]" />
-          {filteredRestaurants.length} restaurant{filteredRestaurants.length === 1 ? '' : 's'} found
+          {t('restaurants.foundCount', { count: filteredRestaurants.length })}
         </span>
       </div>
 
@@ -331,15 +328,15 @@ export function RestaurantsPage() {
       ) : filteredRestaurants.length === 0 ? (
         <EmptyState
           mood="thinking"
-          title="No matching restaurants found"
-          description="Try clearing a filter, switching cities, or asking Twiggy Genie for an alternative dish."
+          title={t('restaurants.noMatchTitle')}
+          description={t('restaurants.noMatchDesc')}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button variant="outline" onClick={resetFilters}>
-                Clear Filters
+                {t('restaurants.clearFilters')}
               </Button>
               <Button variant="primary" onClick={() => navigate('/assistant')}>
-                Ask Twiggy AI
+                {t('common.askTwiggyAi')}
               </Button>
             </div>
           }

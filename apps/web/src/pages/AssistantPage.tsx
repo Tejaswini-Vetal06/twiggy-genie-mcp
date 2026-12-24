@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Clock,
   Code2,
-  Globe,
   History,
+  MessageSquare,
   Mic,
   MicOff,
   Navigation,
@@ -12,6 +12,7 @@ import {
   Send,
   ShoppingBag,
   Sparkles,
+  Square,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -25,15 +26,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useChat } from '../context/ChatContext';
 import { useToast } from '../context/ToastContext';
-import { LANGUAGE_LIST, LANGUAGES, type AppLanguage } from '../i18n';
+import { LANGUAGE_LIST, LANGUAGES, type AiResponseLanguage } from '../i18n';
 import { formatInr, getSpiceMeta } from '../utils/format';
-
-const SUGGESTED_PROMPTS = [
-  'I want something spicy.',
-  'Suggest dinner under ₹300.',
-  'Find vegetarian restaurants.',
-  'Order my previous meal.',
-];
 
 const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 
@@ -84,8 +78,12 @@ export function AssistantPage() {
     statusLine,
     developerView,
     setDeveloperView,
-    language,
-    setLanguage,
+    uiLanguage,
+    aiLanguage,
+    setAiLanguage,
+    pendingVoiceDraft,
+    clearPendingVoiceDraft,
+    t,
     heading,
     orders,
     sendMessage,
@@ -100,12 +98,22 @@ export function AssistantPage() {
   const navigate = useNavigate();
 
   const [input, setInput] = useState('');
+  const [voiceDraftReady, setVoiceDraftReady] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedQtyByDish, setSelectedQtyByDish] = useState<Record<string, number>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const langCfg = LANGUAGES[language];
+  const activePromptLang = aiLanguage !== 'auto' ? aiLanguage : uiLanguage;
+  const langCfg = LANGUAGES[activePromptLang];
   const latestActiveOrder = orders.find((o) => ACTIVE_ORDER_STATUSES.has(o.status)) ?? null;
+
+  useEffect(() => {
+    if (pendingVoiceDraft) {
+      setInput(pendingVoiceDraft);
+      setVoiceDraftReady(true);
+      clearPendingVoiceDraft();
+    }
+  }, [pendingVoiceDraft, clearPendingVoiceDraft]);
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -119,6 +127,7 @@ export function AssistantPage() {
     if (!input.trim() || sending) return;
     const text = input;
     setInput('');
+    setVoiceDraftReady(false);
     void sendMessage(text);
   };
 
@@ -128,7 +137,7 @@ export function AssistantPage() {
       appendAssistantMessage({
         content: res.preview.requiresHighValueReconfirmation
           ? `Order preview ready! Total is **₹${res.preview.total}** (above ₹2,000), so explicit double confirmation is required.`
-          : `Order preview ready! Confirm your payment method below to place your order.`,
+          : `${t('assistant.preview')} — **₹${res.preview.total}**`,
         preview: res.preview,
       });
     } catch (err) {
@@ -147,14 +156,14 @@ export function AssistantPage() {
               <GenieMascot size={36} animated={false} />
               <span
                 className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#22A06B]"
-                title="Online"
+                title={t('common.online')}
               />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-extrabold text-[#242424]">Twiggy Genie</h1>
+                <h1 className="text-sm font-extrabold text-[#242424]">{t('brand.name')}</h1>
                 <Badge tone="success" className="text-[10px]">
-                  Online
+                  {t('common.online')}
                 </Badge>
               </div>
               <p className="text-[11px] font-medium text-[#777777]">{heading}</p>
@@ -162,15 +171,20 @@ export function AssistantPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {/* Language Switcher */}
-            <label className="inline-flex items-center gap-1 rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] px-2.5 py-1.5 text-xs font-bold text-[#242424]">
-              <Globe className="h-3.5 w-3.5 text-[#FF6B2C]" />
+            {/* Independent AI Reply Language Switcher (does not override UI language!) */}
+            <label
+              title={t('settings.aiLanguageHint')}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] px-2.5 py-1.5 text-xs font-bold text-[#242424]"
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-[#FF6B2C]" />
+              <span className="hidden text-[11px] text-[#777777] sm:inline">{t('assistant.aiReplyLang')}:</span>
               <select
-                aria-label="Assistant language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as AppLanguage)}
-                className="bg-transparent outline-none"
+                aria-label={t('assistant.aiReplyLang')}
+                value={aiLanguage}
+                onChange={(e) => setAiLanguage(e.target.value as AiResponseLanguage)}
+                className="bg-transparent font-extrabold text-[#242424] outline-none"
               >
+                <option value="auto">{t('assistant.aiAuto')}</option>
                 {LANGUAGE_LIST.map((l) => (
                   <option key={l.code} value={l.code}>
                     {l.label}
@@ -187,10 +201,10 @@ export function AssistantPage() {
                   ? 'border-[#242424] bg-[#242424] text-white'
                   : 'border-[#F0E3DA] bg-white text-[#777777] hover:text-[#242424]'
               }`}
-              title="Toggle raw MCP tool payloads"
+              title={t('settings.devViewTitle')}
             >
               <Code2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Developer</span>
+              <span className="hidden sm:inline">{t('assistant.developer')}</span>
             </button>
 
             <button
@@ -201,7 +215,7 @@ export function AssistantPage() {
                   ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
                   : 'border-[#F0E3DA] bg-white text-[#777777]'
               }`}
-              title="Toggle voice output"
+              title={t('settings.ttsToggleTitle')}
             >
               {voice.ttsEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -212,7 +226,7 @@ export function AssistantPage() {
               onClick={() => setHistoryOpen(true)}
               leftIcon={<History className="h-3.5 w-3.5" />}
             >
-              <span className="hidden sm:inline">History</span>
+              <span className="hidden sm:inline">{t('assistant.history')}</span>
             </Button>
 
             <Button
@@ -221,7 +235,7 @@ export function AssistantPage() {
               onClick={startNewChat}
               leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
             >
-              New Chat
+              {t('assistant.newChat')}
             </Button>
 
             {latestActiveOrder && (
@@ -231,7 +245,7 @@ export function AssistantPage() {
                 onClick={() => navigate(`/orders/${latestActiveOrder.id}`)}
                 leftIcon={<Navigation className="h-3.5 w-3.5" />}
               >
-                Track order
+                {t('assistant.trackOrder')}
               </Button>
             )}
           </div>
@@ -247,11 +261,10 @@ export function AssistantPage() {
                 </div>
                 <h2 className="text-lg font-extrabold text-[#242424]">{heading}</h2>
                 <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[#777777]">
-                  Hi! I&apos;m Twiggy, your personal food genie. Tell me what you&apos;re craving, and I&apos;ll help
-                  you find the perfect meal!
+                  {t('assistant.welcome')}
                 </p>
                 <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-                  {SUGGESTED_PROMPTS.map((prompt) => (
+                  {langCfg.samplePrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
@@ -296,7 +309,7 @@ export function AssistantPage() {
                         <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#777777]">
                           <span className="h-2 w-2 animate-pulse rounded-full bg-[#FF6B2C]" />
                           <span className="h-2 w-2 animate-pulse rounded-full bg-[#FFD2B8]" />
-                          <span>{statusLine || 'Twiggy is thinking...'}</span>
+                          <span>{statusLine || t('assistant.thinking')}</span>
                         </div>
                       )}
 
@@ -324,7 +337,7 @@ export function AssistantPage() {
                                         #{opt.index}
                                       </span>
                                       <Badge tone="success" className="text-[10px]">
-                                        Available
+                                        {t('common.available')}
                                       </Badge>
                                     </div>
                                     <h4 className="mt-1 truncate text-xs font-extrabold text-[#242424]">
@@ -356,7 +369,7 @@ export function AssistantPage() {
                                     >
                                       {[1, 2, 3, 4, 5].map((n) => (
                                         <option key={n} value={n}>
-                                          Qty {n}
+                                          {t('common.qty')} {n}
                                         </option>
                                       ))}
                                     </select>
@@ -364,7 +377,7 @@ export function AssistantPage() {
                                       to={`/dishes/${opt.dishId}?restaurant=${encodeURIComponent(opt.restaurantId)}`}
                                       className="text-[11px] font-bold text-[#777777] hover:text-[#FF6B2C] hover:underline"
                                     >
-                                      Customize
+                                      {t('common.customize')}
                                     </Link>
                                   </div>
                                   <Button
@@ -376,7 +389,7 @@ export function AssistantPage() {
                                     }
                                     leftIcon={<Plus className="h-3 w-3" />}
                                   >
-                                    Add to Cart
+                                    {t('common.addToCart')}
                                   </Button>
                                 </div>
                               </div>
@@ -420,12 +433,37 @@ export function AssistantPage() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 px-1 text-[10.5px] text-[#777777]">
-                      {msg.createdAt && <span>{formatMessageTime(msg.createdAt)}</span>}
-                      {msg.meta && !msg.streaming && (
-                        <span className="font-mono">
-                          · {msg.meta.toolCalls ?? 0} tool calls · {msg.meta.latencyMs ?? 0}ms
-                        </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#777777]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {msg.createdAt && <span>{formatMessageTime(msg.createdAt)}</span>}
+                        {msg.meta && !msg.streaming && (
+                          <span className="font-mono">
+                            ·{' '}
+                            {t('common.toolCallsMeta', {
+                              calls: msg.meta.toolCalls ?? 0,
+                              ms: msg.meta.latencyMs ?? 0,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                      {msg.content && !msg.streaming && (
+                        <button
+                          type="button"
+                          onClick={() => voice.speakMessage(msg.id, msg.content, true)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#F0E3DA] bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#FF6B2C] transition hover:border-[#FF6B2C] hover:bg-[#FFF1E8]"
+                        >
+                          {voice.speaking && voice.speakingMessageId === msg.id ? (
+                            <>
+                              <Square className="h-2.5 w-2.5" />
+                              {t('voice.stopReply')}
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="h-3 w-3" />
+                              {t('voice.playReply')}
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
                   </div>
@@ -437,13 +475,13 @@ export function AssistantPage() {
 
         {/* Composer */}
         <div className="border-t border-[#F0E3DA] bg-white px-4 py-3 sm:px-6">
-          {(voice.listening || voice.speaking || voice.error) && (
-            <div className="mx-auto mb-2.5 max-w-3xl">
+          {(voice.listening || voice.speaking || voice.error || voiceDraftReady) && (
+            <div className="mx-auto mb-2.5 max-w-3xl space-y-1.5">
               {voice.listening && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F7C9CB] bg-[#FDEEEE] px-3 py-2 text-xs font-bold text-[#E5484D]">
                   <span className="inline-flex items-center gap-2">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-[#E5484D]" />
-                    Listening ({langCfg.speechLang})…
+                    {t('voice.listening', { lang: voice.speechLang })}
                     {voice.interimText && <span className="font-normal italic text-[#242424]">“{voice.interimText}”</span>}
                   </span>
                   <button
@@ -451,19 +489,31 @@ export function AssistantPage() {
                     onClick={voice.stopAll}
                     className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#E5484D]"
                   >
-                    Stop
+                    {t('common.stop')}
                   </button>
                 </div>
               )}
               {!voice.listening && voice.speaking && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FFD2B8] bg-[#FFF1E8] px-3 py-2 text-xs font-bold text-[#FF6B2C]">
-                  <span>Speaking reply…</span>
+                  <span>{t('voice.speaking')}</span>
                   <button
                     type="button"
                     onClick={voice.stopAll}
                     className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#FF6B2C]"
                   >
-                    Stop
+                    {t('common.stop')}
+                  </button>
+                </div>
+              )}
+              {voiceDraftReady && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C5ECD9] bg-[#EAF8F1] px-3 py-1.5 text-xs font-semibold text-[#22A06B]">
+                  <span>{t('voice.recognizedReady')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceDraftReady(false)}
+                    className="font-bold hover:underline"
+                  >
+                    {t('common.dismiss')}
                   </button>
                 </div>
               )}
@@ -471,7 +521,7 @@ export function AssistantPage() {
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FDE2AD] bg-[#FFF7E6] px-3 py-2 text-xs font-medium text-[#B45309]">
                   <span>{voice.error}</span>
                   <button type="button" onClick={voice.clearError} className="font-bold hover:underline">
-                    Dismiss
+                    {t('common.dismiss')}
                   </button>
                 </div>
               )}
@@ -485,7 +535,7 @@ export function AssistantPage() {
             <button
               type="button"
               onClick={() => void voice.toggleListening()}
-              title={voice.listening || voice.speaking ? 'Stop voice' : `Speak (${langCfg.speechLang})`}
+              title={voice.listening || voice.speaking ? t('common.stop') : `Voice (${voice.speechLang})`}
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
                 voice.listening || voice.speaking
                   ? 'animate-pulse bg-[#E5484D] text-white'
@@ -508,9 +558,22 @@ export function AssistantPage() {
               className="h-10 rounded-xl px-4"
               rightIcon={<Send className="h-4 w-4" />}
             >
-              Send
+              {t('common.send')}
             </Button>
           </form>
+
+          <div className="mx-auto mt-1.5 flex max-w-3xl flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#777777]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={voice.editBeforeSend}
+                onChange={(e) => voice.setEditBeforeSend(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#FF6B2C]"
+              />
+              <span>{t('voice.editBeforeSend')}</span>
+            </label>
+            <span className="font-mono text-[10.5px]">STT/TTS: {voice.speechLang}</span>
+          </div>
         </div>
       </div>
 
@@ -519,17 +582,17 @@ export function AssistantPage() {
         <div className="flex items-center justify-between border-b border-[#F3E8E0] pb-3">
           <div className="flex items-center gap-2 text-sm font-extrabold text-[#242424]">
             <ShoppingBag className="h-4 w-4 text-[#FF6B2C]" />
-            Live Cart ({cart?.itemCount ?? 0})
+            {t('assistant.liveCart', { count: cart?.itemCount ?? 0 })}
           </div>
           <Link to="/cart" className="text-xs font-bold text-[#FF6B2C] hover:underline">
-            Full Cart
+            {t('assistant.fullCart')}
           </Link>
         </div>
 
         <div className="flex-1 space-y-2.5 overflow-y-auto py-3">
           {!cart || cart.items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#E8D5C7] bg-[#FFFDFC] p-5 text-center text-xs text-[#777777]">
-              Tell Twiggy what to add — e.g. <em>&ldquo;I want spicy paneer pizza under ₹300&rdquo;</em>.
+              {t('assistant.emptyCartHint')}
             </div>
           ) : (
             cart.items.map((item) => (
@@ -541,7 +604,7 @@ export function AssistantPage() {
                   <span>{formatInr(item.lineTotal)}</span>
                 </div>
                 <div className="mt-0.5 truncate text-[11px] text-[#777777]">{item.restaurantName}</div>
-                {item.notes && <div className="mt-1 text-[10.5px] italic text-[#777777]">Note: {item.notes}</div>}
+                {item.notes && <div className="mt-1 text-[10.5px] italic text-[#777777]">{item.notes}</div>}
               </div>
             ))
           )}
@@ -550,15 +613,15 @@ export function AssistantPage() {
         {cart && cart.items.length > 0 && (
           <div className="space-y-3 border-t border-[#F3E8E0] pt-3">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-[#777777]">Estimated Total</span>
+              <span className="text-[#777777]">{t('assistant.estimatedTotal')}</span>
               <span className="text-base font-extrabold text-[#242424]">{formatInr(cart.total)}</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" size="sm" onClick={() => void handlePreviewCartFromPanel()}>
-                Preview
+                {t('assistant.preview')}
               </Button>
               <Button variant="primary" size="sm" onClick={() => navigate('/checkout')}>
-                Checkout
+                {t('assistant.checkout')}
               </Button>
             </div>
           </div>
@@ -569,22 +632,23 @@ export function AssistantPage() {
       <Modal
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
-        title="Conversation & Order Context"
-        subtitle={`Active session: ${sessionId ?? 'Not started yet'} · ${user?.city ?? ''}`}
+        title={t('assistant.historyTitle')}
+        subtitle={t('assistant.activeSession', { id: sessionId ?? '—', city: user?.city ?? '' })}
       >
         <div className="space-y-4 text-xs">
           <div>
-            <h4 className="mb-2 font-extrabold text-[#242424]">Current Conversation ({messages.length} messages)</h4>
+            <h4 className="mb-2 font-extrabold text-[#242424]">
+              {t('assistant.currentConv', { count: messages.length })}
+            </h4>
             {messages.length === 0 ? (
-              <p className="rounded-xl bg-[#FFFDFC] p-3 text-[#777777]">
-                No messages yet in this session. Send a prompt to begin ordering!
-              </p>
+              <p className="rounded-xl bg-[#FFFDFC] p-3 text-[#777777]">{t('assistant.noMessages')}</p>
             ) : (
               <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#F0E3DA] p-2.5">
                 {messages.map((m) => (
                   <div key={m.id} className="flex justify-between gap-2 border-b border-[#F5ECE4] pb-1.5 last:border-0">
                     <span className="truncate font-medium text-[#242424]">
-                      <strong className="text-[#FF6B2C]">{m.role === 'user' ? 'You' : 'Twiggy'}:</strong> {m.content}
+                      <strong className="text-[#FF6B2C]">{m.role === 'user' ? t('common.you') : 'Twiggy'}:</strong>{' '}
+                      {m.content}
                     </span>
                     <span className="shrink-0 text-[10px] text-[#777777]">{formatMessageTime(m.createdAt)}</span>
                   </div>
@@ -594,9 +658,9 @@ export function AssistantPage() {
           </div>
 
           <div>
-            <h4 className="mb-2 font-extrabold text-[#242424]">Past Orders ({orders.length})</h4>
+            <h4 className="mb-2 font-extrabold text-[#242424]">{t('assistant.pastOrders', { count: orders.length })}</h4>
             {orders.length === 0 ? (
-              <p className="text-[#777777]">No placed orders yet.</p>
+              <p className="text-[#777777]">{t('assistant.noPlacedOrders')}</p>
             ) : (
               <div className="space-y-1.5">
                 {orders.slice(0, 5).map((ord) => (

@@ -22,14 +22,19 @@ import {
   VegBadge,
 } from '../components/ui';
 import { useCart } from '../context/CartContext';
-import { useChat } from '../context/ChatContext';
+import { useChat, useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
-import { inferDishDescription, inferDishIngredients } from '../utils/dishMedia';
-import { formatInr, getSpiceMeta } from '../utils/format';
+import { translateAllergen, translateDishDescription, translateSpiceLabel } from '../i18n';
 import type { DishItem, RestaurantItem } from '../types';
+import { inferDishIngredients } from '../utils/dishMedia';
+import { formatInr, getSpiceMeta } from '../utils/format';
 
 const PORTION_OPTIONS = ['Regular', 'Large Portion', 'Chef Special Bowl'];
-const SPICE_OPTIONS = ['Mild', 'Medium', 'Extra Spicy'];
+const SPICE_OPTIONS = [
+  { id: 'Mild', level: 1 },
+  { id: 'Medium', level: 2 },
+  { id: 'Extra Spicy', level: 4 },
+];
 const ADDON_OPTIONS = ['Extra Cheese / Paneer', 'Mint Chutney', 'Fresh Raita', 'No Onion / Garlic Note'];
 
 export function FoodDetailPage() {
@@ -40,6 +45,7 @@ export function FoodDetailPage() {
 
   const { addToCart } = useCart();
   const { sendMessage, setDrawerOpen } = useChat();
+  const { uiLanguage, t } = useI18n();
   const { isDishFavourite, toggleFavouriteDish } = usePreferences();
 
   const statePayload = (location.state ?? {}) as { dish?: DishItem; restaurant?: RestaurantItem };
@@ -79,7 +85,6 @@ export function FoodDetailPage() {
             return;
           }
         }
-        // Fallback: look across restaurants when opened without ?restaurant=
         const restRes = await api.restaurants({ include_closed: true, limit: 120 });
         for (const r of restRes.restaurants) {
           if (r.sampleSafeDishes?.some((sd) => sd.id === id)) {
@@ -92,7 +97,7 @@ export function FoodDetailPage() {
             }
           }
         }
-        if (active) setError('Dish details could not be loaded. Open a restaurant menu to browse dishes.');
+        if (active) setError('Dish details could not be loaded.');
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Failed to load dish');
       } finally {
@@ -120,11 +125,11 @@ export function FoodDetailPage() {
       <div className="mx-auto max-w-3xl px-4 py-12">
         <EmptyState
           mood="thinking"
-          title="Dish not found"
-          description={error || 'Select a dish from any restaurant menu to customize and add it.'}
+          title={t('foodDetail.notFound')}
+          description={error || t('foodDetail.notFound')}
           action={
             <Button variant="primary" onClick={() => navigate('/restaurants')}>
-              Explore Restaurants
+              {t('nav.restaurants')}
             </Button>
           }
         />
@@ -134,7 +139,13 @@ export function FoodDetailPage() {
 
   const fav = isDishFavourite(dish.id);
   const spice = getSpiceMeta(dish.spiceLevel);
-  const description = inferDishDescription(dish.name, dish.vegType, dish.spiceLevel, dish.allergens);
+  const description = translateDishDescription(
+    uiLanguage,
+    dish.name,
+    dish.vegType,
+    dish.spiceLevel,
+    dish.allergens,
+  );
   const ingredients = inferDishIngredients(dish.name, restaurant?.cuisine);
   const isOrderable = dish.safeForUser && dish.restaurantIsOpen;
 
@@ -167,7 +178,7 @@ export function FoodDetailPage() {
           className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF6B2C] hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to {dish.restaurantName}
+          {t('foodDetail.backToRest', { name: dish.restaurantName })}
         </button>
 
         <Button
@@ -179,7 +190,7 @@ export function FoodDetailPage() {
             void sendMessage(`Add ${qty} ${dish.name} from ${dish.restaurantName}`);
           }}
         >
-          Order via Ask Twiggy
+          {t('foodDetail.orderViaAsk')}
         </Button>
       </div>
 
@@ -220,7 +231,7 @@ export function FoodDetailPage() {
 
           <Card className="space-y-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#777777]">
-              Key Ingredients &amp; Allergens
+              {t('foodDetail.ingredientsTitle')}
             </h3>
             <div className="flex flex-wrap gap-1.5">
               {ingredients.map((ing) => (
@@ -231,11 +242,11 @@ export function FoodDetailPage() {
             </div>
             {dish.allergens.length > 0 ? (
               <div className="text-xs text-[#777777]">
-                <strong className="text-[#242424]">Declared allergens:</strong>{' '}
-                {dish.allergens.map((a) => a.replace('_', ' ')).join(', ')}
+                <strong className="text-[#242424]">{t('foodDetail.declaredAllergens')}</strong>{' '}
+                {dish.allergens.map((a) => translateAllergen(uiLanguage, a)).join(', ')}
               </div>
             ) : (
-              <div className="text-xs font-semibold text-[#22A06B]">No major declared allergens</div>
+              <div className="text-xs font-semibold text-[#22A06B]">{t('foodDetail.noAllergens')}</div>
             )}
           </Card>
         </div>
@@ -248,7 +259,7 @@ export function FoodDetailPage() {
                 <VegBadge vegType={dish.vegType} jainFriendly={dish.jainFriendly} showLabel />
                 {spice.peppers && (
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${spice.colorClass}`}>
-                    {spice.peppers} {spice.label}
+                    {spice.peppers} {translateSpiceLabel(uiLanguage, dish.spiceLevel)}
                   </span>
                 )}
               </div>
@@ -268,38 +279,40 @@ export function FoodDetailPage() {
 
             <div className="flex flex-wrap items-center gap-4 border-y border-[#F3E8E0] py-3">
               <div>
-                <div className="text-[11px] font-bold uppercase text-[#777777]">Unit Price</div>
+                <div className="text-[11px] font-bold uppercase text-[#777777]">{t('foodDetail.unitPrice')}</div>
                 <div className="text-xl font-extrabold text-[#242424]">{formatInr(dish.price)}</div>
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase text-[#777777]">Delivery Estimate</div>
+                <div className="text-[11px] font-bold uppercase text-[#777777]">
+                  {t('foodDetail.deliveryEstimate')}
+                </div>
                 <div className="flex items-center gap-1 text-sm font-bold text-[#242424]">
-                  <Clock className="h-4 w-4 text-[#FF6B2C]" />~{dish.etaMinutes} mins (prep {dish.prepMinutes}m)
+                  <Clock className="h-4 w-4 text-[#FF6B2C]" />~{dish.etaMinutes} {t('common.mins')}
                 </div>
               </div>
             </div>
 
-            {/* Guardrail Status Banner */}
             {isOrderable ? (
               <div className="flex items-center gap-2 rounded-xl border border-[#C5ECD9] bg-[#EAF8F1] px-3.5 py-2.5 text-xs font-bold text-[#22A06B]">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span>Verified safe against your diet &amp; allergen guardrails.</span>
+                <span>{t('foodDetail.verifiedSafe')}</span>
               </div>
             ) : (
               <div className="flex items-start gap-2 rounded-xl border border-[#F7C9CB] bg-[#FDEEEE] px-3.5 py-2.5 text-xs font-bold text-[#E5484D]">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   {!dish.restaurantIsOpen
-                    ? `${dish.restaurantName} is currently closed and cannot take orders.`
+                    ? t('foodDetail.closedNotice', { name: dish.restaurantName })
                     : dish.blockedReasons.join(' ')}
                 </span>
               </div>
             )}
 
-            {/* Customization: Portion & Spice */}
             <div className="space-y-3">
               <div>
-                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">Portion Preference</span>
+                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">
+                  {t('foodDetail.portionPref')}
+                </span>
                 <div className="flex flex-wrap gap-2">
                   {PORTION_OPTIONS.map((opt) => (
                     <button
@@ -319,20 +332,20 @@ export function FoodDetailPage() {
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">Spice Level Preference</span>
+                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">{t('foodDetail.spicePref')}</span>
                 <div className="flex flex-wrap gap-2">
                   {SPICE_OPTIONS.map((opt) => (
                     <button
-                      key={opt}
+                      key={opt.id}
                       type="button"
-                      onClick={() => setSpiceChoice(opt)}
+                      onClick={() => setSpiceChoice(opt.id)}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                        spiceChoice === opt
+                        spiceChoice === opt.id
                           ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
                           : 'border-[#E8D5C7] bg-white text-[#242424]'
                       }`}
                     >
-                      {opt}
+                      {translateSpiceLabel(uiLanguage, opt.level)}
                     </button>
                   ))}
                 </div>
@@ -340,7 +353,8 @@ export function FoodDetailPage() {
 
               <div>
                 <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">
-                  Add-ons &amp; Kitchen Notes <span className="font-normal text-[#777777]">(saved to order notes)</span>
+                  {t('foodDetail.addonsTitle')}{' '}
+                  <span className="font-normal text-[#777777]">{t('foodDetail.savedToNotes')}</span>
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {ADDON_OPTIONS.map((addon) => {
@@ -365,20 +379,19 @@ export function FoodDetailPage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-extrabold text-[#242424]" htmlFor="dish-instructions">
-                  Special Instructions
+                  {t('foodDetail.specialInstructions')}
                 </label>
                 <textarea
                   id="dish-instructions"
                   rows={2}
                   value={instructions}
                   onChange={(e) => setInstructions(e.target.value)}
-                  placeholder="E.g. Make it less oily, pack chutney separately..."
+                  placeholder={t('foodDetail.instructionsPlaceholder')}
                   className="w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] p-3 text-xs outline-none focus:border-[#FF6B2C] focus:bg-white"
                 />
               </div>
             </div>
 
-            {/* Quantity & Add to Cart Footer */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F3E8E0] pt-4">
               <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E8D5C7] bg-[#FFFDFC] p-1">
                 <button
@@ -408,8 +421,8 @@ export function FoodDetailPage() {
                 className="flex-1 sm:flex-initial sm:min-w-[220px]"
               >
                 {isOrderable
-                  ? `Add to Cart · ${formatInr(dish.price * qty)}`
-                  : 'Blocked by Safety Guardrail'}
+                  ? `${t('common.addToCart')} · ${formatInr(dish.price * qty)}`
+                  : t('foodDetail.blockedBtn')}
               </Button>
             </div>
           </Card>

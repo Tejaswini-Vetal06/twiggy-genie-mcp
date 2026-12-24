@@ -13,8 +13,10 @@ import {
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { useChat } from '../../context/ChatContext';
+import { useChat, useI18n } from '../../context/ChatContext';
 import { usePreferences } from '../../context/PreferencesContext';
+import { translateAllergen, translateDiet } from '../../i18n';
+import { formatInr } from '../../utils/format';
 import { GenieLogo } from '../GenieLogo';
 
 const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
@@ -23,6 +25,7 @@ export function DesktopSidebar() {
   const { user, meta, logout } = useAuth();
   const { cart } = useCart();
   const { orders } = useChat();
+  const { uiLanguage, t } = useI18n();
   const { favouriteRestaurants, favouriteDishes } = usePreferences();
   const navigate = useNavigate();
 
@@ -30,14 +33,14 @@ export function DesktopSidebar() {
   const favCount = favouriteRestaurants.length + favouriteDishes.length;
 
   const navItems = [
-    { to: '/home', label: 'Home', icon: Home },
-    { to: '/assistant', label: 'Ask Twiggy AI', icon: Sparkles, highlight: true },
-    { to: '/restaurants', label: 'Explore Restaurants', icon: Compass },
-    { to: '/cart', label: 'My Cart', icon: ShoppingCart, badge: cart?.itemCount || 0 },
-    { to: '/orders', label: 'My Orders', icon: Package, badge: activeOrderCount },
-    { to: '/favourites', label: 'Favourites', icon: Heart, badge: favCount },
-    { to: '/profile', label: 'Profile', icon: User },
-    { to: '/settings', label: 'Settings', icon: Settings },
+    { to: '/home', label: t('nav.home'), icon: Home },
+    { to: '/assistant', label: t('nav.assistant'), icon: Sparkles, highlight: true },
+    { to: '/restaurants', label: t('nav.restaurants'), icon: Compass },
+    { to: '/cart', label: t('nav.cart'), icon: ShoppingCart, badge: cart?.itemCount || 0 },
+    { to: '/orders', label: t('nav.orders'), icon: Package, badge: activeOrderCount },
+    { to: '/favourites', label: t('nav.favourites'), icon: Heart, badge: favCount },
+    { to: '/profile', label: t('nav.profile'), icon: User },
+    { to: '/settings', label: t('nav.settings'), icon: Settings },
   ];
 
   const handleLogout = async () => {
@@ -54,12 +57,8 @@ export function DesktopSidebar() {
       >
         <GenieLogo size={40} className="shrink-0 rounded-xl shadow-sm" />
         <div className="min-w-0">
-          <div className="truncate text-sm font-extrabold tracking-tight text-[#242424]">
-            Twiggy Genie
-          </div>
-          <div className="truncate text-[11px] font-semibold text-[#FF6B2C]">
-            Craving? Just Ask Twiggy!
-          </div>
+          <div className="truncate text-sm font-extrabold tracking-tight text-[#242424]">{t('brand.name')}</div>
+          <div className="truncate text-[11px] font-semibold text-[#FF6B2C]">{t('brand.tagline')}</div>
         </div>
       </NavLink>
 
@@ -114,15 +113,19 @@ export function DesktopSidebar() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#22A06B]">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Guardrails Active</span>
+                <span>{t('nav.guardrailsActive')}</span>
               </div>
               <span className="rounded-full bg-[#EAF8F1] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#22A06B]">
-                {user.diet}
+                {translateDiet(uiLanguage, user.diet)}
               </span>
             </div>
             <p className="mt-1 truncate text-[11px] text-[#777777]">
-              {user.city} · Budget ₹{user.budget}
-              {user.allergens.length > 0 ? ` · No ${user.allergens.join(', ')}` : ''}
+              {t('nav.budgetLine', { city: user.city, budget: formatInr(user.budget) })}
+              {user.allergens.length > 0
+                ? ` · ${t('nav.noAllergenPrefix', {
+                    list: user.allergens.map((a) => translateAllergen(uiLanguage, a)).join(', '),
+                  })}`
+                : ''}
             </p>
             <div className="mt-2.5 flex items-center justify-between border-t border-[#F3E8E0] pt-2 text-[11px]">
               <span className="inline-flex items-center gap-1.5 font-medium text-[#777777]">
@@ -135,7 +138,7 @@ export function DesktopSidebar() {
                 className="inline-flex items-center gap-1 font-bold text-[#777777] hover:text-[#E5484D]"
               >
                 <LogOut className="h-3 w-3" />
-                Logout
+                {t('nav.logout')}
               </button>
             </div>
           </div>

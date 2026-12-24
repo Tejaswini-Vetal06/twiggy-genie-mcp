@@ -1,15 +1,19 @@
 import { Clock, Heart, MapPin, ShieldCheck, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '../../context/ChatContext';
 import { usePreferences } from '../../context/PreferencesContext';
+import { translateCuisine } from '../../i18n';
 import type { RestaurantItem } from '../../types';
-import { formatDeliveryFee, formatEta, getRestaurantOfferBadge } from '../../utils/format';
+import { formatDeliveryFee, formatEta, formatInr, getRestaurantOfferBadge } from '../../utils/format';
 import { Badge, Card, FoodImage, RatingPill } from '../ui';
 
 export function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
+  const { uiLanguage, t } = useI18n();
   const { isRestaurantFavourite, toggleFavouriteRestaurant } = usePreferences();
   const fav = isRestaurantFavourite(restaurant.id);
   const offer = getRestaurantOfferBadge(restaurant.id, restaurant.rating);
   const fee = formatDeliveryFee(restaurant.distanceKm);
+  const localizedCuisine = translateCuisine(uiLanguage, restaurant.cuisine);
 
   return (
     <Card
@@ -29,11 +33,11 @@ export function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
 
           {/* Top overlay badges */}
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            {!restaurant.isOpen && <Badge tone="error">Closed</Badge>}
+            {!restaurant.isOpen && <Badge tone="error">{t('common.closed')}</Badge>}
             {restaurant.injectionDetected && (
               <Badge tone="neutral" className="bg-white/95 text-[#242424]">
                 <ShieldCheck className="h-3 w-3 text-[#22A06B]" />
-                Sanitized
+                {t('common.sanitized')}
               </Badge>
             )}
           </div>
@@ -62,8 +66,7 @@ export function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
                 {restaurant.name}
               </h3>
               <p className="mt-0.5 truncate text-xs font-medium text-[#777777]">
-                {restaurant.cuisine} · {restaurant.safeDishCount} safe dish
-                {restaurant.safeDishCount === 1 ? '' : 'es'}
+                {localizedCuisine} · {t('common.safeDishesCount', { count: restaurant.safeDishCount })}
               </p>
             </div>
             <RatingPill rating={restaurant.rating} />
@@ -72,10 +75,12 @@ export function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
           <div className="mt-3 flex items-center justify-between border-t border-[#F5ECE4] pt-2.5 text-[11px] text-[#777777]">
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3 w-3 text-[#FF6B2C]" />
-              {restaurant.distanceKm.toFixed(1)} km · ₹{fee} delivery
+              {t('common.deliveryFeeShort', { km: restaurant.distanceKm.toFixed(1), fee: formatInr(fee) })}
             </span>
             {restaurant.minSafePrice !== null && (
-              <span className="font-semibold text-[#242424]">From ₹{restaurant.minSafePrice}</span>
+              <span className="font-semibold text-[#242424]">
+                {t('common.fromPrice', { price: formatInr(restaurant.minSafePrice) })}
+              </span>
             )}
           </div>
         </div>

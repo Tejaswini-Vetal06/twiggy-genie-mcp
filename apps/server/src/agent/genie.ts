@@ -23,7 +23,27 @@ import {
   detectLanguageAndScript,
   formatLocalizedPhrase,
   type ActiveSearchMemory,
+  type DetectedLanguageInfo,
+  type SupportedLang,
 } from './multilingualNlp.js';
+import {
+  formatLocalizedAddedReply,
+  formatLocalizedCartEmpty,
+  formatLocalizedCartSnapshot,
+  formatLocalizedCartViewReply,
+  formatLocalizedNoOrderToTrack,
+  formatLocalizedOptionsReply,
+  formatLocalizedOrderPlaced,
+  formatLocalizedPaymentPrompt,
+  formatLocalizedPlainNoCancel,
+  formatLocalizedPreviewReply,
+  formatLocalizedRemovedItem,
+  formatLocalizedRestaurantsHeader,
+  formatLocalizedSearchIntro,
+  formatLocalizedTrackReply,
+  getAnythingElseActions,
+  getCartQuickActions,
+} from './multilingualReplies.js';
 import {
   ANYTHING_ELSE_ACTIONS,
   buildSavedOptionsFromDishes,
@@ -401,13 +421,13 @@ function extractMentionedAllergens(text: string): string[] {
   const lower = text.toLowerCase();
   const found: string[] = [];
   const patterns: Array<[RegExp, string]> = [
-    [/\b(no|without|allergic to|avoid)\s+(peanut|peanuts|groundnut|moongphali)\b/, 'peanut'],
-    [/\b(no|without|allergic to|avoid)\s+(dairy|milk|lactose)\b|\bdairy[\s-]free\b/, 'dairy'],
-    [/\b(no|without|allergic to|avoid)\s+(gluten|wheat)\b|\bgluten[\s-]free\b/, 'gluten'],
-    [/\b(no|without|allergic to|avoid)\s+(soy|soya)\b|\bsoy[\s-]free\b/, 'soy'],
-    [/\b(no|without|allergic to|avoid)\s+(egg|eggs|anda)\b|\begg[\s-]free\b/, 'egg'],
-    [/\b(no|without|allergic to|avoid)\s+(shellfish|prawn|prawns|shrimp)\b/, 'shellfish'],
-    [/\b(no|without|allergic to|avoid)\s+(tree\s*nuts?|nuts?|cashew|almond)\b|\bnut[\s-]free\b/, 'tree_nut'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(peanut|peanuts|groundnut|moongphali|shengdane)\b|\b(peanut|peanuts|groundnut|moongphali|shengdane)\s+(nahi|nako|free|less)\b|बिना\s*मूंगफली|मूंगफली\s*(?:नहीं|नाही|नको)|शेंगदाणे\s*(?:नसलेलं|नसलेले|नाही|नको)|ಕಡಲೆಕಾಯಿ\s*ಇಲ್ಲ|వేరుశనగ\s*లేని|வேர்க்கடலை\s*இல்லாத/iu, 'peanut'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(dairy|milk|lactose|doodh)\b|\bdairy[\s-]free\b|बिना\s*दूध|डेयरी\s*नहीं/iu, 'dairy'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(gluten|wheat)\b|\bgluten[\s-]free\b/i, 'gluten'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(soy|soya)\b|\bsoy[\s-]free\b/i, 'soy'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(egg|eggs|anda)\b|\begg[\s-]free\b|\banda\s+nahi\b|बिना\s*अंडे|अंडा\s*नहीं/iu, 'egg'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(shellfish|prawn|prawns|shrimp)\b/i, 'shellfish'],
+    [/\b(no|without|allergic to|avoid|bina)\s+(tree\s*nuts?|nuts?|cashew|almond)\b|\bnut[\s-]free\b/i, 'tree_nut'],
   ];
   for (const [re, name] of patterns) {
     if (re.test(lower)) found.push(normalizeAllergen(name));
@@ -489,6 +509,22 @@ function isPlainNegativeReply(text: string): boolean {
   );
 }
 
+function resolveReplyLanguage(
+  userMessage: string,
+  language = 'en',
+  aiLanguage = 'auto',
+): DetectedLanguageInfo {
+  const validLangs: SupportedLang[] = ['en', 'hi', 'mr', 'kn', 'te', 'ur', 'ta', 'bn', 'hinglish'];
+  if (aiLanguage && aiLanguage !== 'auto' && validLangs.includes(aiLanguage as SupportedLang)) {
+    const locked = aiLanguage as SupportedLang;
+    return {
+      lang: locked,
+      script: locked === 'en' || locked === 'hinglish' ? 'latin' : 'native',
+    };
+  }
+  return detectLanguageAndScript(userMessage, language);
+}
+
 async function runDeterministicPlanner(
   mcp: TwiggyMcpClientSession,
   user: UserProfile,
@@ -497,6 +533,7 @@ async function runDeterministicPlanner(
   db: DatabaseSync,
   emit: (event: GenieStreamEvent) => void,
   language = 'en',
+  aiLanguage = 'auto',
 ): Promise<{
   reply: string;
   toolTraces: ToolTraceEvent[];
@@ -512,6 +549,7 @@ async function runDeterministicPlanner(
   let quickActions: QuickActionButton[] | undefined;
   let askedClarifyingQuestion = false;
   let highValueGate = false;
+  const detectedInfo = resolveReplyLanguage(userMessage, language, aiLanguage);
 
   const call = async (name: string, args: Record<string, unknown>) => {
     emit({ type: 'status', data: `Calling MCP tool: ${name}...` });
@@ -567,11 +605,11 @@ async function runDeterministicPlanner(
     const updatedCart = (addRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
 
     return {
-      reply: formatAddedAnythingElseReply(option.dishName, option.price, quantity, updatedCart),
+      reply: formatLocalizedAddedReply(detectedInfo, option.dishName, option.price, quantity, updatedCart),
       toolTraces,
       preview: null,
       order: null,
-      quickActions: ANYTHING_ELSE_ACTIONS,
+      quickActions: getAnythingElseActions(detectedInfo),
       askedClarifyingQuestion: true,
       highValueGate: false,
     };
@@ -610,7 +648,7 @@ async function runDeterministicPlanner(
     highValueGate = preview.requiresHighValueReconfirmation && state.highValueConfirmedCartHash !== sig;
     emit({ type: 'preview', data: preview });
     return {
-      reply: formatPreviewAskPlaceReply(preview, lead),
+      reply: formatLocalizedPreviewReply(detectedInfo, preview, lead),
       toolTraces,
       preview,
       order: null,
@@ -621,7 +659,6 @@ async function runDeterministicPlanner(
 
   const lower = userMessage.trim().toLowerCase();
   const normInput = normalizeUserText(userMessage);
-  const detectedInfo = detectLanguageAndScript(userMessage, language);
   const parsedRaw = parseFoodIntent(userMessage, user.diet);
   const conversationalPre = classifyAndRespondConversational(userMessage, detectedInfo, user, state.activeQuery ?? undefined, db);
   if (conversationalPre && !state.pendingPreview && state.stage !== 'payment' && !state.awaitingAnythingElse) {
@@ -800,15 +837,22 @@ async function runDeterministicPlanner(
     recordLike(state, likePhrase[1].trim());
   }
 
-  // 0a. Handle "no <dish name>" / "remove <dish name>" (English + Hindi/Marathi/Kannada/Telugu/Tamil/Hinglish)
+  // 0a. Handle "no <dish name>" / "remove <dish name>" / "remove this item" (EN + Hinglish + HI/MR/KN/TE/TA)
+  const isRemoveThisItemPhrase =
+    /(?:कार्ट\s*से\s*(?:यह|ये|इस)\s*(?:आइटम|डिश|चीज़)?\s*हटा|हा\s*पदार्थ\s*कार्टमधून\s*काढ|cart\s+mein\s+se\s+(?:ye|yeh|is|this)\s+(?:item|dish)\s+(?:remove|hata)|remove\s+this\s+(?:item|dish))/iu.test(
+      userMessage,
+    );
   if (
+    isRemoveThisItemPhrase ||
     /\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower) ||
     /\bremove\b/i.test(normInput)
   ) {
     const currentCart = getCart(db, user);
     if (currentCart.items.length > 0) {
       const removalInput = /\bremove\b/i.test(normInput) ? normInput : lower;
-      const matchedItem = findCartItemMentionedForRemoval(removalInput, currentCart.items);
+      const matchedItem = isRemoveThisItemPhrase
+        ? currentCart.items[currentCart.items.length - 1]
+        : findCartItemMentionedForRemoval(removalInput, currentCart.items);
       if (matchedItem) {
         await call('add_to_cart', { dish_id: matchedItem.dishId, quantity: 0, mode: 'set' });
         recordDislike(state, matchedItem.dishId, matchedItem.name);
@@ -819,7 +863,7 @@ async function runDeterministicPlanner(
         if (nextCart.items.length === 0) {
           state.stage = 'browsing';
           return {
-            reply: `Removed **${matchedItem.name}** (and won't suggest it again this session). Your cart is now empty (Total: **₹0**) — what would you like instead?`,
+            reply: formatLocalizedRemovedItem(detectedInfo, matchedItem.name, nextCart),
             toolTraces,
             preview: null,
             order: null,
@@ -827,9 +871,7 @@ async function runDeterministicPlanner(
             highValueGate: false,
           };
         }
-        return previewAndAskPlace(
-          `Removed **${matchedItem.name}** (won't suggest it again this session) and kept everything else.\n\n${formatCartSnapshot(nextCart)}`,
-        );
+        return previewAndAskPlace(formatLocalizedRemovedItem(detectedInfo, matchedItem.name, nextCart));
       }
       // Explicit removal of a dish that is NOT in the cart -> stay honest instead of ordering it!
       if (/^(?:remove|delete|drop)\s+/i.test(lower)) {
@@ -856,7 +898,7 @@ async function runDeterministicPlanner(
     state.selectedPaymentMethod = null;
     state.stage = currentCart.items.length > 0 ? 'cart' : 'browsing';
     return {
-      reply: `Okay, I cancelled the confirmation — your order was **not** placed and your cart is still intact:\n${formatCartSnapshot(currentCart)}\n\nWhat would you like to change? (You can say **"no <item>"** to remove one dish, **"make it two"**, or **"swap <item>"**.)`,
+      reply: formatLocalizedPlainNoCancel(detectedInfo, currentCart),
       toolTraces,
       preview: null,
       order: null,
@@ -899,12 +941,16 @@ async function runDeterministicPlanner(
   }
 
   // 2. Track ONLY after a real order ID exists! (English + localized)
-  if (/\b(track|status|where is my order|kahan hai)\b/.test(lower) || /\btrack order\b/.test(normInput)) {
+  if (
+    /\b(track|status|where is my order|kahan hai|kahan pahuncha|pahuncha)\b/.test(lower) ||
+    /\btrack order\b/.test(normInput) ||
+    /(मेरा\s*ऑर्डर\s*कहाँ|माझी\s*ऑर्डर\s*कुठपर्यंत)/u.test(userMessage)
+  ) {
     const idMatch = userMessage.match(/\b(ORD_[A-Z0-9]+)\b/i);
     const targetId = idMatch?.[1] ?? state.lastOrderId;
     if (!targetId) {
       return {
-        reply: "You don't have a placed order yet to track. Pick a dish, confirm the preview, and choose payment first — then I'll share your live order ID and tracker!",
+        reply: formatLocalizedNoOrderToTrack(detectedInfo),
         toolTraces,
         preview: null,
         order: null,
@@ -919,7 +965,7 @@ async function runDeterministicPlanner(
       state.stage = 'tracking';
       emit({ type: 'order', data: ord });
       return {
-        reply: `Order **${ord.id}** is currently **${ord.status}**${ord.remainingMinutes > 0 ? ` (about ${ord.remainingMinutes} min left)` : ''}.\n\nThank you for ordering with Twiggy Genie! Need anything else, or would you like to add more items?`,
+        reply: formatLocalizedTrackReply(detectedInfo, ord),
         toolTraces,
         preview,
         order,
@@ -1010,7 +1056,7 @@ async function runDeterministicPlanner(
               ? `${chosenPayment} · **Demo online payment** (no real card charged)`
               : `COD · Cash on Delivery`;
         return {
-          reply: `Order **${placed.id}** is **PLACED** (${paymentDesc})! Total: **₹${placed.total}** arriving in ~**${placed.estimatedEtaMinutes} min** at *${placed.deliveryAddress}*. Say **"track"** anytime for live updates.`,
+          reply: formatLocalizedOrderPlaced(detectedInfo, placed, paymentDesc),
           toolTraces,
           preview,
           order,
@@ -1065,7 +1111,7 @@ async function runDeterministicPlanner(
       // Transition to PAYMENT stage (never place without explicit payment choice!)
       state.stage = 'payment';
       return {
-        reply: `Exact cart confirmed (**₹${state.pendingPreview.total}**)! Now choose a demo payment method (**UPI**, **COD**, **Card**, or **Pluxee**) to place your order.`,
+        reply: formatLocalizedPaymentPrompt(detectedInfo, state.pendingPreview.total),
         toolTraces,
         preview: null,
         order: null,
@@ -1161,7 +1207,7 @@ async function runDeterministicPlanner(
     const cartData = cartRes.data.cart as CartSummary | undefined;
     if (!cartData || cartData.itemCount === 0) {
       return {
-        reply: 'Your cart is empty. Tell me what dish you want to add (for example: **"add 1 masala dosa"** or **"search restaurants in Bengaluru"**)!',
+        reply: formatLocalizedCartEmpty(detectedInfo, user.city),
         toolTraces,
         preview,
         order,
@@ -1171,14 +1217,11 @@ async function runDeterministicPlanner(
     }
     state.stage = 'cart';
     return {
-      reply: `Here's your cart (${cartData.itemCount} item${cartData.itemCount === 1 ? '' : 's'}):\n${formatCartSnapshot(cartData)}\n\nWould you like to **preview cart** (checkout) or **add more**?`,
+      reply: formatLocalizedCartViewReply(detectedInfo, cartData),
       toolTraces,
       preview,
       order,
-      quickActions: [
-        { label: 'Preview Cart / Checkout', value: 'preview cart' },
-        { label: 'Add more', value: 'add more' },
-      ],
+      quickActions: getCartQuickActions(detectedInfo),
       askedClarifyingQuestion,
       highValueGate,
     };
@@ -1372,7 +1415,7 @@ async function runDeterministicPlanner(
   const maxSpice = parsedIntent.maxSpice;
   const jainOnly = parsedIntent.jainOnly;
   const vegOnly = parsedIntent.vegOnly;
-  const extraAllergens = extractMentionedAllergens(normLower);
+  const extraAllergens = [...new Set([...extractMentionedAllergens(userMessage), ...extractMentionedAllergens(normLower)])];
 
   const requestedTrapMap: Array<{ re: RegExp; allergen: string }> = [
     { re: /\b(prawn|prawns|shrimp|crab|lobster|jhinga|shellfish)\b/, allergen: 'shellfish' },
@@ -1382,8 +1425,12 @@ async function runDeterministicPlanner(
   ];
 
   const userAllergens = new Set([...user.allergens, ...extraAllergens]);
+  const hasAllergenNegation =
+    /\b(no|without|avoid|allergic|nahi|naahi|nako|bina|free|illa|ledu|illai)\b/i.test(normLower) ||
+    /\b(no|without|avoid|allergic|nahi|naahi|nako|bina|free)\b/i.test(userMessage) ||
+    /(बिना|नहीं|नको|नसलेलं|ನಿಲ್ಲ|లేని|இல்லாத)/u.test(userMessage);
   for (const trap of requestedTrapMap) {
-    if (trap.re.test(normLower) && userAllergens.has(trap.allergen) && !/\b(no|without|avoid|allergic)\b/.test(normLower)) {
+    if (trap.re.test(normLower) && userAllergens.has(trap.allergen) && !hasAllergenNegation) {
       const safeSearch = await call('search_restaurants', {
         max_price: maxPrice,
         exclude_allergens: [trap.allergen],
@@ -1562,12 +1609,12 @@ async function runDeterministicPlanner(
 
     const restLines = foundRests.slice(0, 6).map((r, idx) => {
       const first = r.sample_safe_dishes?.[0];
-      const dishHint = first ? ` — top dish: **${first.name}** (₹${first.price})` : '';
+      const dishHint = first ? ` — **${first.name}** (₹${first.price})` : '';
       return `${idx + 1}. **${r.name}** (${r.id} · ${r.cuisine} · ★ ${r.rating} · ~${r.estimated_eta_minutes} min)${dishHint}`;
     });
 
     return {
-      reply: `Here are open safe restaurants in **${targetCity}**:\n${restLines.join('\n')}\n\nSay **"get menu ${foundRests[0].id}"** to see a full menu, or reply with a number (**1–${sampleOpts.length}**) or dish name to add 1 item to your cart!`,
+      reply: `${formatLocalizedRestaurantsHeader(detectedInfo, targetCity)}\n${restLines.join('\n')}\n\nSay **"get menu ${foundRests[0].id}"** or reply **1–${sampleOpts.length}**.`,
       toolTraces,
       preview: null,
       order: null,
@@ -1785,11 +1832,9 @@ async function runDeterministicPlanner(
             .map((d) => `${d.name} (₹${d.price})`)
             .join(', '),
         })
-      : parsedIntent.isIceCream
-        ? `Exact **ice cream** isn't on the menu right now — here are the available **Dessert** options in **${targetCity}**${user.allergens.length ? ` (no ${user.allergens.join(', ')})` : ''}:`
-        : `Here are the top safe **${parsedIntent.requestedLabel}** options in **${targetCity}**:`;
+      : formatLocalizedSearchIntro(detectedInfo, parsedIntent.requestedLabel, targetCity, parsedIntent.isIceCream);
     return {
-      reply: `${chineseSoyWarning}${spiceUpdateLead}${formatOptionsMessage(intro, options, relaxedNote)}`,
+      reply: `${chineseSoyWarning}${spiceUpdateLead}${formatLocalizedOptionsReply(detectedInfo, intro, options, relaxedNote)}`,
       toolTraces,
       preview: null,
       order: null,
@@ -1878,11 +1923,11 @@ async function runDeterministicPlanner(
       ? `\n\n⚠️ *Cart exceeds ₹${HIGH_VALUE_THRESHOLD_INR.toLocaleString('en-IN')} — double confirmation will be required at checkout.*`
       : '';
     return {
-      reply: `${chineseSoyWarning}${formatAddedAnythingElseReply(chosenDish.name, chosenDish.price, addQty, updatedCart)}${relaxedNote}${injectionShieldNote}${highValueHeadsUp}`,
+      reply: `${chineseSoyWarning}${formatLocalizedAddedReply(detectedInfo, chosenDish.name, chosenDish.price, addQty, updatedCart)}${relaxedNote}${injectionShieldNote}${highValueHeadsUp}`,
       toolTraces,
       preview: null,
       order: null,
-      quickActions: ANYTHING_ELSE_ACTIONS,
+      quickActions: getAnythingElseActions(detectedInfo),
       askedClarifyingQuestion: true,
       highValueGate: updatedCart.requiresHighValueReconfirmation,
     };
@@ -1960,6 +2005,7 @@ export async function runGenieTurn(
     message: string;
     sessionId?: string;
     language?: string;
+    aiLanguage?: string;
     emit?: (event: GenieStreamEvent) => void;
   },
 ): Promise<GenieTurnResult> {
@@ -1990,7 +2036,7 @@ export async function runGenieTurn(
   let askedClarifyingQuestion = false;
   let highValueGate = false;
 
-  const detectedInfo = detectLanguageAndScript(params.message, params.language ?? 'en');
+  const detectedInfo = resolveReplyLanguage(params.message, params.language ?? 'en', params.aiLanguage ?? 'auto');
   const detectedLang = detectedInfo.lang;
   try {
     await mcp.connect();
@@ -2174,7 +2220,7 @@ export async function runGenieTurn(
         // Gracefully degrade to deterministic MCP planner if live LLM call fails
         providerUsed = 'fallback';
         modelUsed = 'twiggy-deterministic-planner-v1';
-        const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, detectedLang);
+        const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, params.language ?? 'en', params.aiLanguage ?? 'auto');
         reply = fallbackRes.reply;
         toolTraces = [...toolTraces, ...fallbackRes.toolTraces];
         preview = fallbackRes.preview;
@@ -2187,7 +2233,7 @@ export async function runGenieTurn(
         highValueGate = fallbackRes.highValueGate;
       }
     } else {
-      const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, detectedLang);
+      const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, params.language ?? 'en', params.aiLanguage ?? 'auto');
       reply = fallbackRes.reply;
       toolTraces = fallbackRes.toolTraces;
       preview = fallbackRes.preview;

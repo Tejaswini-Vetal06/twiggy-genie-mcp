@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import { Eye, EyeOff, KeyRound, ShieldCheck, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, Globe, KeyRound, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GenieLogo } from '../components/GenieLogo';
 import { Button, GenieMascot, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/ChatContext';
 import { useToast } from '../context/ToastContext';
+import { LANGUAGE_LIST, translateAllergen, translateDiet } from '../i18n';
+import type { PrimaryLanguage } from '../i18n/translations';
 import type { Diet } from '../types';
 
-const DIET_CHOICES: Array<{ value: Diet; label: string }> = [
-  { value: 'veg', label: 'Vegetarian' },
-  { value: 'jain', label: 'Jain' },
-  { value: 'eggetarian', label: 'Eggetarian' },
-  { value: 'nonveg', label: 'Non-Veg' },
-];
+const DIET_VALUES: Diet[] = ['veg', 'jain', 'eggetarian', 'nonveg'];
 
 export function LoginPage() {
   const { meta, login, demoLogin } = useAuth();
+  const { uiLanguage, setUiLanguage, t } = useI18n();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -30,7 +29,6 @@ export function LoginPage() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [googleBoundaryOpen, setGoogleBoundaryOpen] = useState(false);
 
-  // Instant diner demo state (backed by POST /api/eval/token)
   const [demoName, setDemoName] = useState('Aarav Mehta');
   const [demoCity, setDemoCity] = useState('Bengaluru');
   const [demoDiet, setDemoDiet] = useState<Diet>('veg');
@@ -44,13 +42,13 @@ export function LoginPage() {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password) {
-      setError('Please enter your email and password.');
+      setError(t('login.errMissing'));
       return;
     }
     setBusy(true);
     try {
       const user = await login(email.trim(), password, rememberMe);
-      showToast(`Welcome back, ${user.name}!`, 'success');
+      showToast(`${t('login.welcomeBack')} ${user.name}!`, 'success');
       navigate('/home', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed.');
@@ -71,7 +69,7 @@ export function LoginPage() {
         allergens: demoAllergens,
         budget: demoBudget,
       });
-      showToast(`Signed in as ${user.name} (${user.diet.toUpperCase()})`, 'success');
+      showToast(`${user.name} (${translateDiet(uiLanguage, user.diet)})`, 'success');
       navigate('/home', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start demo session.');
@@ -81,7 +79,26 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#FFFDFC] px-4 py-8 sm:px-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFDFC] px-4 py-8 sm:px-6">
+      {/* Top Language Selector */}
+      <div className="mb-4 flex w-full max-w-4xl justify-end">
+        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#F0E3DA] bg-white px-3 py-1.5 text-xs font-extrabold text-[#242424] shadow-2xs">
+          <Globe className="h-3.5 w-3.5 text-[#FF6B2C]" />
+          <select
+            aria-label={t('topbar.uiLanguage')}
+            value={uiLanguage}
+            onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
+            className="bg-transparent outline-none"
+          >
+            {LANGUAGE_LIST.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#F0E3DA] bg-white shadow-[0_18px_48px_rgba(36,36,36,0.08)] md:grid-cols-12">
         {/* Brand Showcase Side */}
         <div className="flex flex-col justify-between bg-gradient-to-br from-[#FFF1E8] via-[#FFD2B8]/60 to-[#FFFDFC] p-7 md:col-span-5">
@@ -89,8 +106,8 @@ export function LoginPage() {
             <div className="flex items-center gap-2.5">
               <GenieLogo size={42} className="rounded-xl shadow-sm" />
               <div>
-                <div className="text-base font-extrabold text-[#242424]">Twiggy Genie</div>
-                <div className="text-xs font-bold text-[#FF6B2C]">Craving? Just Ask Twiggy!</div>
+                <div className="text-base font-extrabold text-[#242424]">{t('brand.name')}</div>
+                <div className="text-xs font-bold text-[#FF6B2C]">{t('brand.tagline')}</div>
               </div>
             </div>
 
@@ -98,23 +115,16 @@ export function LoginPage() {
               <GenieMascot size={130} mood="happy" />
             </div>
 
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">
-              Welcome back!
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#777777]">
-              Sign in to access personalized food recommendations, saved diet &amp; allergen guardrails, and live
-              order tracking across 6 cities.
-            </p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('login.welcomeBack')}</h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#777777]">{t('login.welcomeDesc')}</p>
           </div>
 
           <div className="mt-6 rounded-2xl border border-[#FFD2B8] bg-white/90 p-3.5 text-xs">
             <div className="flex items-center gap-1.5 font-extrabold text-[#22A06B]">
               <ShieldCheck className="h-4 w-4" />
-              Hard Guardrail Protection
+              {t('login.hardGuardrailTitle')}
             </div>
-            <p className="mt-1 text-[11px] text-[#777777]">
-              Every dish &amp; MCP tool call strictly checks your allergens, dietary preference, and budget rules.
-            </p>
+            <p className="mt-1 text-[11px] text-[#777777]">{t('login.hardGuardrailDesc')}</p>
           </div>
         </div>
 
@@ -131,7 +141,7 @@ export function LoginPage() {
                 tab === 'email' ? 'bg-white text-[#242424] shadow-xs' : 'text-[#777777] hover:text-[#242424]'
               }`}
             >
-              Email Login
+              {t('login.emailTab')}
             </button>
             <button
               type="button"
@@ -144,7 +154,7 @@ export function LoginPage() {
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Instant Diner
+              {t('login.instantTab')}
             </button>
           </div>
 
@@ -152,7 +162,7 @@ export function LoginPage() {
             <form onSubmit={handleEmailLogin} className="space-y-4">
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-[#242424]" htmlFor="login-email">
-                  Email Address
+                  {t('login.emailLabel')}
                 </label>
                 <input
                   id="login-email"
@@ -167,7 +177,7 @@ export function LoginPage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-[#242424]" htmlFor="login-password">
-                  Password
+                  {t('login.passwordLabel')}
                 </label>
                 <div className="relative">
                   <input
@@ -176,7 +186,7 @@ export function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
+                    placeholder={t('login.passwordPlaceholder')}
                     className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] pl-3.5 pr-10 text-sm text-[#242424] outline-none transition focus:border-[#FF6B2C] focus:bg-white"
                   />
                   <button
@@ -198,14 +208,14 @@ export function LoginPage() {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="h-4 w-4 rounded border-[#E8D5C7] accent-[#FF6B2C]"
                   />
-                  Remember me
+                  {t('login.rememberMe')}
                 </label>
                 <button
                   type="button"
                   onClick={() => setForgotOpen(true)}
                   className="font-bold text-[#FF6B2C] hover:underline"
                 >
-                  Forgot password?
+                  {t('login.forgotPassword')}
                 </button>
               </div>
 
@@ -216,11 +226,11 @@ export function LoginPage() {
               )}
 
               <Button type="submit" loading={busy} size="lg" className="w-full">
-                Login
+                {t('login.loginBtn')}
               </Button>
 
               <div className="relative py-1 text-center text-[11px] font-semibold text-[#777777]">
-                <span className="bg-white px-2">or</span>
+                <span className="bg-white px-2">{t('common.or')}</span>
                 <div className="absolute left-0 right-0 top-1/2 -z-10 h-px bg-[#F0E3DA]" />
               </div>
 
@@ -232,19 +242,18 @@ export function LoginPage() {
                 onClick={() => setGoogleBoundaryOpen(true)}
               >
                 <span className="mr-1 font-extrabold text-[#FF6B2C]">G</span>
-                Continue with Google
+                {t('login.continueGoogle')}
               </Button>
             </form>
           ) : (
             <form onSubmit={handleDemoLogin} className="space-y-3.5">
               <div className="rounded-xl border border-[#FFD2B8] bg-[#FFF1E8] px-3 py-2 text-[11.5px] font-medium text-[#242424]">
-                Creates a fresh sandbox user via <code className="font-mono font-bold">POST /api/eval/token</code> so you
-                can test ordering &amp; MCP immediately.
+                {t('login.instantBanner')}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#242424]">Name</span>
+                  <span className="mb-1 block text-xs font-bold text-[#242424]">{t('login.nameLabel')}</span>
                   <input
                     value={demoName}
                     onChange={(e) => setDemoName(e.target.value)}
@@ -252,7 +261,7 @@ export function LoginPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#242424]">City</span>
+                  <span className="mb-1 block text-xs font-bold text-[#242424]">{t('login.cityLabel')}</span>
                   <select
                     value={demoCity}
                     onChange={(e) => setDemoCity(e.target.value)}
@@ -268,30 +277,31 @@ export function LoginPage() {
               </div>
 
               <div>
-                <span className="mb-1 block text-xs font-bold text-[#242424]">Diet Guardrail</span>
+                <span className="mb-1 block text-xs font-bold text-[#242424]">{t('login.dietGuardrail')}</span>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {DIET_CHOICES.map((d) => (
+                  {DIET_VALUES.map((d) => (
                     <button
-                      key={d.value}
+                      key={d}
                       type="button"
-                      onClick={() => setDemoDiet(d.value)}
+                      onClick={() => setDemoDiet(d)}
                       className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
-                        demoDiet === d.value
+                        demoDiet === d
                           ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
                           : 'border-[#F0E3DA] bg-white text-[#777777]'
                       }`}
                     >
-                      {d.label}
+                      {translateDiet(uiLanguage, d)}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <span className="mb-1 block text-xs font-bold text-[#242424]">Block Allergens</span>
+                <span className="mb-1 block text-xs font-bold text-[#242424]">{t('login.blockAllergens')}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {allergensList.map((a) => {
                     const active = demoAllergens.includes(a);
+                    const label = translateAllergen(uiLanguage, a);
                     return (
                       <button
                         key={a}
@@ -299,13 +309,13 @@ export function LoginPage() {
                         onClick={() =>
                           setDemoAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]))
                         }
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold capitalize transition ${
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                           active
                             ? 'border-[#E5484D] bg-[#FDEEEE] text-[#E5484D]'
                             : 'border-[#F0E3DA] bg-[#FFFDFC] text-[#777777]'
                         }`}
                       >
-                        {active ? `✕ ${a.replace('_', ' ')}` : a.replace('_', ' ')}
+                        {active ? `✕ ${label}` : label}
                       </button>
                     );
                   })}
@@ -313,7 +323,7 @@ export function LoginPage() {
               </div>
 
               <label className="block">
-                <span className="mb-1 block text-xs font-bold text-[#242424]">Default Budget (₹)</span>
+                <span className="mb-1 block text-xs font-bold text-[#242424]">{t('login.defaultBudget')}</span>
                 <input
                   type="number"
                   min={50}
@@ -331,15 +341,15 @@ export function LoginPage() {
               )}
 
               <Button type="submit" loading={busy} size="lg" className="w-full" leftIcon={<KeyRound className="h-4 w-4" />}>
-                Start Ordering as Instant Diner
+                {t('login.startInstantBtn')}
               </Button>
             </form>
           )}
 
           <p className="mt-6 text-center text-xs text-[#777777]">
-            New to Twiggy Genie?{' '}
+            {t('login.newToTwiggy')}{' '}
             <Link to="/signup" className="font-extrabold text-[#FF6B2C] hover:underline">
-              Create an account
+              {t('login.createAccountLink')}
             </Link>
           </p>
         </div>
@@ -349,8 +359,8 @@ export function LoginPage() {
       <Modal
         open={forgotOpen}
         onClose={() => setForgotOpen(false)}
-        title="Reset Password"
-        subtitle="Integration boundary notice"
+        title={t('login.forgotTitle')}
+        subtitle={t('login.forgotSub')}
       >
         <div className="space-y-4 text-xs leading-relaxed text-[#777777]">
           <p>
@@ -361,16 +371,12 @@ export function LoginPage() {
             type="email"
             value={forgotEmail}
             onChange={(e) => setForgotEmail(e.target.value)}
-            placeholder="Your registered email"
+            placeholder={t('login.emailLabel')}
             className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm text-[#242424] outline-none focus:border-[#FF6B2C]"
           />
-          <p className="rounded-xl bg-[#FFF1E8] p-3 text-[#242424]">
-            You can create a new account on the Sign Up page or launch an <strong>Instant Diner</strong> session right
-            away.
-          </p>
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setForgotOpen(false)}>
-              Close
+              {t('common.close')}
             </Button>
             <Button
               variant="primary"
@@ -380,7 +386,7 @@ export function LoginPage() {
                 setTab('instant');
               }}
             >
-              Use Instant Diner
+              {t('login.instantTab')}
             </Button>
           </div>
         </div>
@@ -390,8 +396,8 @@ export function LoginPage() {
       <Modal
         open={googleBoundaryOpen}
         onClose={() => setGoogleBoundaryOpen(false)}
-        title="Google Authentication"
-        subtitle="OAuth provider not configured"
+        title={t('login.googleTitle')}
+        subtitle={t('login.googleSub')}
       >
         <div className="space-y-4 text-xs leading-relaxed text-[#777777]">
           <p>
@@ -400,7 +406,7 @@ export function LoginPage() {
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="primary" size="sm" onClick={() => setGoogleBoundaryOpen(false)}>
-              Use Email or Instant Diner
+              {t('common.close')}
             </Button>
           </div>
         </div>

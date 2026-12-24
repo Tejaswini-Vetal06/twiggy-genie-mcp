@@ -234,6 +234,7 @@ export async function streamGenieChat(
   sessionId: string | null,
   callbacks: ChatStreamCallbacks,
   language = 'en',
+  aiLanguage = 'auto',
 ): Promise<void> {
   const token = getStoredToken();
   const res = await fetch('/api/chat', {
@@ -243,7 +244,13 @@ export async function streamGenieChat(
       Accept: 'text/event-stream',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ message, sessionId: sessionId ?? undefined, language, stream: true }),
+    body: JSON.stringify({
+      message,
+      sessionId: sessionId ?? undefined,
+      language,
+      aiLanguage,
+      stream: true,
+    }),
   });
 
   if (!res.ok || !res.body) {

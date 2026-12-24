@@ -6,6 +6,7 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Square,
   Volume2,
   VolumeX,
   X,
@@ -18,13 +19,6 @@ import { PaymentSelectorCard } from '../PaymentSelectorCard';
 import { ToolTraceList } from '../ToolTrace';
 import { GenieMascot } from '../ui';
 
-const DRAWER_PROMPTS = [
-  'I want something spicy.',
-  'Suggest dinner under ₹300.',
-  'Find vegetarian restaurants.',
-  'Order my previous meal.',
-];
-
 export function FloatingAskTwiggy() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -33,7 +27,10 @@ export function FloatingAskTwiggy() {
     sending,
     statusLine,
     developerView,
-    language,
+    uiLanguage,
+    pendingVoiceDraft,
+    clearPendingVoiceDraft,
+    t,
     heading,
     drawerOpen,
     setDrawerOpen,
@@ -47,7 +44,14 @@ export function FloatingAskTwiggy() {
 
   const [input, setInput] = useState('');
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const langCfg = LANGUAGES[language];
+  const langCfg = LANGUAGES[uiLanguage];
+
+  useEffect(() => {
+    if (pendingVoiceDraft) {
+      setInput(pendingVoiceDraft);
+      clearPendingVoiceDraft();
+    }
+  }, [pendingVoiceDraft, clearPendingVoiceDraft]);
 
   useEffect(() => {
     if (drawerOpen && scrollContainerRef.current) {
@@ -55,7 +59,6 @@ export function FloatingAskTwiggy() {
     }
   }, [messages, sending, drawerOpen]);
 
-  // Hide floating widget on dedicated AI Assistant page
   if (pathname === '/assistant') {
     return null;
   }
@@ -75,7 +78,7 @@ export function FloatingAskTwiggy() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          aria-label="Open Ask Twiggy AI assistant"
+          aria-label={t('common.askTwiggyAi')}
           className="fixed bottom-[70px] right-3 z-40 flex items-center gap-2 rounded-full border-2 border-[#FFD2B8] bg-[#FF6B2C] py-1.5 pl-1.5 pr-3.5 text-xs font-extrabold text-white shadow-[0_12px_28px_rgba(255,107,44,0.35)] transition hover:scale-[1.03] hover:bg-[#E85A1B] lg:bottom-6 lg:left-[284px] lg:right-auto"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white">
@@ -84,9 +87,9 @@ export function FloatingAskTwiggy() {
           <span className="flex flex-col items-start leading-tight">
             <span className="flex items-center gap-1 text-[11.5px]">
               <Sparkles className="h-3 w-3" />
-              Ask Twiggy
+              {t('common.askTwiggy')}
             </span>
-            <span className="hidden text-[9.5px] font-semibold text-[#FFF1E8] sm:inline">AI Food Genie</span>
+            <span className="hidden text-[9.5px] font-semibold text-[#FFF1E8] sm:inline">{t('brand.aiGenie')}</span>
           </span>
         </button>
       )}
@@ -103,8 +106,8 @@ export function FloatingAskTwiggy() {
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#242424]">
-                    <span>Twiggy Genie</span>
-                    <span className="h-2 w-2 rounded-full bg-[#22A06B]" title="Online" />
+                    <span>{t('brand.name')}</span>
+                    <span className="h-2 w-2 rounded-full bg-[#22A06B]" title={t('common.online')} />
                   </div>
                   <div className="text-[11px] font-medium text-[#777777]">{heading}</div>
                 </div>
@@ -113,7 +116,7 @@ export function FloatingAskTwiggy() {
                 <button
                   type="button"
                   onClick={() => voice.setTtsEnabled((v) => !v)}
-                  title="Toggle voice replies"
+                  title={t('settings.ttsToggleTitle')}
                   className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]"
                 >
                   {voice.ttsEnabled ? <Volume2 className="h-4 w-4 text-[#FF6B2C]" /> : <VolumeX className="h-4 w-4" />}
@@ -121,7 +124,7 @@ export function FloatingAskTwiggy() {
                 <button
                   type="button"
                   onClick={startNewChat}
-                  title="New conversation"
+                  title={t('assistant.newChat')}
                   className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]"
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -132,7 +135,7 @@ export function FloatingAskTwiggy() {
                     setDrawerOpen(false);
                     navigate('/assistant');
                   }}
-                  title="Expand to full screen"
+                  title={t('home.openFullChat')}
                   className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]"
                 >
                   <Maximize2 className="h-4 w-4" />
@@ -140,7 +143,7 @@ export function FloatingAskTwiggy() {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  aria-label="Close Ask Twiggy drawer"
+                  aria-label={t('common.close')}
                   className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FDEEEE] hover:text-[#E5484D]"
                 >
                   <X className="h-4 w-4" />
@@ -155,12 +158,9 @@ export function FloatingAskTwiggy() {
                   <div className="mx-auto mb-2 flex justify-center">
                     <GenieMascot size={64} />
                   </div>
-                  <p className="text-xs font-bold text-[#242424]">
-                    Hi! I&apos;m Twiggy, your personal food genie. Tell me what you&apos;re craving, and I&apos;ll help
-                    you find the perfect meal!
-                  </p>
+                  <p className="text-xs font-bold text-[#242424]">{t('assistant.welcome')}</p>
                   <div className="mt-3 grid gap-1.5">
-                    {DRAWER_PROMPTS.map((p) => (
+                    {langCfg.samplePrompts.map((p) => (
                       <button
                         key={p}
                         type="button"
@@ -187,11 +187,32 @@ export function FloatingAskTwiggy() {
                       )}
                       <div className="rounded-2xl rounded-tl-sm border border-[#F0E3DA] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#242424] shadow-xs">
                         {msg.content ? (
-                          <div className="whitespace-pre-wrap">{msg.content}</div>
+                          <>
+                            <div className="whitespace-pre-wrap">{msg.content}</div>
+                            {!msg.streaming && (
+                              <div className="mt-2 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => voice.speakMessage(msg.id, msg.content, true)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#FFF1E8] px-2 py-0.5 text-[10px] font-bold text-[#FF6B2C]"
+                                >
+                                  {voice.speaking && voice.speakingMessageId === msg.id ? (
+                                    <>
+                                      <Square className="h-2.5 w-2.5" /> {t('voice.stopReply')}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Volume2 className="h-2.5 w-2.5" /> {t('voice.playReply')}
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </>
                         ) : (
                           <span className="inline-flex items-center gap-2 text-[#777777]">
                             <span className="h-2 w-2 animate-pulse rounded-full bg-[#FF6B2C]" />
-                            {statusLine || 'Finding the best options...'}
+                            {statusLine || t('assistant.findingOptions')}
                           </span>
                         )}
 
@@ -216,7 +237,7 @@ export function FloatingAskTwiggy() {
                                   onClick={() => void sendMessage(String(opt.index))}
                                   className="shrink-0 rounded-lg bg-[#FF6B2C] px-2.5 py-1 text-[11px] font-extrabold text-white hover:bg-[#E85A1B]"
                                 >
-                                  + Add
+                                  + {t('common.add')}
                                 </button>
                               </div>
                             ))}
@@ -284,7 +305,7 @@ export function FloatingAskTwiggy() {
                 <button
                   type="button"
                   onClick={() => void voice.toggleListening()}
-                  title={`Voice input (${langCfg.speechLang})`}
+                  title={`Voice input (${voice.speechLang})`}
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
                     voice.listening || voice.speaking
                       ? 'animate-pulse bg-[#E5484D] text-white'
@@ -296,7 +317,7 @@ export function FloatingAskTwiggy() {
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask Twiggy what you're craving..."
+                  placeholder={langCfg.placeholder}
                   disabled={sending}
                   className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#9E948C]"
                 />

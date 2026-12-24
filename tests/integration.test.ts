@@ -62,9 +62,14 @@ before(async () => {
 });
 
 after(async () => {
+  server.closeAllConnections?.();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   db.close();
-  fs.rmSync(tempDir, { recursive: true, force: true });
+  try {
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Ignore transient Windows temp lock
+  }
 });
 
 test('MCP endpoint rejects unauthenticated requests with 401', async () => {
@@ -1334,7 +1339,7 @@ test('Multilingual natural sentences: Hinglish, Hindi, Marathi, Kannada, Telugu 
     })
   ).json()) as { reply: string; order: unknown };
   assert.equal(hiTrack.order, null);
-  assert.match(hiTrack.reply, /don't have a placed order/i);
+  assert.match(hiTrack.reply, /कोई प्लेस किया गया ऑर्डर नहीं|don't have a placed order/i);
 
   // All 8 supported languages + Romanized/Hinglish direct 1-item add works seamlessly
   for (const prompt of [
@@ -1585,5 +1590,196 @@ test('Task 6: MCP client end-to-end 8-tool lifecycle, budget warning & expired c
   } finally {
     await mcpA.close();
     await mcpB.close();
+  }
+});
+
+test('Task 7: database persists users, tokens, carts, and orders across server restarts', async () => {
+  const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'twiggy-persist-'));
+  const persistDbPath = path.join(persistDir, 'app', 'data', 'twiggy.db');
+
+  // Instance 1: create user, place order, and add a new item to cart
+  const app1 = createTwiggyApp({ dbPath: persistDbPath, simIntervalMs: 0 });
+  const srv1 = http.createServer(app1.app);
+  let token = '';
+  let orderId = '';
+  try {
+    await new Promise<void>((resolve) => srv1.listen(0, '127.0.0.1', () => resolve()));
+    const p1 = (srv1.address() as { port: number }).port;
+    app1.setLocalPort(p1);
+    const url1 = `http://127.0.0.1:${p1}`;
+
+    const tokRes = await fetch(`${url1}/api/eval/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 }),
+    });
+    token = ((await tokRes.json()) as { token: string }).token;
+
+    const restRes = await fetch(`${url1}/api/restaurants?city=Bengaluru&veg_only=true&limit=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const restData = (await restRes.json()) as { restaurants: Array<{ sampleSafeDishes: Array<{ id: string }> }> };
+    const safeDishId1 = restData.restaurants[0].sampleSafeDishes[0].id;
+    const safeDishId2 = restData.restaurants[0].sampleSafeDishes[1]?.id ?? safeDishId1;
+
+    const addRes = await fetch(`${url1}/api/cart/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ dish_id: safeDishId1, quantity: 1 }),
+    });
+    assert.equal(addRes.status, 201, `Expected 201 adding ${safeDishId1}, got ${addRes.status}`);
+
+    const prevRes = await fetch(`${url1}/api/orders/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({}),
+    });
+    const { confirmation_id } = (await prevRes.json()) as { confirmation_id: string };
+    const placeRes = await fetch(`${url1}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ confirmation_id, payment_method: 'COD' }),
+    });
+    assert.equal(placeRes.status, 201);
+    orderId = ((await placeRes.json()) as { order: { id: string } }).order.id;
+
+    const add2Res = await fetch(`${url1}/api/cart/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ dish_id: safeDishId2, quantity: 1 }),
+    });
+    assert.equal(add2Res.status, 201);
+  } finally {
+    srv1.closeAllConnections?.();
+    await new Promise<void>((resolve) => srv1.close(() => resolve()));
+    app1.db.close();
+  }
+
+  // Instance 2: boot fresh app against the SAME SQLite file (simulating container restart with /app/data volume)
+  const app2 = createTwiggyApp({ dbPath: persistDbPath, simIntervalMs: 0 });
+  const srv2 = http.createServer(app2.app);
+  try {
+    await new Promise<void>((resolve) => srv2.listen(0, '127.0.0.1', () => resolve()));
+    const p2 = (srv2.address() as { port: number }).port;
+    app2.setLocalPort(p2);
+    const url2 = `http://127.0.0.1:${p2}`;
+
+    const orders2 = (await (
+      await fetch(`${url2}/api/orders`, { headers: { Authorization: `Bearer ${token}` } })
+    ).json()) as { orders: Array<{ id: string }> };
+    assert.ok(orders2.orders.some((o) => o.id === orderId), 'Order did not persist across restart');
+
+    const cart2 = (await (
+      await fetch(`${url2}/api/cart`, { headers: { Authorization: `Bearer ${token}` } })
+    ).json()) as { cart: { itemCount: number } };
+    assert.equal(cart2.cart.itemCount, 1, 'Cart did not persist across restart');
+  } finally {
+    srv2.closeAllConnections?.();
+    await new Promise<void>((resolve) => srv2.close(() => resolve()));
+    app2.db.close();
+    try {
+      fs.rmSync(persistDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      // Ignore transient Windows temp cleanup lock
+    }
+  }
+});
+
+test('Master Multilingual: all 7 UI translation dicts complete, Hinglish/HI/MR/KN/TE/TA food ordering, peanut/budget extraction, remove-this-item & switching', async () => {
+  // 1. Verify UI translation completeness across all 7 primary languages
+  const { UI_TRANSLATIONS } = await import('../apps/web/src/i18n/translations.js');
+  const enKeys = Object.keys(UI_TRANSLATIONS.en);
+  assert.ok(enKeys.length >= 250, `Expected >=250 translation keys, got ${enKeys.length}`);
+  for (const lang of ['hi', 'mr', 'kn', 'te', 'ta', 'hinglish'] as const) {
+    for (const key of enKeys) {
+      const val = UI_TRANSLATIONS[lang][key];
+      assert.ok(typeof val === 'string' && val.trim().length > 0, `Missing translation key "${key}" for "${lang}"`);
+    }
+  }
+
+  // 2. Mint fresh veg user (no peanut allergy in profile; allergen requested in message!)
+  const { token } = await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+
+  // Hinglish constraint extraction: budget ₹300, veg, spicy, no peanuts -> MUST reply in Hinglish (no Devanagari!)
+  const hinglishRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: 'Mujhe ₹300 ke andar spicy vegetarian food chahiye, peanuts nahi hone chahiye',
+        aiLanguage: 'auto',
+        stream: false,
+      }),
+    })
+  ).json()) as {
+    sessionId: string;
+    reply: string;
+    options?: Array<{ dishName: string; price: number }>;
+  };
+  assert.doesNotMatch(hinglishRes.reply, /[\u0900-\u097F]/, 'Hinglish reply must stay in Roman script');
+  assert.match(hinglishRes.reply, /₹\d+/, 'Prices must remain numeric ₹ format');
+  const hinglishPreview = (hinglishRes as unknown as { preview?: { items: Array<{ unitPrice: number }> } }).preview;
+  if (hinglishRes.options && hinglishRes.options.length > 0) {
+    assert.ok(hinglishRes.options.every((o) => o.price <= 300), 'All Hinglish options must be <= ₹300');
+  } else if (hinglishPreview?.items?.length) {
+    assert.ok(hinglishPreview.items.every((i) => i.unitPrice <= 300), 'Previewed Hinglish dish must be <= ₹300');
+  } else {
+    assert.fail(`Expected options or preview for Hinglish query, got reply: ${hinglishRes.reply}`);
+  }
+
+  // Switch HI -> MR -> EN -> Hinglish -> TA without losing sessionId
+  const hiRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: 'मुझे बिना मूंगफली वाला खाना चाहिए',
+        sessionId: hinglishRes.sessionId,
+        aiLanguage: 'auto',
+        stream: false,
+      }),
+    })
+  ).json()) as { reply: string };
+  assert.match(hiRes.reply, /[\u0900-\u097F]/, 'Hindi reply should use Devanagari script');
+
+  const mrRes = (await (
+    await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        message: 'मला शेंगदाणे नसलेलं जेवण पाहिजे',
+        sessionId: hinglishRes.sessionId,
+        aiLanguage: 'auto',
+        stream: false,
+      }),
+    })
+  ).json()) as { reply: string };
+  assert.match(mrRes.reply, /[\u0900-\u097F]/, 'Marathi reply should use Devanagari script');
+
+  // Add 1 dish and test localized "remove this item" across Hindi, Marathi, and Hinglish
+  for (const removePrompt of [
+    'कार्ट से यह आइटम हटा दो',
+    'हा पदार्थ कार्टमधून काढ',
+    'Cart mein se ye item remove kar do',
+  ]) {
+    const tFresh = (await mintToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 })).token;
+    const added = (await (
+      await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tFresh}` },
+        body: JSON.stringify({ message: 'add 1 masala dosa', stream: false }),
+      })
+    ).json()) as { sessionId: string; cart: { itemCount: number } };
+    assert.equal(added.cart.itemCount, 1);
+
+    const removed = (await (
+      await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tFresh}` },
+        body: JSON.stringify({ message: removePrompt, sessionId: added.sessionId, stream: false }),
+      })
+    ).json()) as { reply: string; cart: { itemCount: number } };
+    assert.equal(removed.cart.itemCount, 0, `Expected empty cart after "${removePrompt}"`);
+    assert.match(removed.reply, /₹0/);
   }
 });

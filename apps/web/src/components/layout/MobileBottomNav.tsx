@@ -1,19 +1,20 @@
 import { Compass, Home, Package, Sparkles, User } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import { useChat } from '../../context/ChatContext';
+import { useChat, useI18n } from '../../context/ChatContext';
 
 const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 
 export function MobileBottomNav() {
   const { orders } = useChat();
+  const { t } = useI18n();
   const activeOrders = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
 
   const items = [
-    { to: '/home', label: 'Home', icon: Home },
-    { to: '/restaurants', label: 'Explore', icon: Compass },
-    { to: '/assistant', label: 'Ask Twiggy', icon: Sparkles, center: true },
-    { to: '/orders', label: 'Orders', icon: Package, badge: activeOrders },
-    { to: '/profile', label: 'Profile', icon: User },
+    { to: '/home', label: t('nav.home'), icon: Home },
+    { to: '/restaurants', label: t('nav.exploreShort'), icon: Compass },
+    { to: '/assistant', label: t('common.askTwiggy'), icon: Sparkles, center: true },
+    { to: '/orders', label: t('nav.ordersShort'), icon: Package, badge: activeOrders },
+    { to: '/profile', label: t('nav.profile'), icon: User },
   ];
 
   return (

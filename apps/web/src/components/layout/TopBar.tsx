@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Bell, ChevronDown, MapPin, Search, ShoppingCart, Sparkles } from 'lucide-react';
+import { Bell, ChevronDown, Globe, MapPin, Search, ShoppingCart, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { useChat } from '../../context/ChatContext';
+import { useChat, useI18n } from '../../context/ChatContext';
+import { LANGUAGE_LIST, translateOrderStatus } from '../../i18n';
+import type { PrimaryLanguage } from '../../i18n/translations';
 import { GenieLogo } from '../GenieLogo';
 
 export function TopBar() {
   const { user } = useAuth();
   const { cart } = useCart();
   const { orders } = useChat();
+  const { uiLanguage, setUiLanguage, t } = useI18n();
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
@@ -61,25 +64,45 @@ export function TopBar() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search restaurants, biryani, dosa, pizza..."
+          placeholder={t('topbar.searchPlaceholder')}
           className="h-10 w-full rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] pl-10 pr-4 text-xs font-medium text-[#242424] outline-none transition placeholder:text-[#9E948C] focus:border-[#FF6B2C] focus:bg-white sm:text-sm"
         />
       </form>
 
       {/* Quick Actions */}
       <div className="flex shrink-0 items-center gap-2">
+        {/* Global UI Language Switcher */}
+        <label
+          title={t('topbar.uiLanguage')}
+          className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] px-2.5 text-xs font-extrabold text-[#242424] transition hover:border-[#FF6B2C]"
+        >
+          <Globe className="h-3.5 w-3.5 shrink-0 text-[#FF6B2C]" />
+          <select
+            aria-label={t('topbar.uiLanguage')}
+            value={uiLanguage}
+            onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
+            className="bg-transparent text-xs font-extrabold text-[#242424] outline-none"
+          >
+            {LANGUAGE_LIST.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <Link
           to="/assistant"
           className="hidden items-center gap-1.5 rounded-xl bg-[#FFF1E8] px-3 py-2 text-xs font-extrabold text-[#FF6B2C] transition hover:bg-[#FFD2B8]/70 md:inline-flex"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          Ask Twiggy
+          {t('common.askTwiggy')}
         </Link>
 
         {/* Cart shortcut */}
         <Link
           to="/cart"
-          aria-label="Open cart"
+          aria-label={t('nav.cart')}
           className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#F0E3DA] bg-white text-[#242424] transition hover:border-[#FF6B2C] hover:text-[#FF6B2C]"
         >
           <ShoppingCart className="h-4 w-4" />
@@ -94,7 +117,7 @@ export function TopBar() {
         <div className="relative">
           <button
             type="button"
-            aria-label="Notifications"
+            aria-label={t('topbar.notifications')}
             onClick={() => setNotifOpen((v) => !v)}
             className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#F0E3DA] bg-white text-[#242424] transition hover:border-[#FF6B2C] hover:text-[#FF6B2C]"
           >
@@ -107,20 +130,18 @@ export function TopBar() {
           {notifOpen && (
             <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-[#F0E3DA] bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-[#F3E8E0] bg-[#FFFDFC] px-4 py-2.5">
-                <span className="text-xs font-extrabold text-[#242424]">Notifications</span>
+                <span className="text-xs font-extrabold text-[#242424]">{t('topbar.notifications')}</span>
                 <Link
                   to="/settings"
                   onClick={() => setNotifOpen(false)}
                   className="text-[11px] font-bold text-[#FF6B2C] hover:underline"
                 >
-                  Preferences
+                  {t('topbar.preferences')}
                 </Link>
               </div>
               <div className="max-h-64 divide-y divide-[#F5ECE4] overflow-y-auto">
                 {recentAlerts.length === 0 ? (
-                  <div className="px-4 py-6 text-center text-xs text-[#777777]">
-                    No order alerts yet. Place an order with Twiggy Genie to see live updates here!
-                  </div>
+                  <div className="px-4 py-6 text-center text-xs text-[#777777]">{t('topbar.noAlerts')}</div>
                 ) : (
                   recentAlerts.map((ord) => (
                     <Link
@@ -131,7 +152,7 @@ export function TopBar() {
                     >
                       <div className="flex items-center justify-between font-bold text-[#242424]">
                         <span>{ord.id}</span>
-                        <span className="text-[#FF6B2C]">{ord.status.replace(/_/g, ' ')}</span>
+                        <span className="text-[#FF6B2C]">{translateOrderStatus(uiLanguage, ord.status)}</span>
                       </div>
                       <p className="mt-0.5 truncate text-[11px] text-[#777777]">
                         {ord.restaurantNames.join(', ')} · ₹{ord.total}

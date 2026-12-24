@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { GenieLogo } from '../components/GenieLogo';
 import { GenieMascot } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
 
 export function SplashPage() {
   const { user, authChecked } = useAuth();
   const { hasSeenOnboarding } = usePreferences();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [progress, setProgress] = useState(18);
 
@@ -36,7 +38,6 @@ export function SplashPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#FFFDFC] px-6 text-center">
-      {/* Warm decorative background accents */}
       <div className="pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#FFD2B8]/35 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-[#FFF1E8] blur-2xl" />
 
@@ -44,8 +45,8 @@ export function SplashPage() {
         <div className="mb-4 flex items-center gap-3">
           <GenieLogo size={46} className="rounded-2xl shadow-md" />
           <div className="text-left">
-            <div className="text-xl font-extrabold tracking-tight text-[#242424]">Twiggy Genie</div>
-            <div className="text-xs font-bold text-[#FF6B2C]">Craving? Just Ask Twiggy!</div>
+            <div className="text-xl font-extrabold tracking-tight text-[#242424]">{t('brand.name')}</div>
+            <div className="text-xs font-bold text-[#FF6B2C]">{t('brand.tagline')}</div>
           </div>
         </div>
 
@@ -53,12 +54,9 @@ export function SplashPage() {
           <GenieMascot size={120} mood="waving" />
         </div>
 
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">Your AI Food Genie</h1>
-        <p className="mt-2 text-sm text-[#777777]">
-          Preparing personalized menus, allergen guardrails &amp; live MCP tools...
-        </p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('brand.aiGenie')}</h1>
+        <p className="mt-2 text-sm text-[#777777]">{t('splash.subtitle')}</p>
 
-        {/* Loading bar */}
         <div className="mt-7 w-64 overflow-hidden rounded-full bg-[#FFF1E8] p-1">
           <div
             className="h-2 rounded-full bg-[#FF6B2C] transition-all duration-500 ease-out"
@@ -66,7 +64,7 @@ export function SplashPage() {
           />
         </div>
         <span className="mt-2 text-[11px] font-bold uppercase tracking-wider text-[#FF6B2C]">
-          Summoning kitchens...
+          {t('splash.loadingLabel')}
         </span>
       </div>
     </div>

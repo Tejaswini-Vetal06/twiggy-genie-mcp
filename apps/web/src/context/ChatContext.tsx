@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,7 +15,16 @@ import {
   streamGenieChat,
 } from '../api';
 import { useVoice } from '../hooks/useVoice';
-import { LANGUAGES, type AppLanguage } from '../i18n';
+import {
+  LANGUAGES,
+  PRIMARY_LANGUAGE_CODES,
+  t as translateKey,
+  toPrimaryLanguage,
+  type AiResponseLanguage,
+  type AppLanguage,
+  type VoicePreferenceLanguage,
+} from '../i18n';
+import type { PrimaryLanguage } from '../i18n/translations';
 import type {
   CartSummary,
   ChatMessage,
@@ -41,9 +51,9 @@ export const ROTATING_HEADINGS = [
   "Tell me your craving, I'll find it 🔍",
 ];
 
-function pickNextHeadingIndex(prevIndex: number): number {
-  if (ROTATING_HEADINGS.length <= 1) return 0;
-  let next = Math.floor(Math.random() * (ROTATING_HEADINGS.length - 1));
+function pickNextHeadingIndex(prevIndex: number, total: number): number {
+  if (total <= 1) return 0;
+  let next = Math.floor(Math.random() * (total - 1));
   if (next >= prevIndex) next += 1;
   return next;
 }
@@ -55,8 +65,21 @@ interface ChatContextValue {
   statusLine: string;
   developerView: boolean;
   setDeveloperView: (val: boolean | ((prev: boolean) => boolean)) => void;
+  /** Application UI Language (7 modes). Also aliased as `language` for backward compatibility. */
+  uiLanguage: PrimaryLanguage;
+  setUiLanguage: (lang: PrimaryLanguage) => void;
   language: AppLanguage;
   setLanguage: (lang: AppLanguage) => void;
+  /** Independent AI conversation response language ('auto' or specific language). */
+  aiLanguage: AiResponseLanguage;
+  setAiLanguage: (lang: AiResponseLanguage) => void;
+  /** Independent Voice STT/TTS language ('auto' follows AI/UI language, or specific language). */
+  voiceLanguage: VoicePreferenceLanguage;
+  setVoiceLanguage: (lang: VoicePreferenceLanguage) => void;
+  effectiveVoiceLang: PrimaryLanguage;
+  pendingVoiceDraft: string;
+  clearPendingVoiceDraft: () => void;
+  t: (key: string, vars?: Record<string, string | number>) => string;
   heading: string;
   orders: OrderView[];
   suggestions: SuggestionsResponse | null;
@@ -89,19 +112,83 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [suggestions, setSuggestions] = useState<SuggestionsResponse | null>(null);
   const [trackedOrderIds, setTrackedOrderIds] = useState<string[]>([]);
+  const [pendingVoiceDraft, setPendingVoiceDraft] = useState('');
   const [headingIndex, setHeadingIndex] = useState<number>(() =>
     Math.floor(Math.random() * ROTATING_HEADINGS.length),
   );
-  const [language, setLanguageState] = useState<AppLanguage>(() => {
+
+  // 1. Independent UI Language
+  const [uiLanguage, setUiLanguageState] = useState<PrimaryLanguage>(() => {
     if (typeof window === 'undefined') return 'en';
-    const saved = localStorage.getItem('twiggy_lang') as AppLanguage | null;
-    return saved && saved in LANGUAGES ? saved : 'en';
+    const saved = (localStorage.getItem('twiggy_ui_lang') ?? localStorage.getItem('twiggy_lang')) as string | null;
+    return saved && (PRIMARY_LANGUAGE_CODES as string[]).includes(saved) ? (saved as PrimaryLanguage) : 'en';
   });
 
-  const setLanguage = useCallback((next: AppLanguage) => {
-    setLanguageState(next);
-    localStorage.setItem('twiggy_lang', next);
+  // 2. Independent AI Response Language ('auto' detects from message without changing UI language)
+  const [aiLanguage, setAiLanguageState] = useState<AiResponseLanguage>(() => {
+    if (typeof window === 'undefined') return 'auto';
+    const saved = localStorage.getItem('twiggy_ai_lang');
+    if (saved === 'auto') return 'auto';
+    return saved && (PRIMARY_LANGUAGE_CODES as string[]).includes(saved) ? (saved as PrimaryLanguage) : 'auto';
+  });
+
+  // 3. Independent Voice Input/Output Language
+  const [voiceLanguage, setVoiceLanguageState] = useState<VoicePreferenceLanguage>(() => {
+    if (typeof window === 'undefined') return 'auto';
+    const saved = localStorage.getItem('twiggy_voice_lang');
+    if (saved === 'auto') return 'auto';
+    return saved && (PRIMARY_LANGUAGE_CODES as string[]).includes(saved) ? (saved as PrimaryLanguage) : 'auto';
+  });
+
+  const setUiLanguage = useCallback((next: PrimaryLanguage) => {
+    const normalized = toPrimaryLanguage(next);
+    setUiLanguageState(normalized);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('twiggy_ui_lang', normalized);
+      localStorage.setItem('twiggy_lang', normalized);
+      document.documentElement.lang = normalized === 'hinglish' ? 'en-IN' : normalized;
+    }
   }, []);
+
+  const setLanguage = useCallback(
+    (next: AppLanguage) => {
+      setUiLanguage(toPrimaryLanguage(next));
+    },
+    [setUiLanguage],
+  );
+
+  const setAiLanguage = useCallback((next: AiResponseLanguage) => {
+    setAiLanguageState(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('twiggy_ai_lang', next);
+    }
+  }, []);
+
+  const setVoiceLanguage = useCallback((next: VoicePreferenceLanguage) => {
+    setVoiceLanguageState(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('twiggy_voice_lang', next);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = uiLanguage === 'hinglish' ? 'en-IN' : uiLanguage;
+    }
+  }, [uiLanguage]);
+
+  const effectiveVoiceLang: PrimaryLanguage = useMemo(() => {
+    if (voiceLanguage !== 'auto') return voiceLanguage;
+    if (aiLanguage !== 'auto') return aiLanguage;
+    return uiLanguage;
+  }, [voiceLanguage, aiLanguage, uiLanguage]);
+
+  const t = useCallback(
+    (key: string, vars?: Record<string, string | number>) => translateKey(uiLanguage, key, vars),
+    [uiLanguage],
+  );
+
+  const clearPendingVoiceDraft = useCallback(() => setPendingVoiceDraft(''), []);
 
   const refreshOrdersAndSuggestions = useCallback(async () => {
     if (!user) return;
@@ -157,9 +244,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                   {
                     id: `thx_${updated.id}`,
                     role: 'assistant',
-                    content: `Thank you for ordering with Twiggy Genie! Your order **${updated.id}** has been delivered. Need anything else, or would you like to add more items?`,
+                    content: `${translateKey(uiLanguage, 'tracking.deliveredThanks')} (**${updated.id}**)`,
                     createdAt: new Date().toISOString(),
-                    quickActions: [{ label: 'Order more items', value: 'Add more items' }],
+                    quickActions: [
+                      {
+                        label: translateKey(uiLanguage, 'tracking.orderMoreItems'),
+                        value: 'Add more items',
+                      },
+                    ],
                   },
                 ];
               });
@@ -173,7 +265,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     return () => sources.forEach((es) => es.close());
-  }, [user, trackedOrderIds]);
+  }, [user, trackedOrderIds, uiLanguage]);
 
   const trackOrderId = useCallback((orderId: string) => {
     setTrackedOrderIds((prev) => (prev.includes(orderId) ? prev : [...prev, orderId]));
@@ -196,7 +288,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const text = rawText.trim();
       if (!text || sending || !user) return;
       setSending(true);
-      setStatusLine('Connecting to Twiggy MCP...');
+      setStatusLine(translateKey(uiLanguage, 'assistant.connectingMcp'));
 
       const userMsgId = `u_${Date.now()}`;
       const botMsgId = `a_${Date.now()}`;
@@ -207,6 +299,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         { id: userMsgId, role: 'user', content: text, createdAt: nowIso },
         { id: botMsgId, role: 'assistant', content: '', createdAt: nowIso, toolTraces: [], streaming: true },
       ]);
+
+      const preferredHint = aiLanguage === 'auto' ? uiLanguage : aiLanguage;
 
       await streamGenieChat(
         text,
@@ -262,7 +356,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               ),
             );
             setCartDirectly(payload.cart);
-            speak(payload.reply);
+            speakMessage(botMsgId, payload.reply, false);
             void refreshOrdersAndSuggestions();
           },
           onError: (errMsg) => {
@@ -275,28 +369,40 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             );
           },
         },
-        language,
+        preferredHint,
+        aiLanguage,
       );
 
       setSending(false);
       setStatusLine('');
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sending, user, sessionId, language, trackOrderId, setCartDirectly, refreshOrdersAndSuggestions],
+    [sending, user, sessionId, uiLanguage, aiLanguage, trackOrderId, setCartDirectly, refreshOrdersAndSuggestions],
   );
 
-  const langCfg = LANGUAGES[language];
-  const voice = useVoice((transcript) => {
-    void sendMessage(transcript);
-  }, langCfg.speechLang);
-  const speak = voice.speak;
+  const voice = useVoice(
+    (transcript, meta) => {
+      if (meta.editBeforeSend) {
+        setPendingVoiceDraft(transcript);
+      } else {
+        void sendMessage(transcript);
+      }
+    },
+    effectiveVoiceLang,
+  );
+  const speakMessage = voice.speakMessage;
+
+  const localizedHeadings = useMemo(() => {
+    const cfgHeadings = LANGUAGES[uiLanguage]?.headings;
+    return cfgHeadings && cfgHeadings.length > 0 ? cfgHeadings : ROTATING_HEADINGS;
+  }, [uiLanguage]);
 
   const startNewChat = useCallback(() => {
     setStoredSessionId(null);
     setSessionId(null);
     setMessages([]);
-    setHeadingIndex((prev) => pickNextHeadingIndex(prev));
-  }, []);
+    setHeadingIndex((prev) => pickNextHeadingIndex(prev, localizedHeadings.length));
+  }, [localizedHeadings.length]);
 
   const confirmPreviewInChat = useCallback(
     async (preview: OrderPreview, paymentMethod: PaymentMethod = 'COD', proofName?: string) => {
@@ -309,16 +415,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         trackOrderId(res.order.id);
         setOrders((prev) => [res.order, ...prev]);
         appendAssistantMessage({
-          content: `Order **${res.order.id}** is **PLACED**! Total **₹${res.order.total}**, ETA ~**${res.order.estimatedEtaMinutes} min**. Live status updates are streaming below.\n\nThank you for ordering with Twiggy Genie! Need anything else, or you can also add more items anytime.`,
+          content: `${translateKey(uiLanguage, 'checkout.placedWith', {
+            id: `**${res.order.id}**`,
+            restaurants: res.order.restaurantNames.join(', '),
+          })} **₹${res.order.total}** · ~**${res.order.estimatedEtaMinutes} ${translateKey(uiLanguage, 'common.min')}**.\n\n${translateKey(uiLanguage, 'tracking.deliveredThanks')}`,
           order: res.order,
         });
         await Promise.all([refreshCart(), refreshOrdersAndSuggestions()]);
-        showToast(`Order ${res.order.id} placed!`, 'success');
+        showToast(`${res.order.id} — ${translateKey(uiLanguage, 'checkout.confirmedBadge')}`, 'success');
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Order failed', 'error');
       }
     },
-    [sendMessage, trackOrderId, appendAssistantMessage, refreshCart, refreshOrdersAndSuggestions, showToast],
+    [sendMessage, trackOrderId, appendAssistantMessage, uiLanguage, refreshCart, refreshOrdersAndSuggestions, showToast],
   );
 
   const advanceOrder = useCallback(
@@ -340,12 +449,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const res = await api.cancelOrder(orderId);
         setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
         setMessages((prev) => prev.map((m) => (m.order?.id === orderId ? { ...m, order: res.order } : m)));
-        showToast(`Order ${orderId} cancelled`, 'info');
+        showToast(`${orderId} — ${translateKey(uiLanguage, 'status.CANCELLED')}`, 'info');
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Could not cancel order', 'error');
       }
     },
-    [showToast],
+    [showToast, uiLanguage],
   );
 
   return (
@@ -357,9 +466,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         statusLine,
         developerView,
         setDeveloperView,
-        language,
+        uiLanguage,
+        setUiLanguage,
+        language: uiLanguage,
         setLanguage,
-        heading: ROTATING_HEADINGS[headingIndex],
+        aiLanguage,
+        setAiLanguage,
+        voiceLanguage,
+        setVoiceLanguage,
+        effectiveVoiceLang,
+        pendingVoiceDraft,
+        clearPendingVoiceDraft,
+        t,
+        heading: localizedHeadings[headingIndex % localizedHeadings.length],
         orders,
         suggestions,
         drawerOpen,
@@ -384,4 +503,27 @@ export function useChat(): ChatContextValue {
   const ctx = useContext(ChatContext);
   if (!ctx) throw new Error('useChat must be used within ChatProvider');
   return ctx;
+}
+
+export function useI18n() {
+  const {
+    uiLanguage,
+    setUiLanguage,
+    aiLanguage,
+    setAiLanguage,
+    voiceLanguage,
+    setVoiceLanguage,
+    effectiveVoiceLang,
+    t,
+  } = useChat();
+  return {
+    uiLanguage,
+    setUiLanguage,
+    aiLanguage,
+    setAiLanguage,
+    voiceLanguage,
+    setVoiceLanguage,
+    effectiveVoiceLang,
+    t,
+  };
 }

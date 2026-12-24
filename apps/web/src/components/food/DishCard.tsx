@@ -1,7 +1,9 @@
 import { Clock, Heart, Plus, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { useI18n } from '../../context/ChatContext';
 import { usePreferences } from '../../context/PreferencesContext';
+import { translateSpiceLabel } from '../../i18n';
 import type { VegType } from '../../types';
 import { formatInr, getSpiceMeta } from '../../utils/format';
 import { Card, FoodImage, RatingPill, VegBadge } from '../ui';
@@ -25,9 +27,11 @@ export interface DishCardItem {
 
 export function DishCard({ dish }: { dish: DishCardItem }) {
   const { addToCart } = useCart();
+  const { uiLanguage, t } = useI18n();
   const { isDishFavourite, toggleFavouriteDish } = usePreferences();
   const fav = isDishFavourite(dish.id);
   const spice = getSpiceMeta(dish.spiceLevel);
+  const spiceLabel = translateSpiceLabel(uiLanguage, dish.spiceLevel);
   const isSafe = dish.safeForUser !== false;
   const isOpen = dish.restaurantIsOpen !== false;
 
@@ -50,7 +54,7 @@ export function DishCard({ dish }: { dish: DishCardItem }) {
           </div>
           {spice.peppers && (
             <span className="absolute bottom-2 left-2.5 rounded-lg bg-[#242424]/75 px-2 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-xs">
-              {spice.peppers} {spice.label}
+              {spice.peppers} {spiceLabel}
             </span>
           )}
         </div>
@@ -106,7 +110,7 @@ export function DishCard({ dish }: { dish: DishCardItem }) {
           <div>
             <div className="text-sm font-extrabold text-[#242424]">{formatInr(dish.price)}</div>
             <div className="flex items-center gap-1 text-[10.5px] text-[#777777]">
-              <Clock className="h-3 w-3 text-[#FF6B2C]" />~{dish.etaMinutes} min
+              <Clock className="h-3 w-3 text-[#FF6B2C]" />~{dish.etaMinutes} {t('common.min')}
             </div>
           </div>
 
@@ -115,12 +119,12 @@ export function DishCard({ dish }: { dish: DishCardItem }) {
             onClick={() => void addToCart(dish.id, 1)}
             className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
               isSafe && isOpen
-                ? 'bg-[#FFF1E8] text-[#FF6B2C] border border-[#FFD2B8] hover:bg-[#FF6B2C] hover:text-white'
+                ? 'border border-[#FFD2B8] bg-[#FFF1E8] text-[#FF6B2C] hover:bg-[#FF6B2C] hover:text-white'
                 : 'border border-[#F7C9CB] bg-white text-[#E5484D] hover:bg-[#FDEEEE]'
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
-            {isSafe && isOpen ? 'Add' : 'Blocked'}
+            {isSafe && isOpen ? t('common.add') : t('common.blocked')}
           </button>
         </div>
       </div>
