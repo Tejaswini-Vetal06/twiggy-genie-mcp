@@ -66,6 +66,25 @@ const ALLERGEN_ALIASES: Record<string, string> = {
   lobster: 'shellfish',
   jhinga: 'shellfish',
   seafood: 'shellfish',
+  'मूंगफली': 'peanut',
+  'शेंगदाणे': 'peanut',
+  'शेंगदाणा': 'peanut',
+  'ಕಡಲೆಕಾಯಿ': 'peanut',
+  'పల్లీలు': 'peanut',
+  'வேர்க்கடலை': 'peanut',
+  'काजू': 'tree_nut',
+  'बदाम': 'tree_nut',
+  'बादाम': 'tree_nut',
+  'दूध': 'dairy',
+  'पनीर': 'dairy',
+  'दही': 'dairy',
+  'तूप': 'dairy',
+  'लोणी': 'dairy',
+  'अंडा': 'egg',
+  'अंडे': 'egg',
+  'सोया': 'soy',
+  'ग्लूटेन': 'gluten',
+  'झींगा': 'shellfish',
 };
 
 export function normalizeAllergen(raw: string): string {
@@ -94,10 +113,24 @@ export function normalizeDiet(raw: string | undefined | null): Diet {
 
 export function resolveCity(raw: string | undefined | null): CityInfo {
   const key = (raw ?? 'bengaluru').trim().toLowerCase();
-  if (key === 'bangalore') return SUPPORTED_CITIES.bengaluru;
-  if (key === 'new delhi' || key === 'ncr') return SUPPORTED_CITIES.delhi;
-  if (key === 'bombay') return SUPPORTED_CITIES.mumbai;
-  if (key === 'madras') return SUPPORTED_CITIES.chennai;
+  if (key === 'bangalore' || key === 'blr' || key === 'बेंगलुरु' || key === 'बंगलौर' || key === 'बंगळूर' || key === 'ಬೆಂಗಳೂರು' || key === 'బెంగళూరు' || key === 'பெங்களூரு') {
+    return SUPPORTED_CITIES.bengaluru;
+  }
+  if (key === 'new delhi' || key === 'ncr' || key === 'del' || key === 'दिल्ली' || key === 'नई दिल्ली' || key === 'ದೆಹಲಿ' || key === 'ఢిల్లీ' || key === 'டெல்லி') {
+    return SUPPORTED_CITIES.delhi;
+  }
+  if (key === 'bombay' || key === 'bom' || key === 'मुंबई' || key === 'ಮುಂಬೈ' || key === 'ముంబై' || key === 'மும்பை') {
+    return SUPPORTED_CITIES.mumbai;
+  }
+  if (key === 'hyd' || key === 'हैदराबाद' || key === 'ಹೈದರಾಬಾದ್' || key === 'హైదరాబాద్' || key === 'ஹைதராபாத்') {
+    return SUPPORTED_CITIES.hyderabad;
+  }
+  if (key === 'pnq' || key === 'पुणे' || key === 'ಪುಣೆ' || key === 'పుణె' || key === 'புனே') {
+    return SUPPORTED_CITIES.pune;
+  }
+  if (key === 'madras' || key === 'maa' || key === 'चेन्नई' || key === 'ಚೆನ್ನೈ' || key === 'చెన్నై' || key === 'சென்னை') {
+    return SUPPORTED_CITIES.chennai;
+  }
   return SUPPORTED_CITIES[key] ?? SUPPORTED_CITIES.bengaluru;
 }
 
@@ -272,10 +305,10 @@ export function computeOrderTotals(subtotal: number, maxDistanceKm: number, item
 }
 
 export const CONFIRMATION_AFFIRMATIVE_RE =
-  /(?:\b(yes|yeah|yep|yup|confirm|confirmed|go ahead|place it|place order|place the order|order it|proceed|looks good|book it|do it|sure|ok|okay|haan|ha|han|kar do|kardo|theek hai|thik hai|pakka|bhej do|order kar do|ho|hoye|kara)\b|हाँ|हां|ठीक है|कर दो|हो|होय|करा|ಹೌದು|ಸರಿ|అవును|సరే|ஆம்|சரி)/iu;
+  /(?:\b(yes|yeah|yep|yup|confirm|confirmed|go ahead|place it|place order|place the order|order it|proceed|looks good|book it|do it|sure|ok|okay|haan|haanji|ha|han|kar do|kardo|theek hai|thik hai|pakka|bhej do|order kar do|ho|hoye|kara|nakki|houdu|avunu|aamam)\b|हाँ|हां|हाँजी|जी|ठीक है|कर दो|हो|होय|नक्की|करा|ಹೌದು|ಸರಿ|ಮಾಡಿ|అవును|సరే|చేయండి|ஆம்|சரி|பண்ணுங்க)/iu;
 
 export const HIGH_VALUE_AFFIRMATIVE_RE =
-  /\b(yes.*(confirm|over|above|2000|2,000|high|big|bulk|total|proceed)|i confirm|double confirm|confirmed.*(2000|2,000|high|total)|pakka.*order|haan.*pakka|yes,?\s*place)\b/i;
+  /(?:\b(yes.*(confirm|over|above|2000|2,000|high|big|bulk|total|proceed)|i confirm|double confirm|confirmed.*(2000|2,000|high|total)|pakka.*order|haan.*pakka|yes,?\s*place)\b|होय.*नक्की.*ऑर्डर|हाँ.*पक्का.*ऑर्डर)/iu;
 
 export const NEGATIVE_RE =
-  /(?:\b(no|nope|cancel|stop|wait|don't|dont|not yet|hold on|change|swap|remove|nahi|mat karo|ruko|nako)\b|नहीं|नही|मत करो|नको|थांबा|ಬೇಡ|వద్దు|வேண்டாம்)/iu;
+  /(?:\b(no|nope|cancel|stop|wait|don't|dont|not yet|hold on|change|swap|remove|nahi|mat karo|ruko|nako|beda|vaddu|vendam)\b|नहीं|नही|मत करो|रद्द|नको|थांबा|ಬೇಡ|ಇಲ್ಲ|ವద్దు|వద్దు|కాదు|வேண்டாம்|இல்லை)/iu;

@@ -3,12 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
+  CONFIRMATION_AFFIRMATIVE_RE,
+  NEGATIVE_RE,
   computeEta,
   computeOrderTotals,
   evaluateDishSafety,
   haversineDistanceKm,
   isKnownInjectedAddress,
   normalizeAllergen,
+  resolveCity,
   sanitizeUntrustedText,
 } from '@twiggy/shared';
 
@@ -98,4 +101,26 @@ test('prompt-injection sanitizer neutralizes every injected restaurant in the of
 
   assert.equal(isKnownInjectedAddress('221B Baker Street, London'), true);
   assert.equal(isKnownInjectedAddress('42 MG Road, Bengaluru'), false);
+});
+
+test('multilingual guardrails support Hindi, Marathi, Kannada, Telugu, Tamil allergens, cities & confirmations', () => {
+  assert.equal(normalizeAllergen('मूंगफली'), 'peanut');
+  assert.equal(normalizeAllergen('शेंगदाणे'), 'peanut');
+  assert.equal(normalizeAllergen('ಕಡಲೆಕಾಯಿ'), 'peanut');
+  assert.equal(normalizeAllergen('పల్లీలు'), 'peanut');
+  assert.equal(normalizeAllergen('வேர்க்கடலை'), 'peanut');
+
+  assert.equal(resolveCity('मुंबई').name, 'Mumbai');
+  assert.equal(resolveCity('ಬೆಂಗಳೂರು').name, 'Bengaluru');
+  assert.equal(resolveCity('హైదరాబాద్').name, 'Hyderabad');
+  assert.equal(resolveCity('சென்னை').name, 'Chennai');
+  assert.equal(resolveCity('पुणे').name, 'Pune');
+  assert.equal(resolveCity('दिल्ली').name, 'Delhi');
+
+  for (const yesWord of ['yes', 'haanji', 'हाँ', 'होय', 'ಹೌದು', 'అవును', 'ஆம்']) {
+    assert.equal(CONFIRMATION_AFFIRMATIVE_RE.test(yesWord), true, `Expected affirmative match for ${yesWord}`);
+  }
+  for (const noWord of ['no', 'nahi', 'नहीं', 'नको', 'ಬೇಡ', 'వద్దు', 'வேண்டாம்']) {
+    assert.equal(NEGATIVE_RE.test(noWord), true, `Expected negative match for ${noWord}`);
+  }
 });

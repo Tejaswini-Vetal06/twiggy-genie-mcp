@@ -888,3 +888,125 @@ test('Genie clears stale pendingPreview after REST order placement and handles "
   assert.doesNotMatch(niceTurn.reply, /EMPTY_CART|cart is empty/i);
   assert.equal(niceTurn.meta.askedClarifyingQuestion, true);
 });
+
+test('Task 2: adding 1 food item shows added item + cart snapshot, plus city search, get_menu, view_cart, preview_cart & multilingual queries', async () => {
+  const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      diet: 'veg',
+      allergens: ['peanut'],
+      city: 'Bengaluru',
+      budget: 600,
+    }),
+  });
+  assert.equal(tokenRes.status, 201);
+  const { token } = (await tokenRes.json()) as { token: string };
+
+  // 1. User says "add 1 masala dosa" -> must add 1 item to cart and show the item in the cart
+  const addOneRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'add 1 masala dosa', stream: false }),
+  });
+  assert.equal(addOneRes.status, 200);
+  const addOneData = (await addOneRes.json()) as {
+    sessionId: string;
+    reply: string;
+    cart: { itemCount: number; items: Array<{ name: string; quantity: number }> };
+    toolTraces: Array<{ toolName: string; status: string }>;
+  };
+  assert.equal(addOneData.cart.itemCount, 1);
+  assert.match(addOneData.cart.items[0].name, /masala dosa/i);
+  assert.match(addOneData.reply, /Added.*Masala Dosa/i);
+  assert.match(addOneData.reply, /1×\s+Masala Dosa/i);
+  assert.ok(addOneData.toolTraces.some((t) => t.toolName === 'add_to_cart' && t.status === 'ok'));
+  assert.ok(addOneData.toolTraces.some((t) => t.toolName === 'view_cart' && t.status === 'ok'));
+
+  // 2. "view cart" & "preview cart" shortcuts work cleanly via MCP tools
+  const viewCartRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'view cart', sessionId: addOneData.sessionId, stream: false }),
+  });
+  const viewCartData = (await viewCartRes.json()) as { reply: string; toolTraces: Array<{ toolName: string }> };
+  assert.match(viewCartData.reply, /1 item/i);
+  assert.match(viewCartData.reply, /Masala Dosa/i);
+  assert.ok(viewCartData.toolTraces.some((t) => t.toolName === 'view_cart'));
+
+  const previewCartRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'preview cart', sessionId: addOneData.sessionId, stream: false }),
+  });
+  const previewCartData = (await previewCartRes.json()) as {
+    reply: string;
+    preview: { confirmationId: string; total: number } | null;
+    toolTraces: Array<{ toolName: string }>;
+  };
+  assert.ok(previewCartData.preview?.confirmationId);
+  assert.match(previewCartData.reply, /Order Preview/i);
+  assert.ok(previewCartData.toolTraces.some((t) => t.toolName === 'preview_order'));
+
+  // 3. Cancel confirmation cleanly & search restaurants by another city (Mumbai) + get menu
+  await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'no', sessionId: addOneData.sessionId, stream: false }),
+  });
+
+  const searchCityRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'search restaurants in Mumbai', sessionId: addOneData.sessionId, stream: false }),
+  });
+  const searchCityData = (await searchCityRes.json()) as { reply: string; toolTraces: Array<{ toolName: string }> };
+  assert.match(searchCityData.reply, /Mumbai/i);
+  assert.match(searchCityData.reply, /\bR\d{3}\b/);
+  assert.ok(searchCityData.toolTraces.some((t) => t.toolName === 'search_restaurants'));
+
+  const restIdMatch = searchCityData.reply.match(/\b(R\d{3})\b/);
+  assert.ok(restIdMatch, 'Expected restaurant ID in Mumbai search response');
+
+  const getMenuRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: `get menu ${restIdMatch[1]}`, sessionId: addOneData.sessionId, stream: false }),
+  });
+  const getMenuData = (await getMenuRes.json()) as { reply: string; toolTraces: Array<{ toolName: string }> };
+  assert.match(getMenuData.reply, new RegExp(restIdMatch[1]));
+  assert.ok(getMenuData.toolTraces.some((t) => t.toolName === 'get_menu'));
+
+  // 4. Multilingual understanding across regional Indian languages (Hindi/Marathi, Kannada, Telugu, Tamil)
+  const knRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'ಬೆಂಗಳೂರು ರೆಸ್ಟೋರೆಂಟ್ ಹುಡುಕಿ', language: 'kn', stream: false }),
+  });
+  const knData = (await knRes.json()) as { reply: string };
+  assert.match(knData.reply, /Bengaluru/i);
+
+  const teRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'హైదరాబాద్ రెస్టారెంట్లు చూపించు', language: 'te', stream: false }),
+  });
+  const teData = (await teRes.json()) as { reply: string };
+  assert.match(teData.reply, /Hyderabad/i);
+
+  const taRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'சென்னை ரெஸ்டாரண்ட் காட்டு', language: 'ta', stream: false }),
+  });
+  const taData = (await taRes.json()) as { reply: string };
+  assert.match(taData.reply, /Chennai/i);
+
+  const mrRes = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'मला १ मसाला डोसा द्या', language: 'mr', stream: false }),
+  });
+  const mrData = (await mrRes.json()) as { reply: string; preview: { confirmationId: string } | null };
+  assert.match(mrData.reply, /Masala Dosa/i);
+});

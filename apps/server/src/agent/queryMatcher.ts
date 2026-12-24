@@ -47,9 +47,23 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(jaldi|fast|quick|urgent)\b/gi, 'quick'],
   [/\b(nashta|breakfast|tiffin)\b/gi, 'breakfast'],
   [/\b(khana|meal|lunch|dinner|filling)\b/gi, 'meal'],
-  // Hindi & Marathi (Devanagari)
+  //Hindi & Marathi (Devanagari) - digits, dishes, cities, actions
+  [/०/gu, '0'], [/१/gu, '1'], [/२/gu, '2'], [/३/gu, '3'], [/४/gu, '4'],
+  [/५/gu, '5'], [/६/gu, '6'], [/७/gu, '7'], [/८/gu, '8'], [/९/gu, '9'],
+  [/೦/gu, '0'], [/೧/gu, '1'], [/೨/gu, '2'], [/೩/gu, '3'], [/೪/gu, '4'],
+  [/೫/gu, '5'], [/೬/gu, '6'], [/೭/gu, '7'], [/೮/gu, '8'], [/೯/gu, '9'],
+  [/౦/gu, '0'], [/౧/gu, '1'], [/౨/gu, '2'], [/౩/gu, '3'], [/౪/gu, '4'],
+  [/౫/gu, '5'], [/౬/gu, '6'], [/౭/gu, '7'], [/౮/gu, '8'], [/౯/gu, '9'],
+  [/௦/gu, '0'], [/௧/gu, '1'], [/௨/gu, '2'], [/௩/gu, '3'], [/௪/gu, '4'],
+  [/௫/gu, '5'], [/௬/gu, '6'], [/௭/gu, '7'], [/௮/gu, '8'], [/௯/gu, '9'],
   [/पनीर\s*बिरयानी|पनीर\s*बिर्याणी/gu, ' paneer biryani '],
   [/चिकन\s*बिरयानी|चिकन\s*बिर्याणी/gu, ' chicken biryani '],
+  [/मसाला\s*डोसा|मसाला\s*दोसा/gu, ' masala dosa '],
+  [/गुलाब\s*जामुन|गुलाबजाम/gu, ' gulab jamun '],
+  [/रसमलाई/gu, ' rasmalai '],
+  [/पाव\s*भाजी/gu, ' pav bhaji '],
+  [/वडा\s*पाव/gu, ' vada pav '],
+  [/फ्रूट\s*कस्टर्ड/gu, ' fruit custard '],
   [/बिरयानी|बिर्याणी/gu, ' biryani '],
   [/पनीर/gu, ' paneer '],
   [/चिकन/gu, ' chicken '],
@@ -58,14 +72,34 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/हल्का|हल्की|हलकं|हलके/gu, ' light '],
   [/वेज|शाकाहारी|व्हेज/gu, ' veg '],
   [/मीठा|मिठाई|गोड|डेजर्ट|आइसक्रीम|आइस्क्रीम|आईस्क्रीम/gu, ' dessert '],
-  [/डोसा/gu, ' dosa '],
+  [/डोसा|दोसा/gu, ' dosa '],
   [/इडली/gu, ' idli '],
+  [/थाली/gu, ' veg thali '],
   [/लंच|दुपारचं\s*जेवण|जेवण|खाना/gu, ' lunch '],
   [/डिनर|रात्रीचं\s*जेवण/gu, ' dinner '],
-  [/के\s*अंदर|च्या\s*आत/gu, ' under '],
+  [/के\s*अंदर|च्या\s*आत|पेक्षा\s*कमी/gu, ' under '],
   [/कुछ\s*अच्छा|काहीतरी\s*छान/gu, ' something nice '],
+  [/बेंगलुरु|बंगलौर|बंगळूर/gu, ' bengaluru '],
+  [/मुंबई/gu, ' mumbai '],
+  [/पुणे|पुण्यातील/gu, ' pune '],
+  [/नई\s*दिल्ली|दिल्ली/gu, ' delhi '],
+  [/हैदराबाद/gu, ' hyderabad '],
+  [/चेन्नई/gu, ' chennai '],
+  [/कार्ट/gu, ' cart '],
+  [/मेन्यू|मेनू/gu, ' menu '],
+  [/रेस्टोरेंट|रेस्टॉरंट|हॉटेल/gu, ' restaurant '],
+  [/प्रिव्यू|प्रीव्ह्यू/gu, ' preview '],
+  [/खोजो|शोधा|शोध/gu, ' search '],
+  [/दिखाओ|दाखवा/gu, ' show '],
+  [/डालो|जोड़ो|घाला|टाका|ऑर्डर\s*करो|ऑर्डर\s*करा/gu, ' add '],
+  [/चाहिए|पाहिजे|हवे|हवा|हवं/gu, ' want '],
+  [/एक(?=\s|$)/gu, ' 1 '],
+  [/दो(?=\s|$)|दोन(?=\s|$)/gu, ' 2 '],
+  [/तीन(?=\s|$)/gu, ' 3 '],
   // Kannada
   [/ಪನೀರ್\s*ಬಿರಿಯಾನಿ/gu, ' paneer biryani '],
+  [/ಮಸಾಲೆ\s*ದೋಸೆ/gu, ' masala dosa '],
+  [/ಗುಲಾಬ್\s*ಜಾಮೂನ್/gu, ' gulab jamun '],
   [/ಬಿರಿಯಾನಿ/gu, ' biryani '],
   [/ಪನೀರ್/gu, ' paneer '],
   [/ಜೈನ್/gu, ' jain '],
@@ -77,8 +111,26 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/ಇಡ್ಲಿ/gu, ' idli '],
   [/ಊಟ/gu, ' lunch '],
   [/ಒಳಗೆ/gu, ' under '],
+  [/ಬೆಂಗಳೂರು/gu, ' bengaluru '],
+  [/ಮುಂಬೈ/gu, ' mumbai '],
+  [/ಪುಣೆ/gu, ' pune '],
+  [/ದೆಹಲಿ/gu, ' delhi '],
+  [/ಹೈದರಾಬಾದ್/gu, ' hyderabad '],
+  [/ಚೆನ್ನೈ/gu, ' chennai '],
+  [/ಕಾರ್ಟ್/gu, ' cart '],
+  [/ಮೆನು/gu, ' menu '],
+  [/ರೆಸ್ಟೋರೆಂಟ್/gu, ' restaurant '],
+  [/ಪ್ರಿವ್ಯೂ/gu, ' preview '],
+  [/ಹುಡುಕಿ/gu, ' search '],
+  [/ತೋರಿಸಿ/gu, ' show '],
+  [/ಸೇರಿಸಿ|ಹಾಕಿ/gu, ' add '],
+  [/ಬೇಕು|ಬೇಕಾಗಿದೆ/gu, ' want '],
+  [/ಒಂದು/gu, ' 1 '],
+  [/ಎರಡು/gu, ' 2 '],
   // Telugu
   [/పనీర్\s*బిర్యానీ/gu, ' paneer biryani '],
+  [/మసాలా\s*దోస/gu, ' masala dosa '],
+  [/గులాబ్\s*జామూన్/gu, ' gulab jamun '],
   [/బిర్యానీ/gu, ' biryani '],
   [/పనీర్/gu, ' paneer '],
   [/జైన్/gu, ' jain '],
@@ -90,8 +142,26 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/ఇడ్లీ/gu, ' idli '],
   [/లంచ్|భోజనం/gu, ' lunch '],
   [/లోపు/gu, ' under '],
+  [/బెంగళూరు/gu, ' bengaluru '],
+  [/ముంబై/gu, ' mumbai '],
+  [/పుణె/gu, ' pune '],
+  [/ఢిల్లీ/gu, ' delhi '],
+  [/హైదరాబాద్/gu, ' hyderabad '],
+  [/చెన్నై/gu, ' chennai '],
+  [/కార్ట్/gu, ' cart '],
+  [/మెనూ/gu, ' menu '],
+  [/రెస్టారెంట్లు|రెస్టారెంట్/gu, ' restaurant '],
+  [/ప్రివ్యూ/gu, ' preview '],
+  [/వెతకండి/gu, ' search '],
+  [/చూపించు|చూపించండి/gu, ' show '],
+  [/వేయండి|చేర్చండి/gu, ' add '],
+  [/కావాలి/gu, ' want '],
+  [/ఒకటి|ఒక/gu, ' 1 '],
+  [/రెండు/gu, ' 2 '],
   // Tamil
   [/பன்னீர்\s*பிரியாணி/gu, ' paneer biryani '],
+  [/மசாலா\s*தோசை/gu, ' masala dosa '],
+  [/குலாப்\s*ஜாமுன்/gu, ' gulab jamun '],
   [/பிரியாணி/gu, ' biryani '],
   [/பன்னீர்/gu, ' paneer '],
   [/ஜைன்/gu, ' jain '],
@@ -103,6 +173,22 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/இட்லி/gu, ' idli '],
   [/மதிய\s*உணவு|உணவு/gu, ' lunch '],
   [/குள்/gu, ' under '],
+  [/பெங்களூரு/gu, ' bengaluru '],
+  [/மும்பை/gu, ' mumbai '],
+  [/புனே/gu, ' pune '],
+  [/டெல்லி/gu, ' delhi '],
+  [/ஹைதராபாத்/gu, ' hyderabad '],
+  [/சென்னை/gu, ' chennai '],
+  [/கார்ட்/gu, ' cart '],
+  [/மெனு/gu, ' menu '],
+  [/ரெஸ்டாரண்ட்/gu, ' restaurant '],
+  [/பிரிவியூ/gu, ' preview '],
+  [/தேடு/gu, ' search '],
+  [/காட்டு/gu, ' show '],
+  [/சேர்க்கவும்|சேர்/gu, ' add '],
+  [/வேண்டும்/gu, ' want '],
+  [/ஒன்று/gu, ' 1 '],
+  [/இரண்டு/gu, ' 2 '],
 ];
 
 export function normalizeUserText(raw: string): string {
@@ -120,6 +206,12 @@ export interface ParsedFoodIntent {
   isDessert: boolean;
   isMealOrLight: boolean;
   isBrowseRequest: boolean;
+  isAddToCartRequest: boolean;
+  isSearchRestaurantsRequest: boolean;
+  isGetMenuRequest: boolean;
+  cityHint?: string;
+  restaurantIdHint?: string;
+  dishIdHint?: string;
   specificDishTokens: string[];
   cuisine?: string;
   requestedLabel: string;
@@ -208,6 +300,17 @@ const KNOWN_DISH_PHRASES: Array<{ phrase: string; tokens: string[]; label: strin
   { phrase: 'chole', tokens: ['chole'], label: 'chole bhature' },
 ];
 
+export function extractCityHint(normText: string): string | undefined {
+  const m = normText.match(/\b(bengaluru|bangalore|mumbai|bombay|delhi|new delhi|hyderabad|pune|chennai|madras)\b/i);
+  if (!m) return undefined;
+  const key = m[1].toLowerCase();
+  if (key === 'bangalore') return 'Bengaluru';
+  if (key === 'bombay') return 'Mumbai';
+  if (key === 'new delhi' || key === 'delhi') return 'Delhi';
+  if (key === 'madras') return 'Chennai';
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}
+
 export function extractQuantity(text: string): number {
   const wordMap: Record<string, number> = {
     one: 1, ek: 1,
@@ -218,7 +321,7 @@ export function extractQuantity(text: string): number {
     six: 6,
     ten: 10, das: 10,
   };
-  const beforeItem = text.match(/\b(\d{1,2})\s+(?:x\s+)?(?:plate|plates|order|orders|bowl|bowls|paneer|chicken|veg|biryani|dosa|idli|vada|rice|thali|dessert|brownie|rasmalai|gulab|paratha|noodles|salad|roll)/i);
+  const beforeItem = text.match(/\b(\d{1,2})\s+(?:x\s+)?(?:plate|plates|order|orders|bowl|bowls|paneer|chicken|veg|biryani|dosa|masala|idli|vada|rice|thali|dessert|brownie|rasmalai|gulab|paratha|noodles|salad|roll|custard|chikki|pav|puri|chaat|khichdi|upma|dal|chole)/i);
   if (beforeItem) return Math.max(1, Math.min(50, Number(beforeItem[1])));
   const forMatch = text.match(/\bfor\s+(two|three|four|five|six|ten|\d{1,2})\b/i);
   if (forMatch) {
@@ -230,13 +333,17 @@ export function extractQuantity(text: string): number {
     const val = wordMap[makeMatch[1].toLowerCase()] ?? Number(makeMatch[1]);
     if (Number.isFinite(val) && val > 0) return Math.min(50, val);
   }
-  const leadingNum = text.match(/(?:^|\b(?:order|get|want|need|buy|give)\s+)(\d{1,2})\b/i);
+  const leadingNum = text.match(/(?:^|\b(?:order|get|want|need|buy|give|add|add_cart|add_to_cart)\s+)(\d{1,2})\b/i);
   if (leadingNum) return Math.max(1, Math.min(50, Number(leadingNum[1])));
   return 1;
 }
 
 export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodIntent {
   const norm = normalizeUserText(rawMessage);
+  const cityHint = extractCityHint(norm);
+  const restaurantIdHint = rawMessage.match(/\b(R\d{3})\b/i)?.[1]?.toUpperCase();
+  const dishIdHint = rawMessage.match(/\b(D\d{4})\b/i)?.[1]?.toUpperCase();
+
   const isDrinks = /\b(drink|drinks|beverage|beverages|juice|lassi|chai|tea|coffee|shake|milkshake|soda|cooler|lemonade|buttermilk|mojito)\b/.test(norm);
   const isIceCream = /\bice cream\b/.test(norm);
   const isDessert = isIceCream || /\b(dessert|cake|brownie|custard|gulab jamun|rasmalai|chikki)\b/.test(norm);
@@ -244,11 +351,14 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     /\b(meal|meals|lunch|dinner|breakfast|light|healthy|filling|savory|snack|snacks|quick)\b/.test(norm) &&
     !isDessert &&
     !isDrinks;
-  const isBrowseRequest =
-    isIceCream ||
-    isDrinks ||
-    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu|ask for|give me some|looking for)\b/.test(norm) ||
-    (!/\b(order|buy)\s+\d{1,2}\b/.test(norm) && !/\bfor\s+(two|three|four|five|ten|\d{1,2})\b/.test(norm) && !/\bunder\s+\d+\s+.*in\s+\d+\s+min/.test(norm));
+
+  const isSearchRestaurantsRequest =
+    /\b(search[_\s]+restaurants?|find restaurants?|list restaurants?|show restaurants?|which restaurants?)\b/.test(norm) ||
+    (/\brestaurants?\b/.test(norm) && (Boolean(cityHint) || /\b(search|find|show|list|near|all)\b/.test(norm)));
+
+  const isGetMenuRequest =
+    /\b(get[_\s]+menu|show\s+menu|view\s+menu|open\s+menu)\b/.test(norm) ||
+    (/\bmenu\b/.test(norm) && (Boolean(restaurantIdHint) || /\bmenu\s+(?:of|for|from)\b/.test(norm)));
 
   const maxPriceMatch =
     norm.match(/(?:under|below|max|within|less than|<=?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i) ??
@@ -261,7 +371,9 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
   const maxSpice = /\b(light|not spicy)\b/.test(norm) ? 2 : undefined;
   const vegOnly = /\b(veg|vegetarian)\b/.test(norm);
   const jainOnly = /\bjain\b/.test(norm) || userDiet === 'jain';
-  const restNameMatch = rawMessage.match(/\bfrom\s+([a-z][a-z\s'&-]{2,35}\d+)\b/i);
+  const restNameMatch =
+    rawMessage.match(/\b(?:from|of)\s+([a-z][a-z\s'&-]{2,35}\d+)\b/i) ??
+    norm.match(/\b(?:menu\s+(?:of|for)|restaurant\s+)([a-z][a-z\s'&-]{2,35}\d*)\b/i);
   const restaurantNameHint = restNameMatch?.[1]?.trim();
 
   let cuisine: string | undefined;
@@ -282,12 +394,39 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
   }
 
   const specificDishTokens = matchedPhrase?.tokens ?? [];
+  const hasExplicitAddVerb =
+    /\b(add[_\s]+to[_\s]+cart|add[_\s]+cart|add|put\s+in\s+cart|jodo|daalo|ghala)\b/.test(norm) &&
+    !/^\s*(add more|more items|add more items)\s*$/.test(norm);
+  const hasExplicitDirectQtyOrder =
+    /\b(order|buy)\s+\d{1,2}\b/.test(norm) ||
+    /\bfor\s+(two|three|four|five|ten|\d{1,2})\b/.test(norm) ||
+    /\bunder\s+\d+\s+.*in\s+\d+\s+min/.test(norm) ||
+    (Boolean(matchedPhrase || dishIdHint) && /\b(order|buy|add|add_cart|add_to_cart|want)\s+(?:\d{1,2}|a|an)\b/.test(norm)) ||
+    (hasExplicitAddVerb && Boolean(matchedPhrase || dishIdHint || restaurantIdHint));
+
+  const isAddToCartRequest =
+    !isSearchRestaurantsRequest &&
+    !isGetMenuRequest &&
+    !isIceCream &&
+    !isDrinks &&
+    hasExplicitAddVerb &&
+    Boolean(matchedPhrase || dishIdHint || /\b\d{1,2}\b/.test(norm));
+
+  const isBrowseRequest =
+    isIceCream ||
+    isDrinks ||
+    isSearchRestaurantsRequest ||
+    isGetMenuRequest ||
+    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu|ask for|give me some|looking for)\b/.test(norm) ||
+    !hasExplicitDirectQtyOrder;
+
   const requestedLabel = isDrinks
     ? 'drinks / beverages'
     : isIceCream
       ? 'ice cream / desserts'
       : matchedPhrase?.label ??
         restaurantNameHint ??
+        restaurantIdHint ??
         cuisine ??
         (isMealOrLight ? 'light / savory meal' : minSpice ? 'spicy dishes' : 'matching dishes');
 
@@ -295,11 +434,17 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     isDrinks ||
       isDessert ||
       isMealOrLight ||
+      isSearchRestaurantsRequest ||
+      isGetMenuRequest ||
+      isAddToCartRequest ||
       cuisine ||
       matchedPhrase ||
+      dishIdHint ||
+      restaurantIdHint ||
       restaurantNameHint ||
       minSpice ||
       maxSpice ||
+      cityHint ||
       /\b(creamy|crispy|comfort)\b/.test(norm) ||
       vegOnly ||
       /\bjain\b/.test(norm) ||
@@ -326,6 +471,12 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     isDessert,
     isMealOrLight,
     isBrowseRequest,
+    isAddToCartRequest,
+    isSearchRestaurantsRequest,
+    isGetMenuRequest,
+    cityHint,
+    restaurantIdHint,
+    dishIdHint,
     specificDishTokens,
     cuisine,
     requestedLabel,
@@ -359,7 +510,10 @@ export function findMatchingDishesInDb(
 ): MatchedDishResult[] {
   const excludedIds = new Set((options.excludeDishIds ?? []).map((id) => id.toUpperCase()));
   const excludedNames = new Set((options.excludeDishNames ?? []).map((n) => n.toLowerCase().trim()));
-  const targetCity = options.city ?? user.city;
+  const targetCity =
+    options.city ??
+    intent.cityHint ??
+    (intent.dishIdHint || intent.restaurantIdHint ? 'all' : user.city);
   const effectiveDiet: Diet = intent.jainOnly
     ? 'jain'
     : intent.vegOnly && (user.diet === 'nonveg' || user.diet === 'eggetarian')
@@ -416,6 +570,16 @@ export function findMatchingDishesInDb(
     }
 
     let score = 0;
+
+    // 0. Exact Dish ID or Restaurant ID hint
+    if (intent.dishIdHint) {
+      if (row.id.toUpperCase() === intent.dishIdHint) score += 150;
+      else continue;
+    }
+    if (intent.restaurantIdHint) {
+      if (row.restaurant_id.toUpperCase() === intent.restaurantIdHint) score += 100;
+      else continue;
+    }
 
     // 1. Restaurant hint explicitly requested ("from Spice House 7")
     if (intent.restaurantNameHint) {

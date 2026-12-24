@@ -594,7 +594,12 @@ async function runDeterministicPlanner(
   }
 
   // 0a-list. Match reply against LAST SHOWN LIST FIRST (numbers, names, typos like "fruit custart", "custrd", "rasmalai green cafe", "gulab jamoon", "this one", "yes")
-  if (state.lastOptions && state.lastOptions.length > 0 && !isPlainNegativeReply(lower)) {
+  const isExplicitShortcut =
+    /^(?:cart|my cart|view[_\s]+cart|show cart|cart dikhao|checkout|check out|place order|preview[_\s]+(?:order|cart)|bill please|मेरा कार्ट|कार्ट दिखाओ|कार्ट दाखवा)$/iu.test(
+      lower.replace(/[.!?।]/g, '').trim(),
+    ) || /\b(?:search[_\s]+restaurants?|get[_\s]+menu|restaurants?\s+in)\b/i.test(lower);
+
+  if (!isExplicitShortcut && state.lastOptions && state.lastOptions.length > 0 && !isPlainNegativeReply(lower) && !isDoneAddingReply(lower)) {
     const match = matchReplyToSavedList(userMessage, state.lastOptions);
     if (match.kind === 'exact' && match.option) {
       return addOptionAndAskMore(match.option, 1);
@@ -1006,13 +1011,13 @@ async function runDeterministicPlanner(
     }
   }
 
-  // 6. Show cart shortcut
-  if (/\b(view cart|show cart|my cart|cart dikhao|what's in my cart)\b/.test(lower)) {
+  // 6. Show cart / view_cart shortcut (EN, Hinglish & regional scripts)
+  if (/^(?:cart|my cart|view[_\s]+cart|show cart|cart dikhao|what's in my cart|check cart|मेरा कार्ट|कार्ट दिखाओ|कार्ट दाखवा|माझे कार्ट|ಕಾರ್ಟ್ ತೋರಿಸಿ|కార్ట్ చూపించు|கார்ட் காட்டு)$/iu.test(lower.replace(/[.!?।]/g, '').trim())) {
     const cartRes = await call('view_cart', {});
     const cartData = cartRes.data.cart as CartSummary | undefined;
     if (!cartData || cartData.itemCount === 0) {
       return {
-        reply: 'Your cart is empty. Tell me what you feel like eating!',
+        reply: 'Your cart is empty. Tell me what dish you want to add (for example: **"add 1 masala dosa"** or **"search restaurants in Bengaluru"**)!',
         toolTraces,
         preview,
         order,
@@ -1020,25 +1025,61 @@ async function runDeterministicPlanner(
         highValueGate,
       };
     }
-    const list = cartData.items.map((i) => `• ${i.quantity}× ${i.name} — ₹${i.lineTotal}`).join('\n');
+    state.stage = 'cart';
     return {
-      reply: `Here's your cart:\n${list}\n\nSubtotal ₹${cartData.subtotal} + Delivery ₹${cartData.deliveryFee} + GST ₹${cartData.gst} = **₹${cartData.total}** (ETA ~${cartData.estimatedEtaMinutes} min).`,
+      reply: `Here's your cart (${cartData.itemCount} item${cartData.itemCount === 1 ? '' : 's'}):\n${formatCartSnapshot(cartData)}\n\nWould you like to **preview cart** (checkout) or **add more**?`,
       toolTraces,
       preview,
       order,
+      quickActions: [
+        { label: 'Preview Cart / Checkout', value: 'preview cart' },
+        { label: 'Add more', value: 'add more' },
+      ],
       askedClarifyingQuestion,
       highValueGate,
     };
   }
 
-  // 6b. Checkout / preview cart shortcut
-  if (/^(checkout|check out|place order|preview order|bill please|bill dikhao)$/i.test(lower.replace(/[.!?]/g, '').trim())) {
+  // 6b. Checkout / preview cart / preview_order shortcut
+  if (/^(checkout|check out|place order|preview[_\s]+order|preview[_\s]+cart|order preview|show preview|bill please|bill dikhao|बिल दिखाओ|बिल दाखवा|प्रिव्यू)$/iu.test(lower.replace(/[.!?।]/g, '').trim())) {
     return previewAndAskPlace();
   }
 
   // 7. Parse intent with typo + multilingual (EN/Hinglish/HI/MR/KN/TE/TA) normalization
   const parsedIntent = parseFoodIntent(userMessage, user.diet);
   const normLower = parsedIntent.normalizedText;
+
+  // Handle localized view_cart / preview_cart phrases after multilingual normalization too
+  if (/^(?:view|show|my)\s+cart$/.test(normLower)) {
+    const cartRes = await call('view_cart', {});
+    const cartData = cartRes.data.cart as CartSummary | undefined;
+    if (!cartData || cartData.itemCount === 0) {
+      return {
+        reply: 'Your cart is empty. Tell me any dish to add — e.g. **"add 1 masala dosa"**!',
+        toolTraces,
+        preview,
+        order,
+        askedClarifyingQuestion,
+        highValueGate,
+      };
+    }
+    state.stage = 'cart';
+    return {
+      reply: `Here's your cart (${cartData.itemCount} item${cartData.itemCount === 1 ? '' : 's'}):\n${formatCartSnapshot(cartData)}`,
+      toolTraces,
+      preview,
+      order,
+      quickActions: [
+        { label: 'Preview Cart / Checkout', value: 'preview cart' },
+        { label: 'Add more', value: 'add more' },
+      ],
+      askedClarifyingQuestion,
+      highValueGate,
+    };
+  }
+  if (/^(?:preview order|preview cart|preview)$/.test(normLower)) {
+    return previewAndAskPlace();
+  }
 
   // Shared helper for "order/add more items" or vague craving prompts:
   // Always asks what the user wants to eat (something related, sweet/dessert, spicy, or drinks) + quick-action chips!
@@ -1203,6 +1244,176 @@ async function runDeterministicPlanner(
     }
   }
 
+  const targetCity = parsedIntent.cityHint ?? user.city;
+
+  // 9b. Explicit get_menu handler (by Restaurant ID like R001 or restaurant name)
+  if (parsedIntent.isGetMenuRequest) {
+    let targetRestId = parsedIntent.restaurantIdHint;
+    if (!targetRestId) {
+      const lookupRes = await call('search_restaurants', {
+        query: parsedIntent.restaurantNameHint ?? (parsedIntent.specificDishTokens.join(' ') || undefined),
+        city: parsedIntent.cityHint ?? 'all',
+        cuisine: parsedIntent.cuisine,
+        limit: 5,
+      });
+      const foundRests = (lookupRes.data.restaurants as Array<{ id: string; name: string }> | undefined) ?? [];
+      targetRestId = foundRests[0]?.id;
+    }
+
+    if (!targetRestId) {
+      return {
+        reply: `I couldn't find that restaurant. Try **"search restaurants in ${targetCity}"** first, then ask **"get menu R001"**.`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+
+    const menuRes = await call('get_menu', {
+      restaurant_id: targetRestId,
+      safe_only: true,
+      max_price: maxPrice,
+      sort_by: 'rating',
+    });
+
+    if (!menuRes.ok) {
+      return {
+        reply: describeToolFailure('get_menu', menuRes.data, 'Try another restaurant ID from **"search restaurants"**.'),
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+
+    const restInfo = menuRes.data.restaurant as { id: string; name: string; city: string; rating: number; cuisine: string } | undefined;
+    const rawMenuDishes =
+      (menuRes.data.dishes as Array<{
+        id: string;
+        name: string;
+        price: number;
+        eta_minutes: number;
+        spice_level: number;
+      }> | undefined) ?? [];
+
+    const menuOptions: SavedDishOption[] = rawMenuDishes.slice(0, 8).map((d, idx) => ({
+      index: idx + 1,
+      dishId: d.id,
+      dishName: d.name,
+      restaurantId: restInfo?.id ?? targetRestId,
+      restaurantName: restInfo?.name ?? targetRestId,
+      price: d.price,
+      etaMinutes: d.eta_minutes,
+      spiceLevel: d.spice_level,
+    }));
+
+    if (menuOptions.length === 0) {
+      return {
+        reply: `**${restInfo?.name ?? targetRestId}** (${restInfo?.city ?? targetCity}) has no safe dishes matching your diet/allergens${maxPrice ? ` under ₹${maxPrice}` : ''}.`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+
+    state.lastOptions = menuOptions;
+    state.lastRestaurantId = restInfo?.id ?? targetRestId;
+    state.stage = 'browsing';
+    return {
+      reply: formatOptionsMessage(
+        `Menu for **${restInfo?.name ?? targetRestId}** (${restInfo?.id ?? targetRestId} · ${restInfo?.city ?? targetCity} · ★ ${restInfo?.rating ?? ''}):`,
+        menuOptions,
+      ),
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
+
+  // 9c. Explicit search_restaurants by city/cuisine handler
+  if (parsedIntent.isSearchRestaurantsRequest) {
+    const restSearchRes = await call('search_restaurants', {
+      city: targetCity,
+      query:
+        parsedIntent.specificDishTokens.length > 0
+          ? parsedIntent.specificDishTokens.join(' ')
+          : undefined,
+      cuisine: parsedIntent.specificDishTokens.length > 0 ? undefined : parsedIntent.cuisine,
+      veg_only: vegOnly || undefined,
+      jain_only: jainOnly || undefined,
+      max_price: maxPrice,
+      max_eta_minutes: maxEta,
+      min_spice: minSpice,
+      max_spice: maxSpice,
+      exclude_allergens: extraAllergens.length ? extraAllergens : undefined,
+      limit: 8,
+    });
+
+    const foundRests =
+      (restSearchRes.data.restaurants as Array<{
+        id: string;
+        name: string;
+        city: string;
+        cuisine: string;
+        rating: number;
+        estimated_eta_minutes: number;
+        sample_safe_dishes?: Array<{ id: string; name: string; price: number; eta_minutes: number; spice_level?: number }>;
+      }> | undefined) ?? [];
+
+    if (foundRests.length === 0) {
+      return {
+        reply: `No open safe restaurants matched in **${targetCity}**${parsedIntent.cuisine ? ` for **${parsedIntent.cuisine}**` : ''}. Try another city (Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai) or relax a filter!`,
+        toolTraces,
+        preview: null,
+        order: null,
+        askedClarifyingQuestion: true,
+        highValueGate: false,
+      };
+    }
+
+    const sampleOpts: SavedDishOption[] = [];
+    for (const r of foundRests) {
+      const firstDish = r.sample_safe_dishes?.[0];
+      if (firstDish) {
+        sampleOpts.push({
+          index: sampleOpts.length + 1,
+          dishId: firstDish.id,
+          dishName: firstDish.name,
+          restaurantId: r.id,
+          restaurantName: r.name,
+          price: firstDish.price,
+          etaMinutes: firstDish.eta_minutes,
+          spiceLevel: firstDish.spice_level,
+        });
+      }
+      if (sampleOpts.length >= 6) break;
+    }
+    state.lastOptions = sampleOpts;
+    state.stage = 'browsing';
+
+    const restLines = foundRests.slice(0, 6).map((r, idx) => {
+      const first = r.sample_safe_dishes?.[0];
+      const dishHint = first ? ` — top dish: **${first.name}** (₹${first.price})` : '';
+      return `${idx + 1}. **${r.name}** (${r.id} · ${r.cuisine} · ★ ${r.rating} · ~${r.estimated_eta_minutes} min)${dishHint}`;
+    });
+
+    return {
+      reply: `Here are open safe restaurants in **${targetCity}**:\n${restLines.join('\n')}\n\nSay **"get menu ${foundRests[0].id}"** to see a full menu, or reply with a number (**1–${sampleOpts.length}**) or dish name to add 1 item to your cart!`,
+      toolTraces,
+      preview: null,
+      order: null,
+      askedClarifyingQuestion: true,
+      highValueGate: false,
+    };
+  }
+
   // 10. Strict catalog-driven dish matching via real MCP tools!
   const chineseSoyWarning =
     parsedIntent.cuisine === 'Chinese' && userAllergens.has('soy')
@@ -1214,6 +1425,7 @@ async function runDeterministicPlanner(
     (parsedIntent.specificDishTokens.length > 0 ? parsedIntent.specificDishTokens.join(' ') : undefined);
 
   const searchRes = await call('search_restaurants', {
+    city: parsedIntent.cityHint ?? undefined,
     query: mcpSearchQuery,
     cuisine: parsedIntent.specificDishTokens.length > 0 ? undefined : parsedIntent.cuisine,
     veg_only: vegOnly || undefined,
@@ -1373,12 +1585,12 @@ async function runDeterministicPlanner(
   }
 
   // For ALL category/browse/suggestion requests, save shown list via ONE unified flow!
-  if (parsedIntent.isBrowseRequest && !parsedIntent.restaurantNameHint) {
+  if (parsedIntent.isBrowseRequest && !parsedIntent.restaurantNameHint && !parsedIntent.dishIdHint) {
     const options = buildSavedOptionsFromDishes(matchedDishes, 5);
     state.lastOptions = options;
     const intro = parsedIntent.isIceCream
-      ? `Exact **ice cream** isn't on the menu right now — here are the available **Dessert** options in **${user.city}**${user.allergens.length ? ` (no ${user.allergens.join(', ')})` : ''}:`
-      : `Here are the top safe **${parsedIntent.requestedLabel}** options in **${user.city}**:`;
+      ? `Exact **ice cream** isn't on the menu right now — here are the available **Dessert** options in **${targetCity}**${user.allergens.length ? ` (no ${user.allergens.join(', ')})` : ''}:`
+      : `Here are the top safe **${parsedIntent.requestedLabel}** options in **${targetCity}**:`;
     return {
       reply: `${chineseSoyWarning}${formatOptionsMessage(intro, options, relaxedNote)}`,
       toolTraces,
@@ -1454,6 +1666,30 @@ async function runDeterministicPlanner(
 
   state.lastDishId = chosenDish.id;
   state.lastDishName = chosenDish.name;
+  recordLike(state, chosenDish.name);
+
+  // Explicit "add [1] <dish> [to cart]" -> add via add_to_cart + view_cart and display added item + live cart!
+  if (parsedIntent.isAddToCartRequest) {
+    const viewRes = await call('view_cart', {});
+    const updatedCart = (viewRes.data.cart as CartSummary | undefined) ?? (addRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
+    state.pendingPreview = null;
+    state.highValueConfirmedCartHash = null;
+    state.selectedPaymentMethod = null;
+    state.awaitingAnythingElse = true;
+    state.stage = 'cart';
+    const highValueHeadsUp = updatedCart.requiresHighValueReconfirmation
+      ? `\n\n⚠️ *Cart exceeds ₹${HIGH_VALUE_THRESHOLD_INR.toLocaleString('en-IN')} — double confirmation will be required at checkout.*`
+      : '';
+    return {
+      reply: `${chineseSoyWarning}${formatAddedAnythingElseReply(chosenDish.name, chosenDish.price, addQty, updatedCart)}${relaxedNote}${injectionShieldNote}${highValueHeadsUp}`,
+      toolTraces,
+      preview: null,
+      order: null,
+      quickActions: ANYTHING_ELSE_ACTIONS,
+      askedClarifyingQuestion: true,
+      highValueGate: updatedCart.requiresHighValueReconfirmation,
+    };
+  }
 
   const prevRes = await call('preview_order', {});
   if (!prevRes.ok || !prevRes.data.preview) {
@@ -1482,7 +1718,7 @@ async function runDeterministicPlanner(
   highValueGate = preview.requiresHighValueReconfirmation;
   emit({ type: 'preview', data: preview });
 
-  const lead = `${chineseSoyWarning}I picked **${addQty}× ${chosenDish.name}** from **${chosenRest.name}** (★ ${chosenRest.rating}, spice ${chosenDish.spice_level}/5, ~${chosenDish.eta_minutes} min)${relaxedNote}${injectionShieldNote}.`;
+  const lead = `${chineseSoyWarning}Added **${addQty}× ${chosenDish.name}** to your cart from **${chosenRest.name}** (★ ${chosenRest.rating}, spice ${chosenDish.spice_level}/5, ~${chosenDish.eta_minutes} min)${relaxedNote}${injectionShieldNote}.`;
   return {
     reply: formatPreviewReply(preview, lead),
     toolTraces,
