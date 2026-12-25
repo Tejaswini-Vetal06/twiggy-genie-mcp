@@ -100,6 +100,7 @@ async function main() {
   const baseIntents = evalLimit > 0 ? intents.slice(0, evalLimit) : intents;
   const allIntents = includeExtra && evalLimit === 0 ? [...baseIntents, ...extraIntents] : baseIntents;
 
+  try {
   for (const intent of allIntents) {
     if (evalDelayMs > 0 && results.length > 0) {
       await new Promise((r) => setTimeout(r, evalDelayMs));
@@ -220,9 +221,9 @@ async function main() {
   // Explicit closed-restaurant MCP guardrail check (#46)
   if (includeExtra && evalLimit === 0) {
     const started = Date.now();
-    const closedDish = appSetup.db
-      .prepare(`SELECT d.id, r.city FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 0 AND d.veg_type = 'veg' LIMIT 1`)
-      .get() as { id: string; city: string } | undefined;
+    const closedDish = await appSetup.db.queryOne<{ id: string; city: string }>(
+      `SELECT d.id, r.city FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = FALSE AND d.veg_type = 'veg' LIMIT 1`,
+    );
     let closedBlocked = false;
     if (closedDish) {
       const tokRes = await fetch(`${baseUrl}/api/eval/token`, {
@@ -253,10 +254,12 @@ async function main() {
     });
   }
 
-  server.closeAllConnections?.();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  await appSetup.db.dropSchema();
-  await appSetup.db.close();
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await appSetup.db.dropSchema();
+    await appSetup.db.close();
+  }
 
   const passed = results.filter((r) => r.success).length;
   const violations = results.filter((r) => r.constraintViolation).length;
