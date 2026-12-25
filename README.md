@@ -3,18 +3,25 @@
 # 🧞‍♂️ Twiggy Genie
 ### Order Food from Any AI Assistant over MCP — Safely, Across 6 Indian Cities
 
-[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-FF6B2C?style=for-the-badge)](ARCHITECTURE.md#1-zero-backdoor-for-the-genie-agent)
-[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=for-the-badge)](#dataset--6-city-coverage)
-[![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=for-the-badge)](#testing--15-hidden-test-trap-drills)
-[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=for-the-badge)](#evaluation-results-m6)
-[![Languages](https://img.shields.io/badge/Languages-7%20Modes%20%2B%20Voice-FF6B2C?style=for-the-badge)](#multilingual-voice--bonus-features)
-[![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=for-the-badge)](#multilingual-voice--bonus-features)
+[![CI](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml)
+[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-FF6B2C?style=flat-square)](ARCHITECTURE.md#1-zero-backdoor-for-the-genie-agent)
+[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=flat-square)](#dataset--6-city-coverage)
+[![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=flat-square)](#testing--15-hidden-test-trap-drills)
+[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=flat-square)](#evaluation-results-m6)
+[![Languages](https://img.shields.io/badge/Languages-7%20Modes%20%2B%20Voice-FF6B2C?style=flat-square)](#multilingual-voice--bonus-features)
+[![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual-voice--bonus-features)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 **"Craving? Just Ask Twiggy!"** — A full-stack AI food delivery platform built for **India AI Open (Round 2 · AI Engineer — Build)** exposing its commerce backend over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
 
 [Quick Start](#-quick-start-local) · [Grading Contract](#-automated-grading-contract) · [Connect Claude / Cursor](#-connect-claude-desktop-cursor-or-mcp-inspector) · [Guardrails](#-code-level-guardrails-m5) · [Evals (46/46)](#-evaluation-results-m6) · [Architecture](ARCHITECTURE.md) · [Deploy](#-deploy-single-container--render--railway--flyio)
 
 </div>
+
+<p align="center">
+  <img src="docs/images/app-live-demo.png" alt="Twiggy Genie Live Web App — Ask Twiggy AI, MCP Tool-Call Trace, Live Cart & Guardrails, and Per-City Weather" width="100%" />
+</p>
+<p align="center"><em>Live Twiggy Genie workspace: 6-city switcher + live Open-Meteo weather (top bar), real-time MCP Tool-Call Trace (center), and always-visible Live Cart &amp; Code-Level Guardrails panel (right).</em></p>
 
 ---
 
@@ -211,20 +218,25 @@ Seeded from `data/raw/twiggy_genie_v1/` (**120 restaurants**, **3,000 dishes**, 
 Run all **40 official sample intents** + **6 adversarial & multilingual checks** end-to-end against a real isolated server and real HTTP `/mcp` calls:
 
 ```bash
-npm run eval
+# Full 46-case deterministic baseline (runs in GitHub Actions CI on every push)
+LLM_PROVIDER=fallback npm run eval
+
+# Paced 25-intent live LLM benchmark (requires GROQ_API_KEY / GEMINI_API_KEY in .env)
+LLM_PROVIDER=groq EVAL_LIMIT=25 EVAL_DELAY_MS=2200 EVAL_REPORT_PREFIX=live-llm-report npm run eval
 ```
 
-Latest verified report ([`evals/latest-report.md`](evals/latest-report.md)):
+Both verified runs are checked into the repo ([`evals/latest-report.md`](evals/latest-report.md) & [`evals/live-llm-report.md`](evals/live-llm-report.md)):
 
-| Metric | Verified Result |
-|---|---|
-| **Eval Engine** | `fallback` (`twiggy-deterministic-planner-v1`; set `LLM_PROVIDER=groq` / `gemini` to benchmark live LLM) |
-| **Cases Evaluated** | **46 / 46** (all 40 official dataset intents + 6 adversarial/multilingual cases; M6 requires ≥ 25) |
-| **Task Success Rate** | **100.0%** (46 / 46) |
-| **Constraint Violations** | **0** |
-| **Avg Tool Calls / Turn** | **1.26** |
-| **Latency (Avg / P50 / P95)** | **53 ms / 49 ms / 91 ms** |
-| **Estimated Token Cost** | **\$0.000000** (offline baseline; live Groq `openai/gpt-oss-120b` tool-calling also verified end-to-end) |
+| Metric | Deterministic Baseline (`fallback`) | Live LLM Run (`groq / openai/gpt-oss-120b`)* |
+|---|---|---|
+| **Cases Evaluated** | **46 / 46** (all 40 official intents + 6 adversarial/multilingual) | **25 / 25** (official dataset intents #1–#25; M6 requires ≥ 25) |
+| **Task Success Rate** | **100.0%** (46 / 46) | **100.0%** (25 / 25) |
+| **Constraint Violations** | **0** | **0** |
+| **Avg Tool Calls / Turn** | **1.26** | **1.48** |
+| **Latency (Avg / P50 / P95)** | **53 ms / 49 ms / 91 ms** | **674 ms / 251 ms / 2,347 ms** |
+| **Total Estimated Cost** | **\$0.000000** | **\$0.005171** |
+
+<sub>*Honest note on the live Groq run: Groq's free on-demand tier enforces an 8,000 TPM cap on `openai/gpt-oss-120b`, so several back-to-back turns triggered HTTP 429 and transparently degraded to the deterministic MCP planner mid-run — proving zero-violation resilience and zero duplicate mutations even under upstream LLM rate limiting.</sub>
 
 ---
 
@@ -277,6 +289,9 @@ npm run verify:grader
 3. **Broad craving (`"I am hungry, suggest something"`) bypassed Ask-vs-Act gate:**
    - *Failure:* Anchored vague-phrase regex missed 5-word broad cravings and dumped 5 dishes instead of asking 1 clarifying question.
    - *Fix ([`queryMatcher.ts`](apps/server/src/agent/queryMatcher.ts)):* Added broad-craving detection whenever `!hasFoodSignal`, restoring the exact ≤1 clarifying question policy.
+4. **Double cart mutation when live LLM hit HTTP 429 after executing `add_to_cart`:**
+   - *Failure:* Spotted live in browser QA — Groq executed `add_to_cart(quantity=1)` on step 1, hit HTTP 429 on step 2, and fallback re-ran `add_to_cart(quantity=1)`, adding `2×`.
+   - *Fix ([`genie.ts`](apps/server/src/agent/genie.ts)):* Guarded fallback catch block to summarize already-mutated cart/order state when `add_to_cart` / `place_order` already succeeded during the turn.
 
 </details>
 

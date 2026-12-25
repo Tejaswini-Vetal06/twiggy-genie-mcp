@@ -2286,20 +2286,35 @@ export async function runGenieTurn(
         askedClarifyingQuestion = reply.includes('?') && !preview && !order;
       } catch (err) {
         console.warn('[genie] Live LLM failed, falling back:', err instanceof Error ? err.message : String(err));
-        // Gracefully degrade to deterministic MCP planner if live LLM call fails
-        providerUsed = 'fallback';
-        modelUsed = 'twiggy-deterministic-planner-v1';
-        const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, params.language ?? 'en', params.aiLanguage ?? 'auto');
-        reply = fallbackRes.reply;
-        toolTraces = [...toolTraces, ...fallbackRes.toolTraces];
-        preview = fallbackRes.preview;
-        order = fallbackRes.order;
-        quickActions = fallbackRes.quickActions;
-        if (!preview && !order && !quickActions && session.state.lastOptions?.length) {
-          options = session.state.lastOptions;
+        // Guard against double-mutations: if the live LLM already completed add_to_cart / place_order / cancel_order
+        // before hitting a rate limit on the follow-up turn, summarize the already-mutated state instead of re-executing!
+        const alreadyMutatedCart = toolTraces.some((t) => t.toolName === 'add_to_cart' && t.status === 'ok');
+        if (order) {
+          reply = `Order **${order.id}** is **${order.status}** (Total **₹${order.total}**).`;
+        } else if (alreadyMutatedCart) {
+          const liveCartAfter = getCart(db, params.user);
+          reply = `Updated your cart! Anything else?\n\n${formatCartSnapshot(liveCartAfter)}`;
+          quickActions = [
+            { label: 'Add more', value: 'add more' },
+            { label: 'Checkout', value: 'checkout' },
+          ];
+          session.state.stage = 'cart';
+        } else {
+          // Gracefully degrade to deterministic MCP planner if live LLM call failed before any mutation
+          providerUsed = 'fallback';
+          modelUsed = 'twiggy-deterministic-planner-v1';
+          const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, params.language ?? 'en', params.aiLanguage ?? 'auto');
+          reply = fallbackRes.reply;
+          toolTraces = [...toolTraces, ...fallbackRes.toolTraces];
+          preview = fallbackRes.preview;
+          order = fallbackRes.order;
+          quickActions = fallbackRes.quickActions;
+          if (!preview && !order && !quickActions && session.state.lastOptions?.length) {
+            options = session.state.lastOptions;
+          }
+          askedClarifyingQuestion = fallbackRes.askedClarifyingQuestion;
+          highValueGate = fallbackRes.highValueGate;
         }
-        askedClarifyingQuestion = fallbackRes.askedClarifyingQuestion;
-        highValueGate = fallbackRes.highValueGate;
       }
     } else {
       const fallbackRes = await runDeterministicPlanner(mcp, params.user, params.message, session.state, db, emit, params.language ?? 'en', params.aiLanguage ?? 'auto');

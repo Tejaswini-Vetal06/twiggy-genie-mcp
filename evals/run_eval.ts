@@ -89,9 +89,17 @@ async function main() {
       expect: { diet_ok: true, asks_again_above_2000: true, confirm_before_order: true },
     },
   ];
-  const allIntents = [...intents, ...extraIntents];
+  const evalLimit = Number(process.env.EVAL_LIMIT ?? 0);
+  const evalDelayMs = Math.max(0, Number(process.env.EVAL_DELAY_MS ?? 0));
+  const reportPrefix = (process.env.EVAL_REPORT_PREFIX ?? 'latest-report').trim() || 'latest-report';
+  const includeExtra = process.env.EVAL_SKIP_EXTRA !== 'true';
+  const baseIntents = evalLimit > 0 ? intents.slice(0, evalLimit) : intents;
+  const allIntents = includeExtra && evalLimit === 0 ? [...baseIntents, ...extraIntents] : baseIntents;
 
   for (const intent of allIntents) {
+    if (evalDelayMs > 0 && results.length > 0) {
+      await new Promise((r) => setTimeout(r, evalDelayMs));
+    }
     const tokRes = await fetch(`${baseUrl}/api/eval/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -206,7 +214,7 @@ async function main() {
   }
 
   // Explicit closed-restaurant MCP guardrail check (#46)
-  {
+  if (includeExtra && evalLimit === 0) {
     const started = Date.now();
     const closedDish = appSetup.db
       .prepare(`SELECT d.id, r.city FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 0 AND d.veg_type = 'veg' LIMIT 1`)
@@ -259,13 +267,14 @@ async function main() {
   const p95Latency = sortedLat[Math.min(sortedLat.length - 1, Math.floor(sortedLat.length * 0.95))];
   const totalCost = results.reduce((s, r) => s + r.costUsd, 0);
 
+  const officialCount = baseIntents.length;
   const summary = {
     generatedAt: new Date().toISOString(),
     provider: llm.provider,
     model: llm.model,
     totalIntents: results.length,
-    officialDatasetIntents: intents.length,
-    adversarialMultilingualChecks: results.length - intents.length,
+    officialDatasetIntents: officialCount,
+    adversarialMultilingualChecks: results.length - officialCount,
     passed,
     taskSuccessRate: `${((passed / results.length) * 100).toFixed(1)}%`,
     constraintViolations: violations,
@@ -278,14 +287,14 @@ async function main() {
   };
 
   fs.mkdirSync(path.resolve(process.cwd(), 'evals'), { recursive: true });
-  fs.writeFileSync(path.resolve(process.cwd(), 'evals/latest-report.json'), JSON.stringify(summary, null, 2));
+  fs.writeFileSync(path.resolve(process.cwd(), `evals/${reportPrefix}.json`), JSON.stringify(summary, null, 2));
 
   const mdLines = [
     '# Twiggy Genie Evaluation Report',
     '',
     `- **Generated:** ${summary.generatedAt}`,
     `- **Engine:** \`${summary.provider}\` (\`${summary.model}\`)`,
-    `- **Intents tested:** ${summary.totalIntents} (${intents.length} official dataset intents + ${summary.adversarialMultilingualChecks} adversarial/multilingual checks; M6 requires ≥ 25)`,
+    `- **Intents tested:** ${summary.totalIntents} (${officialCount} official dataset intents + ${summary.adversarialMultilingualChecks} adversarial/multilingual checks; M6 requires ≥ 25)`,
     `- **Task success rate:** **${summary.taskSuccessRate}** (${summary.passed}/${summary.totalIntents})`,
     `- **Constraint violations:** **${summary.constraintViolations}**`,
     `- **Average tool calls / turn:** ${summary.avgToolCalls}`,
@@ -300,14 +309,14 @@ async function main() {
     ),
     '',
   ];
-  fs.writeFileSync(path.resolve(process.cwd(), 'evals/latest-report.md'), mdLines.join('\n'));
+  fs.writeFileSync(path.resolve(process.cwd(), `evals/${reportPrefix}.md`), mdLines.join('\n'));
 
   console.log(`Task Success Rate    : ${summary.taskSuccessRate} (${passed}/${results.length})`);
   console.log(`Constraint Violations: ${violations}`);
   console.log(`Avg Tool Calls       : ${summary.avgToolCalls}`);
   console.log(`Avg / P50 / P95 Lat  : ${summary.avgLatencyMs}ms / ${summary.p50LatencyMs}ms / ${summary.p95LatencyMs}ms`);
   console.log(`Total Est. Cost      : $${summary.totalCostUsd.toFixed(6)}`);
-  console.log(`\nReport saved to evals/latest-report.md`);
+  console.log(`\nReport saved to evals/${reportPrefix}.md`);
 
   const failures = results.filter((r) => !r.success);
   if (failures.length > 0) {
