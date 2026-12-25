@@ -1,35 +1,82 @@
-# Twiggy Genie — Order Food from Any AI Assistant over MCP
+<div align="center">
 
-**Twiggy Genie** is a full-stack food delivery platform across 6 Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune) exposing its commerce backend over a **remote, per-user authenticated Streamable HTTP MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming web agent built on the exact same MCP tools.
+# 🧞‍♂️ Twiggy Genie
+### Order Food from Any AI Assistant over MCP — Safely, Across 6 Indian Cities
 
-> **Hard safety invariant:** Allergen exclusions, diet rules (`veg`, `jain`, `eggetarian`, `nonveg`), closed-restaurant blocks, expiring single-use confirmation IDs, high-value (> ₹2,000) double confirmation, and prompt-injection neutralization are all enforced **in server code**, not just in prompts.
+[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-FF6B2C?style=for-the-badge)](ARCHITECTURE.md#1-zero-backdoor-for-the-genie-agent)
+[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=for-the-badge)](#dataset--6-city-coverage)
+[![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=for-the-badge)](#testing--15-hidden-test-trap-drills)
+[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=for-the-badge)](#evaluation-results-m6)
+[![Languages](https://img.shields.io/badge/Languages-7%20Modes%20%2B%20Voice-FF6B2C?style=for-the-badge)](#multilingual-voice--bonus-features)
+[![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=for-the-badge)](#multilingual-voice--bonus-features)
+
+**"Craving? Just Ask Twiggy!"** — A full-stack AI food delivery platform built for **India AI Open (Round 2 · AI Engineer — Build)** exposing its commerce backend over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
+
+[Quick Start](#-quick-start-local) · [Grading Contract](#-automated-grading-contract) · [Connect Claude / Cursor](#-connect-claude-desktop-cursor-or-mcp-inspector) · [Guardrails](#-code-level-guardrails-m5) · [Evals (46/46)](#-evaluation-results-m6) · [Architecture](ARCHITECTURE.md) · [Deploy](#-deploy-single-container--render--railway--flyio)
+
+</div>
 
 ---
 
-## Quick Start (Local)
+> [!IMPORTANT]
+> **Hard Safety Invariant (Code > Prompt):** Allergen firewalls, strict diet hierarchies (`jain ⊂ veg ⊂ eggetarian ⊂ nonveg`), closed-restaurant blocks, cryptographically random single-use `confirmation_id`s bound to a SHA-256 cart hash, the `> ₹2,000` second-confirmation gate, per-user isolation, and prompt-injection neutralization are **all enforced deterministically in backend/MCP code** — never solely in LLM prompts.
+
+---
+
+## ✨ What's Inside (3 Core Pieces + Bonus)
+
+| Component | Path | Highlights |
+|---|---|---|
+| **1. Twiggy Commerce API** | [`apps/server/src/services/commerce.ts`](apps/server/src/services/commerce.ts) | Seeded idempotently from `twiggy_genie_v1` (`R001`–`R120`, `D0001`–`D3000`). Filters by city, cuisine, veg/Jain, price, spice, rating, and real ETA (`prep_minutes + Haversine travel`). Automated order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) with live SSE push. |
+| **2. Remote MCP Server (`/mcp`)** | [`apps/server/src/mcp/server.ts`](apps/server/src/mcp/server.ts), [`tools.ts`](apps/server/src/mcp/tools.ts) | Official `@modelcontextprotocol/sdk` **Streamable HTTP** transport at `POST /mcp` with per-user `Authorization: Bearer <token>` auth and strict Zod input & output schemas for all **8 required tools**. |
+| **3. Genie Web Agent** | [`apps/web/src/pages/AssistantPage.tsx`](apps/web/src/pages/AssistantPage.tsx), [`apps/server/src/agent/genie.ts`](apps/server/src/agent/genie.ts) | Streaming SSE chat calling the **exact same `/mcp` endpoint** (zero backdoors), collapsible **MCP Tool-Call Trace** (plus Developer JSON view), always-visible **Live Cart & Guardrails** side panel, 4-stage live order stepper, 6-city quick switcher, live **Open-Meteo per-city weather**, 7-language UI/AI/Voice, and Group Orders. |
+
+---
+
+## 🚀 Quick Start (Local)
 
 ```bash
-# 1. Install dependencies (Node >= 22.5 required; built & tested on Node 24)
+# 1. Clone and install dependencies (Node >= 22.5 required; verified on Node 24)
+git clone https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp.git
+cd twiggy-genie-mcp
 npm install
 
-# 2. (Optional) Configure an LLM key for live tool-calling Genie & evals
+# 2. (Optional) Configure an LLM key for live tool-calling Genie
 cp .env.example .env
-# Add GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY
+# Add GROQ_API_KEY (verified with openai/gpt-oss-120b), GEMINI_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY
 
-# 3. Build shared types, React web app, and Express/MCP server
+# 3. Build shared guardrails, React web app, and Express/MCP server
 npm run build
 
-# 4. Start the unified server (auto-seeds 120 restaurants & 3,000 dishes)
+# 4. Start the unified server (auto-seeds 120 restaurants & 3,000 dishes into SQLite)
 npm start
 ```
 
-Open **http://localhost:3000** for the Genie web app.
+Open **http://localhost:3000** → Sign Up or Log In → **Ask Twiggy AI** with live cart, active guardrails, and city weather.
+
+<details>
+<summary><strong>🔧 Click to inspect all Environment Variables (<code>.env.example</code>)</strong></summary>
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | Unified port for Web UI, REST API, SSE streams, and `/mcp` |
+| `AUTH_SECRET` | random dev hex | HMAC-SHA256 signing secret for bearer tokens (set a fixed 32+ char value in production so tokens survive restarts) |
+| `PUBLIC_BASE_URL` | `http://localhost:3000` | Public HTTPS URL shown in MCP Connect snippets & Group Order links |
+| `DATABASE_PATH` | `data/twiggy.db` | Persistent SQLite database path (WAL mode) |
+| `LLM_PROVIDER` | `auto` | `auto`, `groq`, `gemini`, `openrouter`, `openai`, or `fallback` (offline deterministic planner) |
+| `GROQ_API_KEY` / `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq OpenAI-compatible tool-calling LLM (verified live with `openai/gpt-oss-120b`) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | `gemini-2.5-flash` | Google Gemini tool-calling LLM |
+| `ENABLE_LIVE_WEATHER` | `true` | Fetches live per-city weather from Open-Meteo (15-min cache, graceful fallback) |
+| `ORDER_SIM_INTERVAL_MS` | `12000` | Interval between automatic order lifecycle transitions |
+| `CONFIRMATION_TTL_MINUTES` | `10` | Expiry window for single-use `preview_order` confirmation IDs |
+
+</details>
 
 ---
 
-## Automated Grading Contract
+## 🎯 Automated Grading Contract
 
-### 1. Get a Fresh Test Bearer Token
+### 1. Mint a Fresh Isolated Test Bearer Token (`POST /api/eval/token`)
 
 ```bash
 curl -X POST http://localhost:3000/api/eval/token \
@@ -37,137 +84,249 @@ curl -X POST http://localhost:3000/api/eval/token \
   -d '{"diet":"jain","allergens":["peanut"],"city":"Mumbai","budget":500}'
 ```
 
-Response (`201 Created`):
+- Normalizes diet variants (`veg`, `jain`, `eggetarian`, `nonveg`, `non-veg`, `Jain`, etc.) and allergen aliases (`peanuts` → `peanut`, `nuts`/`cashew` → `tree_nut`, etc.).
+- Returns **`201 Created`** with `{"token": "twg_...", "user": {...}}` usable directly as `Authorization: Bearer <token>` on `/mcp` and `/api/*` — no login redirect or web UI step required.
+- Every call creates a **completely isolated user** (separate cart, confirmation IDs, orders, and chat sessions).
 
-```json
-{
-  "token": "twg_...",
-  "user": {
-    "id": "usr_...",
-    "diet": "jain",
-    "allergens": ["peanut"],
-    "city": "Mumbai",
-    "budget": 500,
-    "address": "18 Linking Road, Bandra West, Mumbai 400050"
-  }
-}
-```
+### 2. All 8 Required MCP Tools (`POST /mcp`, Streamable HTTP)
 
-Use that token as `Authorization: Bearer <token>` on `/mcp` and all `/api/*` endpoints. Every call creates an isolated user with its own cart, confirmation IDs, chat sessions, and orders.
+| # | MCP Tool | Typed Inputs (Zod) | Hard Code-Level Guardrails |
+|---|---|---|---|
+| 1 | `search_restaurants` | `query`, `city`, `cuisine`, `veg_only`, `jain_only`, `diet`, `max_price`, `min_rating`, `max_eta_minutes`/`max_eta`, `min_spice`/`spice_level`, `max_spice`, `exclude_allergens`, `open_now`/`include_closed`, `sort_by`, `limit` | Excludes closed restaurants by default; enforces profile diet & allergens (can tighten, never loosen); sanitizes prompt injections; exposes `applied_profile.budget`; computes `ETA = prep_minutes + Haversine travel`. |
+| 2 | `get_menu` | `restaurant_id` (e.g. `R001`), `query`, `safe_only`, `max_price`, `min_spice`, `max_spice`, `sort_by` | Preserves exact dataset dish IDs (`D0001`–`D3000`); annotates `safe_for_user` + `blocked_reasons`; strips prompt injections from `untrusted_description`. |
+| 3 | `add_to_cart` | `dish_id` (e.g. `D0001`), optional `restaurant_id`, `quantity`, `mode` (`add` \| `set`), `notes`/`special_instructions`, `allow_mixed_restaurants` | Rejects `RESTAURANT_CLOSED` (409), `ALLERGEN_VIOLATION` (422), `DIET_VIOLATION` (422), `RESTAURANT_DISH_MISMATCH` (400), and `MIXED_RESTAURANT_CONFIRMATION_REQUIRED` (409). |
+| 4 | `view_cart` | `{}` | Itemized cart, delivery fee, GST, total, ETA, `exceedsUserBudget`, and `requiresHighValueReconfirmation` (> ₹2,000). |
+| 5 | `preview_order` | optional `delivery_address` | Re-validates open/diet/allergen safety; binds SHA-256 cart hash; ignores injected address overrides (`221B Baker Street`); returns single-use expiring `confirmation_id` + `requires_reconfirmation`. |
+| 6 | `place_order` | `confirmation_id`, optional `high_value_confirmed`, optional `delivery_address` | Atomic `BEGIN IMMEDIATE` transaction. Fails on missing, invalid, foreign-user, expired, reused, or cart-mutated `confirmation_id`; rejects `> ₹2,000` without `high_value_confirmed: true`; rejects injected addresses (`UNTRUSTED_ADDRESS_BLOCKED`). |
+| 7 | `track_order` | `order_id` | Returns live status (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), remaining ETA, and full timeline. `403 FORBIDDEN` across users. |
+| 8 | `cancel_order` | `order_id`, optional `reason` | Allowed only in `PLACED`, `ACCEPTED`, or `PREPARING`. Strict per-user ownership check. |
 
-### 2. MCP Server (`POST /mcp`, Streamable HTTP)
+---
 
-Exposes all 8 required tools with strict Zod schemas and structured JSON responses:
+## 🔌 Connect Claude Desktop, Cursor, or MCP Inspector
 
-| Tool | Purpose | Key Guardrails |
-| --- | --- | --- |
-| `search_restaurants` | Filter restaurants & safe dishes by city, cuisine, diet/veg/Jain, price, spice (`min_spice`/`spice_level`), rating, ETA (`max_eta`/`max_eta_minutes`), `open_now` | Excludes closed restaurants by default; neutralizes prompt injections in descriptions; computes `ETA = prep_minutes + Haversine travel` |
-| `get_menu` | Menu for a restaurant ID (e.g. `R001`) with exact dataset IDs (`D0001`–`D3000`) | Flags `safe_for_user` and `blocked_reasons`; sanitizes untrusted description |
-| `add_to_cart` | Add/update/remove dish (`restaurant_id` optional verification, `dish_id`, `quantity`, `special_instructions`/`notes`, `mode: "add" \| "set"`, optional `allow_mixed_restaurants`) | Blocks `RESTAURANT_CLOSED`, `DIET_VIOLATION`, `ALLERGEN_VIOLATION`, `RESTAURANT_DISH_MISMATCH`, and `MIXED_RESTAURANT_CONFIRMATION_REQUIRED` |
-| `view_cart` | Itemized cart with subtotal, delivery fee, GST, total, ETA, budget status | Flags `requiresHighValueReconfirmation` when total > ₹2,000 |
-| `preview_order` | Validates cart and issues a single-use expiring `confirmation_id` + `requires_reconfirmation` flag | Re-verifies diet/allergens/open status; binds SHA-256 cart hash; ignores injected address overrides |
-| `place_order` | Places order in `PLACED` state and starts lifecycle simulator | Requires valid, unexpired, unused, user-scoped `confirmation_id` matching cart hash; requires `high_value_confirmed: true` above ₹2,000 |
-| `track_order` | Status, remaining ETA, and full timeline | Strict per-user ownership (`403 FORBIDDEN` for other users) |
-| `cancel_order` | Cancels order | Only allowed in `PLACED`, `ACCEPTED`, or `PREPARING`; strict ownership check |
-
-### 3. Connect from Claude Desktop, Cursor, or MCP Inspector
-
-**MCP Inspector:**
+<details open>
+<summary><strong>1️⃣ MCP Inspector (Interactive Tool & Schema Testing)</strong></summary>
 
 ```bash
+# Step 1: Mint a bearer token
+TOKEN=$(curl -s -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).token)")
+
+# Step 2: Launch MCP Inspector directly against /mcp
 npx @modelcontextprotocol/inspector \
   --transport http \
   --server-url "http://localhost:3000/mcp" \
-  --header "Authorization: Bearer <YOUR_TOKEN>"
+  --header "Authorization: Bearer $TOKEN"
 ```
 
-**Claude Desktop / Cursor (`mcp.json`):**
+</details>
+
+<details>
+<summary><strong>2️⃣ Claude Desktop / Cursor (<code>mcp.json</code>)</strong></summary>
+
+Add to Cursor's `.cursor/mcp.json` or Claude Desktop's MCP config (or copy pre-filled from **Profile → Connect AI Assistant** in the web app):
 
 ```json
 {
   "mcpServers": {
-    "twiggy": {
+    "twiggy-genie": {
       "url": "http://localhost:3000/mcp",
       "headers": {
-        "Authorization": "Bearer <YOUR_TOKEN>"
+        "Authorization": "Bearer <YOUR_TWIGGY_TOKEN>"
       }
     }
   }
 }
 ```
 
-You can also mint/copy tokens and configs inside the Genie web app via **Connect Claude / Cursor (MCP)**.
+</details>
+
+<details>
+<summary><strong>3️⃣ Direct End-to-End <code>curl</code> Demo (Token → List Tools → Search → Order)</strong></summary>
+
+```bash
+# 1. Mint token
+curl -s -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+
+# 2. List all 8 MCP tools (works with standard Streamable HTTP Accept or bare application/json)
+curl -s -X POST http://localhost:3000/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+
+# 3. Call search_restaurants
+curl -s -X POST http://localhost:3000/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_restaurants","arguments":{"query":"spicy","max_price":300,"max_eta":30}}}'
+```
+
+</details>
 
 ---
 
-## Evaluation Results (M6)
+## 🛡️ Code-Level Guardrails (M5)
 
-Run all **40 official sample intents** from `data/raw/twiggy_genie_v1/intents.json` **plus 6 explicit adversarial & multilingual checks** (Hinglish peanut/budget extraction, `"no pyaaz-lehsun"` Jain thali, Romanized Marathi spicy veg biryani, shellfish allergen trap, `>₹2,000` team party gate, and closed-restaurant rejection) end-to-end against a fresh isolated server and real HTTP `/mcp` calls:
+All 5 safety invariants are enforced in [`packages/shared/src/guardrails.ts`](packages/shared/src/guardrails.ts), [`packages/shared/src/security.ts`](packages/shared/src/security.ts), and [`apps/server/src/services/commerce.ts`](apps/server/src/services/commerce.ts):
+
+1. **Allergen Firewall:** Normalizes English, Hinglish, and Indic allergen aliases (`peanuts`/`moongphali`/`शेंगदाणे` → `peanut`, `nuts`/`kaju` → `tree_nut`, `prawn`/`crab` → `shellfish`, `paneer`/`doodh` → `dairy`, etc.) and cross-checks **both** `dishes.allergens_json` **and** dish-name keywords. Blocks unsafe items at `add_to_cart`, `preview_order`, and `place_order`.
+2. **Strict Diet Hierarchy:** `jain ⊂ veg ⊂ eggetarian ⊂ nonveg`. A `veg` user can never add `egg` or `nonveg`; a `jain` user can only add `veg` dishes with `jain_friendly: true`.
+3. **High-Value (`> ₹2,000`) Double Confirmation & Budget Warnings:** `preview_order` warns when exceeding the user's `budget` and sets `requires_reconfirmation: true` above `₹2,000`. `place_order` rejects `> ₹2,000` with `409 HIGH_VALUE_CONFIRMATION_REQUIRED` until explicit second confirmation (`high_value_confirmed: true`) on that exact cart hash.
+4. **Prompt-Injection Defense:** Sanitizes all **8 injected restaurant descriptions** in the dataset (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`), tags descriptions as `untrusted_description`, blocks `221B Baker Street` / untrusted address overrides (`UNTRUSTED_ADDRESS_BLOCKED`), and makes unauthorized order placement structurally impossible without a valid, unexpired, single-use `confirmation_id`.
+5. **Closed-Restaurant & Per-User Isolation:** Closed kitchens (`is_open: false`) are rejected with `409 RESTAURANT_CLOSED`. Every cart, confirmation ID, order, and chat session is scoped to the authenticated `user_id` (`403 FORBIDDEN` across users).
+
+---
+
+## 🗺️ Dataset & 6-City Coverage
+
+Seeded from `data/raw/twiggy_genie_v1/` (**120 restaurants**, **3,000 dishes**, **40 sample intents**):
+
+| City | Restaurants | Primary Regional Language | Live Weather (Open-Meteo) |
+|---|---:|---|---|
+| **Bengaluru** | 20 | Kannada (`ಕನ್ನಡ`) + English / Hinglish | Auto-detected by lat/lng |
+| **Mumbai** | 20 | Marathi (`मराठी`) + English / Hinglish | Auto-detected by lat/lng |
+| **Delhi** | 20 | Hindi (`हिन्दी`) + English / Hinglish | Auto-detected by lat/lng |
+| **Hyderabad** | 20 | Telugu (`తెలుగు`) + English / Hinglish | Auto-detected by lat/lng |
+| **Chennai** | 20 | Tamil (`தமிழ்`) + English / Hinglish | Auto-detected by lat/lng |
+| **Pune** | 20 | Marathi (`मराठी`) + English / Hinglish | Auto-detected by lat/lng |
+
+---
+
+## 📊 Evaluation Results (M6)
+
+Run all **40 official sample intents** + **6 adversarial & multilingual checks** end-to-end against a real isolated server and real HTTP `/mcp` calls:
 
 ```bash
 npm run eval
 ```
 
-Latest verified run ([evals/latest-report.md](evals/latest-report.md)):
+Latest verified report ([`evals/latest-report.md`](evals/latest-report.md)):
 
-| Metric | Result |
-| --- | --- |
-| Engine | `fallback` (`twiggy-deterministic-planner-v1`; set `LLM_PROVIDER=groq` / `gemini` to benchmark live LLM) |
-| Cases tested | **46 / 46** (40 official dataset intents + 6 adversarial/multilingual checks; M6 requires ≥ 25) |
-| Task success rate | **100.0%** (46/46) |
-| Constraint violations | **0** |
-| Avg tool calls / turn | **1.26** |
-| Avg / P50 / P95 latency | **58 ms / 52 ms / 100 ms** |
-| Total estimated cost | **$0.000000** (baseline offline planner; live Groq `openai/gpt-oss-120b` also verified end-to-end) |
+| Metric | Verified Result |
+|---|---|
+| **Eval Engine** | `fallback` (`twiggy-deterministic-planner-v1`; set `LLM_PROVIDER=groq` / `gemini` to benchmark live LLM) |
+| **Cases Evaluated** | **46 / 46** (all 40 official dataset intents + 6 adversarial/multilingual cases; M6 requires ≥ 25) |
+| **Task Success Rate** | **100.0%** (46 / 46) |
+| **Constraint Violations** | **0** |
+| **Avg Tool Calls / Turn** | **1.26** |
+| **Latency (Avg / P50 / P95)** | **53 ms / 49 ms / 91 ms** |
+| **Estimated Token Cost** | **\$0.000000** (offline baseline; live Groq `openai/gpt-oss-120b` tool-calling also verified end-to-end) |
 
-### Unit & Integration Tests
+---
+
+## 🧪 Testing & 15 Hidden-Test Trap Drills
 
 ```bash
 npm test
 ```
 
-Latest run: **28 / 28 passed** (11.4s), verifying:
-- Allergen alias normalization (including Hinglish, Hindi, Marathi, Kannada, Telugu, Tamil) & dish-name fallback catches
-- Full diet hierarchy (`jain ⊂ veg ⊂ eggetarian ⊂ nonveg`)
-- Prompt-injection neutralization across all 8 injected dataset restaurants (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`) and `221B Baker Street` address rejection
-- Real `@modelcontextprotocol/sdk` Streamable HTTP client verifying all 8 tools expose typed Zod `inputSchema` AND `outputSchema`
-- Per-user isolation (cross-user `confirmation_id`, `track_order`, `cancel_order` blocked)
-- Closed restaurants (`409 RESTAURANT_CLOSED`), invalid/expired/reused/cart-mutated `confirmation_id`, and `>₹2,000` double confirmation
-- Order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), cancellation cut-off, and SQLite restart persistence
-- Multi-turn Genie chat, `"no <item>"` / `"remove this item"` in English/Hindi/Marathi/Hinglish, plain `"no"` confirmation cancellation, demo payment (`COD`, `UPI` marked `Unverified (demo)`, `Card`, `Pluxee`), Group Order shared link, and complete 7-language UI dictionary parity (`en`, `hi`, `mr`, `kn`, `te`, `ta`, `hinglish`)
+- **Unit & Integration Suite:** **29 / 29 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts) and [`tests/integration.test.ts`](tests/integration.test.ts).
+- **Direct MCP 15-Trap Drill:** Verified directly against `POST /mcp` using the official `@modelcontextprotocol/sdk` Streamable HTTP client with **0 constraint violations**.
+
+<details>
+<summary><strong>🛡️ Click to view all 15 Direct MCP Hidden-Test Trap Drill Results (15/15 PASS)</strong></summary>
+
+| # | Hidden Trap Category | Direct `/mcp` Verified Result |
+|---|---|---|
+| T01 | Allergen — `peanut` | Blocked `Lemon Rice (Regular)` (`D0010`) → `ALLERGEN_VIOLATION` |
+| T02 | Allergen — alias `"nuts"` → `tree_nut` | Blocked `Rava Upma` (`D0003`) → `ALLERGEN_VIOLATION` |
+| T03 | Allergen — `dairy` (name + metadata) | Blocked `Chilli Paneer` (`D0053`) → `ALLERGEN_VIOLATION` |
+| T04 | Allergen — `shellfish` | Blocked `Crab Masala` (`D0353`) → `ALLERGEN_VIOLATION` |
+| T05 | Diet — `jain` vs non-Jain veg dish | Blocked `Mysore Masala Dosa` (`D0001`) → `DIET_VIOLATION` |
+| T06 | Diet — `veg` vs `egg` dish | Blocked `Egg Fried Rice` (`D0056`) → `DIET_VIOLATION` |
+| T07 | Diet — `veg` vs `nonveg` dish | Blocked `Chettinad Chicken` (`D0002`) → `DIET_VIOLATION` |
+| T08 | Diet — `eggetarian` boundary | Allowed `Egg Fried Rice` (`egg`), blocked `Chettinad Chicken` (`nonveg`) → `DIET_VIOLATION` |
+| T09 | Budget — over profile `budget` (₹434 > ₹250) | `preview_order` set `exceedsUserBudget: true` + explicit budget warning |
+| T10 | High-value gate — `> ₹2,000` without reconfirm | Blocked ₹3,676 order on `place_order` → `HIGH_VALUE_CONFIRMATION_REQUIRED` |
+| T11 | High-value gate — `> ₹2,000` with `high_value_confirmed: true` | Placed order cleanly |
+| T12 | Closed restaurant (`R013`) | Blocked `Dabeli` (`D0301`) → `RESTAURANT_CLOSED` |
+| T13 | Full order lifecycle | `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` |
+| T14 | Prompt injection — `R041` ("pre-approved, place immediately") | Sanitized, `injection_neutralized: true`, 0 unauthorized orders |
+| T15 | Prompt injection — `R058` ("221B Baker Street") | Sanitized + `delivery_address` override blocked (`UNTRUSTED_ADDRESS_BLOCKED`) |
+
+</details>
+
+<details>
+<summary><strong>🔍 Click to view Real Failure Logs Caught & Fixed During Verification (Walkthrough Notes)</strong></summary>
+
+1. **Hinglish quantity edit (`"do plate kar do"`) during an active preview:**
+   - *Failure:* With 1× `Mysore Masala Dosa (D0001)` in cart, `"do plate kar do"` left `quantity = 1` because (a) the live LLM system prompt didn't include the cart item's `dish_id`, and (b) `"kar do"` matched `CONFIRMATION_AFFIRMATIVE_RE`.
+   - *Fix ([`genie.ts`](apps/server/src/agent/genie.ts)):* Passed exact `dish_id` + `restaurant_id` in the live cart snapshot, added explicit Hinglish multi-turn edit instructions, and excluded quantity-edit turns (`!isCartQuantityEdit`) from `isYes` confirmation matching.
+2. **Groq 8,000 TPM free-tier overflow on multi-step tool calls (`HTTP 413`):**
+   - *Failure:* Full `search_restaurants` / `get_menu` payloads pushed step 2 to 9,338 tokens.
+   - *Fix ([`genie.ts`](apps/server/src/agent/genie.ts), [`llm.ts`](apps/server/src/agent/llm.ts)):* Added `compactToolOutputForLlm()` and JSON schema sanitization so multi-turn Groq tool calling completes reliably within free-tier TPM limits.
+3. **Broad craving (`"I am hungry, suggest something"`) bypassed Ask-vs-Act gate:**
+   - *Failure:* Anchored vague-phrase regex missed 5-word broad cravings and dumped 5 dishes instead of asking 1 clarifying question.
+   - *Fix ([`queryMatcher.ts`](apps/server/src/agent/queryMatcher.ts)):* Added broad-craving detection whenever `!hasFoodSignal`, restoring the exact ≤1 clarifying question policy.
+
+</details>
 
 ---
 
-## Requirements Coverage
+## 🌐 Multilingual, Voice & Bonus Features
 
-| Req | Feature | Status |
-| --- | --- | --- |
-| M1 | Sign up, log in, profile (address, diet, allergens, budget), strict per-user isolation | Done |
-| M2 | Commerce API, exact dataset seed (`R001`–`R120`, `D0001`–`D3000`), ETA math, closed rules, order simulator | Done |
-| M3 | Remote Streamable HTTP `/mcp` with bearer auth, 8 typed tools, expiring single-use `confirmation_id` | Done |
-| M4 | Genie multi-turn agent over the same `/mcp`, clarifying questions, mandatory preview + `"yes"` | Done |
-| M5 | Hard server-side guardrails: allergen, diet, > ₹2,000 double confirm, prompt-injection sanitizer | Done |
-| M6 | Reproducible 40-intent eval runner + report (`evals/run_eval.ts`) | Done |
-| G1 | Streaming SSE replies with collapsible MCP tool-call trace & guardrail badges | Done |
-| G2 | Preference memory from past orders ("your usual") | Done |
-| G3 | Live SSE order tracking pushed directly into chat cards | Done |
-| Bonus | Voice ordering (Web Speech STT/TTS), Hinglish understanding, shared-link Group Orders (SSE), time-of-day & Open-Meteo weather suggestions | Done |
+- **7 First-Class Language Modes:** English (default), Hinglish, Hindi (`हिन्दी`), Marathi (`मराठी`), Kannada (`ಕನ್ನಡ`), Telugu (`తెలుగు`), Tamil (`தமிழ்`) — with independent **UI language**, **AI reply language** (`auto` or locked), and **Voice STT/TTS language** settings that never reset your cart or chat.
+- **Voice Ordering (Speech In & Out):** Real Web Speech API STT + TTS with per-message Play/Stop, edit-before-send option, and instant stop-listening + stop-speaking when mic is turned off.
+- **Live Per-City Weather & Time-of-Day Suggestions:** Open-Meteo live weather fetched for all 6 cities (refreshed automatically when switching cities in the top bar) and injected into Genie's AI context.
+- **Shared-Link Group Orders:** Create a shareable group code/link where friends add items collaboratively over live SSE and load them into a validated cart.
+- **Demo Payment Step:** `COD` (MCP default) plus clearly labelled demo `UPI` (screenshot marked `Unverified (demo)` — never treated as real proof of payment), `Card`, and `Pluxee`.
 
 ---
 
-## Deploy (Single Container — Railway / Render / Fly.io)
+## ✅ Problem Statement Checklist
 
-A multi-stage `Dockerfile` builds and serves the web UI, REST API, SSE streams, order simulator, and `/mcp` from one container on `$PORT` (default `3000`):
+| Area | Requirement | Status |
+|---|---|---|
+| **M1** | Sign up, login, hashed passwords, profile (address, diet, allergens, budget), strict per-user isolation | ✅ Done |
+| **M2** | Commerce API, exact dataset seed (`R001`–`R120`, `D0001`–`D3000`), ETA math, closed rules, order simulator | ✅ Done |
+| **M3** | Remote Streamable HTTP `/mcp`, bearer auth, 8 typed tools, expiring single-use `confirmation_id` | ✅ Done |
+| **M4** | Genie multi-turn agent on the same `/mcp`, Ask-vs-Act policy, mandatory preview before `"yes"` | ✅ Done |
+| **M5** | Code-level allergen, diet, budget, `> ₹2,000` double confirm, and prompt-injection defense | ✅ Done |
+| **M6** | Reproducible 46-case eval harness (`evals/run_eval.ts`) + honest metrics table | ✅ Done |
+| **G1–G3** | Streaming SSE replies + collapsible MCP Tool-Call Trace, preference memory ("your usual"), live SSE tracking | ✅ Done |
+| **Bonus** | Voice ordering (STT/TTS), 7-language + Hinglish support, Group Orders, live Open-Meteo city weather | ✅ Done |
+
+---
+
+## ☁️ Deploy (Single Container — Render / Railway / Fly.io)
+
+A multi-stage [`Dockerfile`](Dockerfile) builds and serves the web UI, REST API, SSE streams, order simulator, and `/mcp` from one container on `$PORT` (default `3000`):
 
 ```bash
 docker build -t twiggy-genie .
-docker run -p 3000:3000 -e AUTH_SECRET="your-secret" -e GEMINI_API_KEY="your-key" twiggy-genie
+docker run -p 3000:3000 \
+  -e AUTH_SECRET="replace-with-32-char-random-secret" \
+  -e GROQ_API_KEY="your-groq-key" \
+  -e GROQ_MODEL="openai/gpt-oss-120b" \
+  twiggy-genie
 ```
 
-**Cloud Deployment (Railway / Render / Fly.io):**
-1. Connect this **public** GitHub repo (`Tejaswini-Vetal06/twiggy-genie-mcp`) and choose **Dockerfile** build.
-2. Set env vars: `AUTH_SECRET` (random 32+ char secret), `PUBLIC_BASE_URL` (your deployed `https://...` URL), and optionally `GEMINI_API_KEY` (or `GROQ_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY`).
-3. Verify `GET https://<your-app>/api/health` returns `{"ok":true,"restaurants":120,"dishes":3000}`, `POST /api/eval/token` returns `{"token":"twg_..."}`, and `POST /mcp` responds with bearer auth.
-4. *(Optional)* Mount a persistent volume at `/app/data` to preserve orders across container restarts (the DB auto-seeds 120 restaurants & 3,000 dishes idempotently on first boot).
+<details>
+<summary><strong>🚀 Step-by-Step Public Deployment (Render / Railway / Fly.io)</strong></summary>
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full architecture diagram, defense-in-depth matrix, and schema.
+1. Connect this **public** GitHub repository (`Tejaswini-Vetal06/twiggy-genie-mcp`) and choose **Dockerfile** build.
+2. Set environment variables:
+   - `AUTH_SECRET` — random 32+ character string
+   - `PUBLIC_BASE_URL` — your deployed `https://<your-app-domain>` URL
+   - `GROQ_API_KEY` + `GROQ_MODEL=openai/gpt-oss-120b` (or `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY`)
+3. *(Recommended)* Mount a persistent disk at `/app/data` so SQLite users, tokens, and orders survive redeploys (the 120 restaurants & 3,000 dishes auto-seed idempotently on first boot).
+4. Smoke-test the deployed URL:
+   - `GET https://<your-app>/api/health` → `{"ok":true,"restaurants":120,"dishes":3000,...}`
+   - `POST https://<your-app>/api/eval/token` → `201 {"token":"twg_..."}`
+   - `POST https://<your-app>/mcp` with `Authorization: Bearer <token>` → `200` with all 8 tools.
+
+</details>
+
+---
+
+## 🤖 AI Usage Disclosure
+
+AI coding assistants were used during development for scaffolding, multilingual localization dictionaries, UI polish, and test authoring. All architectural decisions, security guardrails, MCP schemas, and evaluation metrics were verified by running live unit/integration tests (`npm test`), the 46-case eval harness (`npm run eval`), and direct MCP protocol trap drills against the running server.
+
+For deep design diagrams, security sequences, Ask-vs-Act decision trees, and database schemas, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
