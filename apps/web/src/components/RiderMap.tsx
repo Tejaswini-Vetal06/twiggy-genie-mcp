@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Crosshair, Minus, Plus } from 'lucide-react';
 import type { OrderStatus } from '../types';
 
 function routeProgress(status: OrderStatus): number {
@@ -5,9 +7,9 @@ function routeProgress(status: OrderStatus): number {
     case 'PLACED':
       return 0.04;
     case 'ACCEPTED':
-      return 0.1;
+      return 0.14;
     case 'PREPARING':
-      return 0.2;
+      return 0.28;
     case 'OUT_FOR_DELIVERY':
       return 0.68;
     case 'DELIVERED':
@@ -17,34 +19,56 @@ function routeProgress(status: OrderStatus): number {
   }
 }
 
-// Evaluate quadratic Bezier point at t in [0, 1]
-function bezierPoint(t: number) {
-  const p0 = { x: 46, y: 112 };
-  const p1 = { x: 180, y: 18 };
-  const p2 = { x: 314, y: 88 };
+// Evaluate cubic Bezier point at t in [0, 1] along stylized delivery corridor
+function routePoint(t: number) {
+  const p0 = { x: 64, y: 214 };
+  const p1 = { x: 155, y: 82 };
+  const p2 = { x: 270, y: 192 };
+  const p3 = { x: 386, y: 98 };
   const u = 1 - t;
   return {
-    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+    x:
+      u * u * u * p0.x +
+      3 * u * u * t * p1.x +
+      3 * u * t * t * p2.x +
+      t * t * t * p3.x,
+    y:
+      u * u * u * p0.y +
+      3 * u * u * t * p1.y +
+      3 * u * t * t * p2.y +
+      t * t * t * p3.y,
   };
 }
 
-function simulatedRiderCoords(restaurantName: string, t: number): { lat: string; lng: string; zone: string } {
+function cityBaseCoords(city?: string): { lat: number; lng: number } {
+  const key = (city ?? '').toLowerCase();
+  if (key.includes('hyderabad')) return { lat: 17.42, lng: 78.44 };
+  if (key.includes('mumbai')) return { lat: 19.06, lng: 72.84 };
+  if (key.includes('delhi')) return { lat: 28.61, lng: 77.21 };
+  if (key.includes('chennai')) return { lat: 13.06, lng: 80.24 };
+  if (key.includes('pune')) return { lat: 18.52, lng: 73.85 };
+  return { lat: 12.97, lng: 77.61 };
+}
+
+function simulatedRiderCoords(
+  restaurantName: string,
+  t: number,
+  city?: string,
+): { lat: string; lng: string; zone: string } {
   let hash = 0;
   for (let i = 0; i < restaurantName.length; i++) {
     hash = (hash * 31 + restaurantName.charCodeAt(i)) % 10000;
   }
-  const baseLat = 12.92 + (hash % 50) * 0.0012;
-  const baseLng = 77.56 + ((Math.floor(hash / 50) % 50) * 0.0012);
-  const lat = (baseLat + t * 0.018).toFixed(4);
-  const lng = (baseLng + t * 0.022).toFixed(4);
+  const base = cityBaseCoords(city);
+  const lat = (base.lat + (hash % 40) * 0.0007 + t * 0.015).toFixed(4);
+  const lng = (base.lng + ((Math.floor(hash / 40) % 40) * 0.0007) + t * 0.019).toFixed(4);
   const zone =
-    t <= 0.12
+    t <= 0.14
       ? 'Near kitchen pickup zone'
-      : t <= 0.3
+      : t <= 0.32
         ? 'Waiting at kitchen counter'
         : t < 0.95
-          ? 'In transit along delivery corridor'
+          ? 'En route via main avenue'
           : 'Arrived at your doorstep';
   return { lat, lng, zone };
 }
@@ -53,127 +77,234 @@ export function RiderMap({
   status,
   restaurantName,
   remainingMinutes,
+  city,
+  deliveryLabel = 'Delivery Pin',
   compact = false,
+  tall = false,
 }: {
   status: OrderStatus;
   restaurantName: string;
   remainingMinutes: number;
+  city?: string;
+  deliveryLabel?: string;
   compact?: boolean;
+  tall?: boolean;
 }) {
+  const [zoom, setZoom] = useState(1);
+  const [focusRider, setFocusRider] = useState(false);
+
   const t = routeProgress(status);
-  const rider = bezierPoint(t);
+  const rider = routePoint(t);
   const isCancelled = status === 'CANCELLED';
   const isDelivered = status === 'DELIVERED';
-  const simPos = simulatedRiderCoords(restaurantName, t);
+  const simPos = simulatedRiderCoords(restaurantName, t, city);
+
+  const tx = focusRider ? (225 - rider.x) * (zoom - 1 + 0.35) : 0;
+  const ty = focusRider ? (145 - rider.y) * (zoom - 1 + 0.35) : 0;
+
+  const heightClass = compact ? 'h-36' : tall ? 'h-[360px] sm:h-[440px] lg:h-full lg:min-h-[520px]' : 'h-56';
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border border-[#E6DDD0] bg-[#F5EFE5] ${
-        compact ? 'h-32' : 'h-48'
-      }`}
+      className={`relative overflow-hidden rounded-2xl border border-[#CBD5E1] bg-[#ECEBE4] ${heightClass}`}
     >
-      <svg viewBox="0 0 360 150" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
-        {/* Stylized warm neighborhood blocks */}
-        <rect width="360" height="150" fill="#F5EFE5" />
-        <g stroke="#E9DFD1" strokeWidth="7" strokeLinecap="round">
-          <line x1="0" y1="36" x2="360" y2="54" />
-          <line x1="0" y1="104" x2="360" y2="120" />
-          <line x1="78" y1="0" x2="62" y2="150" />
-          <line x1="176" y1="0" x2="196" y2="150" />
-          <line x1="278" y1="0" x2="262" y2="150" />
-        </g>
-        {/* Subtle park patch */}
-        <rect x="210" y="64" width="44" height="30" rx="8" fill="#DFECDD" opacity="0.85" />
-        <rect x="94" y="54" width="38" height="26" rx="7" fill="#DFECDD" opacity="0.7" />
+      {/* Muted Slate-and-Cream Interactive Vector Map (Works 100% offline with zero API keys) */}
+      <svg
+        viewBox="0 0 450 290"
+        className="h-full w-full select-none"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <g
+          style={{
+            transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${zoom})`,
+            transformOrigin: '225px 145px',
+            transition: 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {/* Base cream-slate landmass */}
+          <rect width="450" height="290" fill="#EFECE4" />
 
-        {/* Dashed planned route */}
-        <path
-          d="M 46 112 Q 180 18 314 88"
-          fill="none"
-          stroke={isCancelled ? '#DC2626' : '#C9BBA8'}
-          strokeWidth="3.5"
-          strokeDasharray="6 6"
-          strokeLinecap="round"
-        />
+          {/* Subtle urban city blocks */}
+          <g fill="#E4E2DA">
+            <rect x="16" y="18" width="76" height="44" rx="6" />
+            <rect x="112" y="14" width="92" height="40" rx="6" />
+            <rect x="224" y="18" width="84" height="52" rx="6" />
+            <rect x="330" y="16" width="98" height="46" rx="6" />
+            <rect x="20" y="96" width="66" height="62" rx="6" />
+            <rect x="122" y="124" width="72" height="56" rx="6" />
+            <rect x="234" y="196" width="82" height="66" rx="6" />
+            <rect x="336" y="162" width="92" height="72" rx="6" />
+          </g>
 
-        {/* Active traveled route */}
-        {!isCancelled && (
+          {/* Soft sage green park patches */}
+          <rect x="242" y="88" width="62" height="46" rx="12" fill="#D5E8D4" opacity="0.9" />
+          <rect x="92" y="214" width="68" height="42" rx="10" fill="#D5E8D4" opacity="0.82" />
+
+          {/* Muted water channel */}
           <path
-            d="M 46 112 Q 180 18 314 88"
+            d="M 0 264 Q 140 248 250 272 T 450 256"
             fill="none"
-            stroke={isDelivered ? '#15803D' : '#E0531F'}
-            strokeWidth="4"
+            stroke="#CBDCEB"
+            strokeWidth="16"
             strokeLinecap="round"
-            pathLength="100"
-            strokeDasharray={`${Math.round(t * 100)} 100`}
-            style={{ transition: 'stroke-dasharray 700ms ease' }}
           />
-        )}
 
-        {/* Kitchen origin pin */}
-        <g transform="translate(46, 112)">
-          <circle r="10" fill="#1F1915" />
-          <circle r="4" fill="#FFF7ED" />
-          <text y="22" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#4E433A">
-            {restaurantName.slice(0, 14)}
+          {/* Muted slate-white road network */}
+          <g stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round">
+            <line x1="0" y1="74" x2="450" y2="90" />
+            <line x1="0" y1="184" x2="450" y2="150" />
+            <line x1="98" y1="0" x2="78" y2="290" />
+            <line x1="212" y1="0" x2="228" y2="290" />
+            <line x1="322" y1="0" x2="310" y2="290" />
+          </g>
+          <g stroke="#CBD5E1" strokeWidth="1.2" strokeDasharray="4 5" opacity="0.75">
+            <line x1="0" y1="74" x2="450" y2="90" />
+            <line x1="0" y1="184" x2="450" y2="150" />
+            <line x1="212" y1="0" x2="228" y2="290" />
+          </g>
+
+          {/* Subtle street labels */}
+          <text x="150" y="72" fontSize="7.5" fontWeight="700" fill="#94A3B8" letterSpacing="1.2">
+            {(city ?? 'METRO').toUpperCase()} CORRIDOR
           </text>
-        </g>
-
-        {/* Home destination pin */}
-        <g transform="translate(314, 88)">
-          <circle r="10" fill={isDelivered ? '#15803D' : '#E0531F'} />
-          <path d="M -4 1 L 0 -3 L 4 1 V 4 H -4 Z" fill="#FFFFFF" />
-          <text y="22" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#4E433A">
-            You
+          <text x="248" y="114" fontSize="7" fontWeight="700" fill="#648B6B">
+            CENTRAL PARK
           </text>
-        </g>
 
-        {/* Animated rider marker */}
-        {!isCancelled && (
-          <g
-            transform={`translate(${rider.x.toFixed(1)}, ${rider.y.toFixed(1)})`}
-            style={{ transition: 'transform 700ms ease' }}
-          >
-            {status === 'OUT_FOR_DELIVERY' && (
-              <circle r="16" fill="#E0531F" opacity="0.2">
-                <animate attributeName="r" values="11;20;11" dur="1.8s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.32;0.05;0.32" dur="1.8s" repeatCount="indefinite" />
-              </circle>
-            )}
-            <circle r="11" fill="#FFFFFF" stroke={isDelivered ? '#15803D' : '#E0531F'} strokeWidth="2.5" />
-            <text y="3.5" textAnchor="middle" fontSize="10">
-              {isDelivered ? '✓' : '🛵'}
+          {/* Planned route dashed slate polyline */}
+          <path
+            d="M 64 214 C 155 82, 270 192, 386 98"
+            fill="none"
+            stroke={isCancelled ? '#DC2626' : '#94A3B8'}
+            strokeWidth="4.5"
+            strokeDasharray="7 7"
+            strokeLinecap="round"
+          />
+
+          {/* Active Saffron Orange (#EA580C) route polyline */}
+          {!isCancelled && (
+            <path
+              d="M 64 214 C 155 82, 270 192, 386 98"
+              fill="none"
+              stroke={isDelivered ? '#16A34A' : '#EA580C'}
+              strokeWidth="5"
+              strokeLinecap="round"
+              pathLength="100"
+              strokeDasharray={`${Math.round(t * 100)} 100`}
+              style={{ transition: 'stroke-dasharray 750ms ease' }}
+            />
+          )}
+
+          {/* Restaurant Origin Pin */}
+          <g transform="translate(64, 214)">
+            <circle r="14" fill="#111526" stroke="#FFFFFF" strokeWidth="2.5" />
+            <circle r="5" fill="#EA580C" />
+            <rect x="-46" y="18" width="92" height="17" rx="6" fill="#111526" opacity="0.92" />
+            <text y="29.5" textAnchor="middle" fontSize="8" fontWeight="700" fill="#F8FAFC">
+              {restaurantName.slice(0, 15)}
             </text>
           </g>
-        )}
+
+          {/* User Delivery Pin */}
+          <g transform="translate(386, 98)">
+            <circle r="14" fill={isDelivered ? '#16A34A' : '#EA580C'} stroke="#FFFFFF" strokeWidth="2.5" />
+            <path d="M -5 1.5 L 0 -4 L 5 1.5 V 5 H -5 Z" fill="#FFFFFF" />
+            <rect x="-38" y="18" width="76" height="17" rx="6" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
+            <text y="29.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0F172A">
+              {deliveryLabel.slice(0, 13)}
+            </text>
+          </g>
+
+          {/* Animated Rider Scooter Marker */}
+          {!isCancelled && (
+            <g
+              transform={`translate(${rider.x.toFixed(1)}, ${rider.y.toFixed(1)})`}
+              style={{ transition: 'transform 750ms ease' }}
+            >
+              {status === 'OUT_FOR_DELIVERY' && (
+                <circle r="20" fill="#EA580C" opacity="0.22">
+                  <animate attributeName="r" values="13;24;13" dur="1.7s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.35;0.04;0.35" dur="1.7s" repeatCount="indefinite" />
+                </circle>
+              )}
+              <circle
+                r="13.5"
+                fill="#FFFFFF"
+                stroke={isDelivered ? '#16A34A' : '#EA580C'}
+                strokeWidth="3"
+              />
+              <text y="4" textAnchor="middle" fontSize="11.5">
+                {isDelivered ? '✓' : '🛵'}
+              </text>
+            </g>
+          )}
+        </g>
       </svg>
 
-      {/* Top-left live status pill */}
-      <div className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#E6DDD0] bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#1F1915] shadow-xs backdrop-blur-xs">
+      {/* Top-Left Floating "X mins away" Chip */}
+      <div className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111526]/95 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-md backdrop-blur-xs">
         <span
-          className={`h-1.5 w-1.5 rounded-full ${
+          className={`h-2 w-2 rounded-full ${
             isCancelled
-              ? 'bg-red-500'
+              ? 'bg-[#DC2626]'
               : isDelivered
-                ? 'bg-emerald-600'
-                : 'animate-pulse-dot bg-[#E0531F]'
+                ? 'bg-[#16A34A]'
+                : 'animate-pulse-dot bg-[#EA580C]'
           }`}
         />
         {isCancelled
           ? 'Route cancelled'
           : isDelivered
-            ? 'Delivered to doorstep'
+            ? 'Delivered at doorstep'
             : status === 'OUT_FOR_DELIVERY'
-              ? `Rider en route · ~${remainingMinutes} min`
+              ? `${remainingMinutes} mins away`
               : status === 'PREPARING'
-                ? 'Rider waiting at kitchen'
-                : 'Assigning rider'}
+                ? `Preparing · ~${remainingMinutes} mins`
+                : `~${remainingMinutes} mins ETA`}
       </div>
 
-      {/* Bottom-right simulated rider location pill */}
+      {/* Top-Right Zoom & Recenter Controls */}
+      {!compact && (
+        <div className="absolute right-3 top-3 flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.2).toFixed(2))))}
+            aria-label="Zoom in map"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white/95 text-[#0F172A] shadow-sm transition hover:border-[#EA580C] hover:text-[#EA580C]"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.2).toFixed(2))))}
+            aria-label="Zoom out map"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white/95 text-[#0F172A] shadow-sm transition hover:border-[#EA580C] hover:text-[#EA580C]"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFocusRider((f) => !f);
+              setZoom((z) => (z === 1 ? 1.25 : 1));
+            }}
+            aria-label="Recenter on rider"
+            title="Recenter on rider"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border shadow-sm transition ${
+              focusRider
+                ? 'border-[#EA580C] bg-[#EA580C] text-white'
+                : 'border-[#CBD5E1] bg-white/95 text-[#0F172A] hover:border-[#EA580C] hover:text-[#EA580C]'
+            }`}
+          >
+            <Crosshair className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Bottom-Right Live Simulated GPS Bar */}
       {!isCancelled && (
-        <div className="absolute bottom-2 right-2.5 max-w-[88%] truncate rounded-full border border-[#E6DDD0] bg-white/95 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#5E5247] shadow-2xs backdrop-blur-xs">
-          Rider loc (sim): {simPos.lat}°N, {simPos.lng}°E · {simPos.zone}
+        <div className="absolute bottom-2.5 right-3 max-w-[88%] truncate rounded-full border border-[#CBD5E1] bg-white/95 px-2.5 py-1 font-mono text-[10px] font-semibold text-[#334155] shadow-xs backdrop-blur-xs">
+          {simPos.lat}°N, {simPos.lng}°E · {simPos.zone}
         </div>
       )}
     </div>

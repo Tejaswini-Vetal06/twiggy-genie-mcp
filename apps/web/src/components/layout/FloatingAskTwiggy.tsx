@@ -79,7 +79,7 @@ export function FloatingAskTwiggy() {
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label={t('common.askTwiggyAi')}
-          className="fixed bottom-[70px] right-3 z-40 flex items-center gap-2 rounded-full border-2 border-[#FFD2B8] bg-[#FF6B2C] py-1.5 pl-1.5 pr-3.5 text-xs font-extrabold text-white shadow-[0_12px_28px_rgba(255,107,44,0.35)] transition hover:scale-[1.03] hover:bg-[#E85A1B] lg:bottom-6 lg:left-[284px] lg:right-auto"
+          className="fixed bottom-[76px] right-3 z-40 flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[#FED7AA] bg-[#EA580C] py-1.5 pl-1.5 pr-3.5 text-xs font-extrabold text-white shadow-[0_12px_28px_rgba(234,88,12,0.38)] transition hover:scale-[1.03] hover:bg-[#C2410C] lg:bottom-6 lg:left-[268px] lg:right-auto"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white">
             <GenieMascot size={28} animated={false} />
@@ -96,20 +96,20 @@ export function FloatingAskTwiggy() {
 
       {/* Slide-over Interactive Chat Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#242424]/35 backdrop-blur-[2px]">
-          <div className="flex h-full w-full max-w-md flex-col border-l border-[#F0E3DA] bg-[#FFFDFC] shadow-2xl">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/45 backdrop-blur-[2px]">
+          <div className="flex h-full w-full max-w-md flex-col border-l border-[#CBD5E1] bg-[#F8FAFC] shadow-2xl">
             {/* Drawer Header */}
-            <div className="flex items-center justify-between border-b border-[#F0E3DA] bg-white px-4 py-3">
+            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#111526] px-4 py-3 text-white">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF1E8]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#181D33] ring-1 ring-white/10">
                   <GenieMascot size={32} animated={false} />
                 </div>
                 <div>
-                  <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#242424]">
+                  <div className="flex items-center gap-1.5 text-sm font-extrabold text-white">
                     <span>{t('brand.name')}</span>
-                    <span className="h-2 w-2 rounded-full bg-[#22A06B]" title={t('common.online')} />
+                    <span className="h-2 w-2 rounded-full bg-[#16A34A]" title={t('common.online')} />
                   </div>
-                  <div className="text-[11px] font-medium text-[#777777]">{heading}</div>
+                  <div className="text-[11px] font-medium text-[#94A3B8]">{heading}</div>
                 </div>
               </div>
               <div className="flex items-center gap-1">
@@ -117,15 +117,15 @@ export function FloatingAskTwiggy() {
                   type="button"
                   onClick={() => voice.setTtsEnabled((v) => !v)}
                   title={t('settings.ttsToggleTitle')}
-                  className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#CBD5E1] hover:bg-[#181D33] hover:text-[#FB923C]"
                 >
-                  {voice.ttsEnabled ? <Volume2 className="h-4 w-4 text-[#FF6B2C]" /> : <VolumeX className="h-4 w-4" />}
+                  {voice.ttsEnabled ? <Volume2 className="h-4 w-4 text-[#FB923C]" /> : <VolumeX className="h-4 w-4" />}
                 </button>
                 <button
                   type="button"
                   onClick={startNewChat}
                   title={t('assistant.newChat')}
-                  className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#CBD5E1] hover:bg-[#181D33] hover:text-[#FB923C]"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -136,7 +136,7 @@ export function FloatingAskTwiggy() {
                     navigate('/assistant');
                   }}
                   title={t('home.openFullChat')}
-                  className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#CBD5E1] hover:bg-[#181D33] hover:text-[#FB923C]"
                 >
                   <Maximize2 className="h-4 w-4" />
                 </button>
@@ -144,7 +144,7 @@ export function FloatingAskTwiggy() {
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label={t('common.close')}
-                  className="rounded-lg p-1.5 text-[#777777] hover:bg-[#FDEEEE] hover:text-[#E5484D]"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#CBD5E1] hover:bg-[#DC2626]/20 hover:text-[#FCA5A5]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -177,7 +177,7 @@ export function FloatingAskTwiggy() {
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {msg.role === 'user' ? (
-                    <div className="max-w-[84%] rounded-2xl rounded-br-sm bg-[#242424] px-3.5 py-2 text-xs font-medium text-white">
+                    <div className="max-w-[84%] rounded-2xl rounded-br-sm border border-[#FED7AA] bg-[#FFEDD5] px-3.5 py-2 text-xs font-medium text-[#0F172A]">
                       {msg.content}
                     </div>
                   ) : (
@@ -185,7 +185,7 @@ export function FloatingAskTwiggy() {
                       {msg.toolTraces && msg.toolTraces.length > 0 && (
                         <ToolTraceList traces={msg.toolTraces} developerView={developerView} />
                       )}
-                      <div className="rounded-2xl rounded-tl-sm border border-[#F0E3DA] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#242424] shadow-xs">
+                      <div className="rounded-2xl rounded-tl-sm border border-[#E2E8F0] bg-[#F1F5F9] px-3.5 py-2.5 text-xs leading-relaxed text-[#0F172A] shadow-xs">
                         {msg.content ? (
                           <>
                             <div className="whitespace-pre-wrap">{msg.content}</div>
@@ -292,24 +292,24 @@ export function FloatingAskTwiggy() {
             </div>
 
             {/* Composer */}
-            <div className="border-t border-[#F0E3DA] bg-white p-3">
+            <div className="pb-safe border-t border-[#E2E8F0] bg-white p-3">
               {voice.error && (
-                <div className="mb-2 rounded-xl bg-[#FFF7E6] px-3 py-1.5 text-[11px] font-medium text-[#B45309]">
+                <div className="mb-2 rounded-xl bg-[#FEF3C7] px-3 py-1.5 text-[11px] font-medium text-[#B45309]">
                   {voice.error}
                 </div>
               )}
               <form
                 onSubmit={submit}
-                className="flex items-center gap-2 rounded-2xl border border-[#E8D5C7] bg-[#FFFDFC] p-1.5 pl-3 focus-within:border-[#FF6B2C] focus-within:bg-white"
+                className="flex items-center gap-2 rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-1.5 pl-3 focus-within:border-[#EA580C] focus-within:bg-white"
               >
                 <button
                   type="button"
                   onClick={() => void voice.toggleListening()}
                   title={`Voice input (${voice.speechLang})`}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
                     voice.listening || voice.speaking
-                      ? 'animate-pulse bg-[#E5484D] text-white'
-                      : 'text-[#777777] hover:bg-[#FFF1E8] hover:text-[#FF6B2C]'
+                      ? 'animate-pulse bg-[#DC2626] text-white'
+                      : 'text-[#475569] hover:bg-[#FFEDD5] hover:text-[#EA580C]'
                   }`}
                 >
                   {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -319,12 +319,12 @@ export function FloatingAskTwiggy() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={langCfg.placeholder}
                   disabled={sending}
-                  className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#9E948C]"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-[#0F172A] outline-none placeholder:text-[#64748B]"
                 />
                 <button
                   type="submit"
                   disabled={sending || !input.trim()}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF6B2C] text-white hover:bg-[#E85A1B] disabled:opacity-45"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EA580C] text-white hover:bg-[#C2410C] disabled:opacity-45"
                 >
                   <Send className="h-4 w-4" />
                 </button>

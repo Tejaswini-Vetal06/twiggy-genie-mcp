@@ -29,7 +29,7 @@ export function AppShell() {
 
   return (
     <div
-      className={`flex bg-[#FFFDFC] text-[#242424] ${
+      className={`flex bg-[#F8FAFC] text-[#0F172A] ${
         isAssistantPage ? 'h-dvh overflow-hidden' : 'min-h-screen'
       }`}
     >
@@ -39,7 +39,7 @@ export function AppShell() {
         <TopBar />
         <main
           className={`min-w-0 flex-1 ${
-            isAssistantPage ? 'overflow-hidden pb-14 lg:pb-0' : 'pb-32 lg:pb-24'
+            isAssistantPage ? 'overflow-hidden pb-16 lg:pb-0' : 'pb-32 lg:pb-24'
           }`}
         >
           <Outlet />

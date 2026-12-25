@@ -5,19 +5,19 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#FF6B2C] text-white shadow-[0_6px_18px_rgba(255,107,44,0.24)] hover:bg-[#E85A1B] active:scale-[0.98]',
+    'bg-[#EA580C] text-white shadow-[0_6px_18px_rgba(234,88,12,0.26)] hover:bg-[#C2410C] active:scale-[0.98]',
   secondary:
-    'bg-[#FFF1E8] text-[#FF6B2C] border border-[#FFD2B8] hover:bg-[#FFE3D0] active:scale-[0.98]',
+    'bg-[#FFEDD5] text-[#C2410C] border border-[#FED7AA] hover:bg-[#FED7AA] active:scale-[0.98]',
   outline:
-    'bg-white text-[#242424] border border-[#E8D8CC] hover:border-[#FF6B2C] hover:text-[#FF6B2C] active:scale-[0.98]',
-  ghost: 'bg-transparent text-[#777777] hover:bg-[#FFF1E8] hover:text-[#242424]',
-  danger: 'bg-[#FDEEEE] text-[#E5484D] border border-[#F7C9CB] hover:bg-[#FADADC] active:scale-[0.98]',
+    'bg-white text-[#0F172A] border border-[#CBD5E1] hover:border-[#EA580C] hover:text-[#EA580C] active:scale-[0.98]',
+  ghost: 'bg-transparent text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]',
+  danger: 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FECACA] active:scale-[0.98]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs rounded-xl gap-1.5',
-  md: 'h-10 px-4 text-sm rounded-xl gap-2',
-  lg: 'h-12 px-6 text-sm rounded-2xl gap-2',
+  sm: 'min-h-[36px] px-3 text-xs rounded-xl gap-1.5',
+  md: 'min-h-[42px] px-4 text-sm rounded-xl gap-2',
+  lg: 'min-h-[46px] px-6 text-sm rounded-2xl gap-2',
 };
 
 export function Button({

@@ -22,7 +22,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#F0E3DA] bg-white/95 px-1.5 py-1.5 backdrop-blur-md lg:hidden"
+      className="pb-safe fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-white/[0.08] bg-[#111526]/95 px-1.5 pt-1.5 backdrop-blur-md lg:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -31,21 +31,21 @@ export function MobileBottomNav() {
             key={item.to}
             to={item.to}
             className={({ isActive }) =>
-              `relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10.5px] font-bold transition ${
+              `relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10.5px] font-bold transition ${
                 item.center
                   ? isActive
-                    ? 'bg-[#FF6B2C] text-white shadow-sm'
-                    : 'bg-[#FFF1E8] text-[#FF6B2C]'
+                    ? 'bg-[#EA580C] text-white shadow-[0_4px_14px_rgba(234,88,12,0.4)]'
+                    : 'bg-[#181D33] text-[#FB923C] ring-1 ring-white/10'
                   : isActive
-                    ? 'text-[#FF6B2C]'
-                    : 'text-[#777777] hover:text-[#242424]'
+                    ? 'text-[#FB923C]'
+                    : 'text-[#94A3B8] hover:text-white'
               }`
             }
           >
             <div className="relative">
               <Icon className="h-4 w-4" />
               {item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#FF6B2C] px-1 text-[9px] font-extrabold text-white">
+                <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#EA580C] px-1 text-[9px] font-extrabold text-white">
                   {item.badge}
                 </span>
               )}
