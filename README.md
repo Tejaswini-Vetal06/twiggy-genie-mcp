@@ -25,6 +25,10 @@
 
 ## ✨ What's Inside (3 Core Pieces + Bonus)
 
+<p align="center">
+  <img src="docs/images/system-architecture.jpg" alt="Twiggy Genie End-to-End MCP Commerce Architecture" width="100%" />
+</p>
+
 | Component | Path | Highlights |
 |---|---|---|
 | **1. Twiggy Commerce API** | [`apps/server/src/services/commerce.ts`](apps/server/src/services/commerce.ts) | Seeded idempotently from `twiggy_genie_v1` (`R001`–`R120`, `D0001`–`D3000`). Filters by city, cuisine, veg/Jain, price, spice, rating, and real ETA (`prep_minutes + Haversine travel`). Automated order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) with live SSE push. |
@@ -173,6 +177,10 @@ curl -s -X POST http://localhost:3000/mcp \
 
 ## 🛡️ Code-Level Guardrails (M5)
 
+<p align="center">
+  <img src="docs/images/guardrails-confirmation-flow.svg" alt="Twiggy Genie Code-Level Guardrails & Confirmation Security Flow" width="100%" />
+</p>
+
 All 5 safety invariants are enforced in [`packages/shared/src/guardrails.ts`](packages/shared/src/guardrails.ts), [`packages/shared/src/security.ts`](packages/shared/src/security.ts), and [`apps/server/src/services/commerce.ts`](apps/server/src/services/commerce.ts):
 
 1. **Allergen Firewall:** Normalizes English, Hinglish, and Indic allergen aliases (`peanuts`/`moongphali`/`शेंगदाणे` → `peanut`, `nuts`/`kaju` → `tree_nut`, `prawn`/`crab` → `shellfish`, `paneer`/`doodh` → `dairy`, etc.) and cross-checks **both** `dishes.allergens_json` **and** dish-name keywords. Blocks unsafe items at `add_to_cart`, `preview_order`, and `place_order`.
@@ -223,11 +231,16 @@ Latest verified report ([`evals/latest-report.md`](evals/latest-report.md)):
 ## 🧪 Testing & 15 Hidden-Test Trap Drills
 
 ```bash
+# Unit + integration tests (29/29)
 npm test
+
+# One-command MCP grader & 15 hidden-test trap drill (local or deployed URL)
+npm run verify:grader
+# BASE_URL=https://your-app.onrender.com npm run verify:grader
 ```
 
 - **Unit & Integration Suite:** **29 / 29 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts) and [`tests/integration.test.ts`](tests/integration.test.ts).
-- **Direct MCP 15-Trap Drill:** Verified directly against `POST /mcp` using the official `@modelcontextprotocol/sdk` Streamable HTTP client with **0 constraint violations**.
+- **Direct MCP 15-Trap Drill ([`scripts/verify_grader.ts`](scripts/verify_grader.ts)):** **20 / 20 PASS** directly against `POST /mcp` using the official `@modelcontextprotocol/sdk` Streamable HTTP client with **0 constraint violations**.
 
 <details>
 <summary><strong>🛡️ Click to view all 15 Direct MCP Hidden-Test Trap Drill Results (15/15 PASS)</strong></summary>
@@ -270,6 +283,10 @@ npm test
 ---
 
 ## 🌐 Multilingual, Voice & Bonus Features
+
+<p align="center">
+  <img src="docs/images/multilingual-6city-pipeline.svg" alt="Twiggy Genie 6-City Multilingual, Hinglish & Weather Pipeline" width="100%" />
+</p>
 
 - **7 First-Class Language Modes:** English (default), Hinglish, Hindi (`हिन्दी`), Marathi (`मराठी`), Kannada (`ಕನ್ನಡ`), Telugu (`తెలుగు`), Tamil (`தமிழ்`) — with independent **UI language**, **AI reply language** (`auto` or locked), and **Voice STT/TTS language** settings that never reset your cart or chat.
 - **Voice Ordering (Speech In & Out):** Real Web Speech API STT + TTS with per-message Play/Stop, edit-before-send option, and instant stop-listening + stop-speaking when mic is turned off.

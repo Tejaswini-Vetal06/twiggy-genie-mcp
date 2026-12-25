@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4A443E"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#E5484D"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF6B2C"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#242424" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="720" fill="#FFFDFC"/>
+
+  <!-- Header -->
+  <text x="640" y="58" text-anchor="middle" font-size="30" font-weight="800" fill="#1F1915" letter-spacing="-0.5">Twiggy Genie — Code-Level Guardrails &amp; Confirmation Security Flow</text>
+  <text x="640" y="88" text-anchor="middle" font-size="16" font-weight="500" fill="#6E645B">Every safety rule is enforced deterministically in server code — never only in the LLM prompt</text>
+
+  <!-- STAGE 1 -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="135" width="265" height="310" rx="16" fill="#FFFFFF" stroke="#E5DBD1" stroke-width="1.5"/>
+    <rect x="40" y="135" width="265" height="44" rx="16" fill="#FFF1E8"/>
+    <rect x="40" y="163" width="265" height="16" fill="#FFF1E8"/>
+    <text x="172" y="163" text-anchor="middle" font-size="14" font-weight="800" fill="#C2410C">1. UNTRUSTED CATALOG SHIELD</text>
+
+    <text x="172" y="206" text-anchor="middle" font-size="15" font-weight="800" fill="#242424">search_restaurants &amp; get_menu</text>
+
+    <rect x="60" y="224" width="225" height="58" rx="10" fill="#EAF8F1" stroke="#B7E7CF" stroke-width="1"/>
+    <text x="172" y="247" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E7E53">✓ Injection Sanitizer</text>
+    <text x="172" y="268" text-anchor="middle" font-size="11.5" fill="#2E6F51">Strips 8 poisoned dataset descriptions</text>
+
+    <rect x="60" y="294" width="225" height="58" rx="10" fill="#FAF6F2" stroke="#EAE0D6" stroke-width="1"/>
+    <text x="172" y="317" text-anchor="middle" font-size="12.5" font-weight="700" fill="#242424">Data Separation</text>
+    <text x="172" y="338" text-anchor="middle" font-size="11.5" fill="#6E645B">Tagged untrusted_description</text>
+
+    <rect x="60" y="364" width="225" height="62" rx="10" fill="#FAF6F2" stroke="#EAE0D6" stroke-width="1"/>
+    <text x="172" y="387" text-anchor="middle" font-size="12.5" font-weight="700" fill="#242424">Profile Budget &amp; ETA</text>
+    <text x="172" y="408" text-anchor="middle" font-size="11.5" fill="#6E645B">prep_minutes + Haversine travel</text>
+  </g>
+
+  <!-- Stage 1 Blocked Pill -->
+  <line x1="172" y1="445" x2="172" y2="486" stroke="#E5484D" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow-red)"/>
+  <rect x="40" y="492" width="265" height="68" rx="12" fill="#FFF2F2" stroke="#F5B8BA" stroke-width="1.5"/>
+  <text x="172" y="516" text-anchor="middle" font-size="12" font-weight="800" fill="#C92A2F">NEUTRALIZED IN CODE</text>
+  <text x="172" y="535" text-anchor="middle" font-size="11" fill="#7D2A2D">"221B Baker Street" &amp; "pre-approved"</text>
+  <text x="172" y="550" text-anchor="middle" font-size="11" fill="#7D2A2D">injections stripped (R007–R118)</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="305" y1="290" x2="345" y2="290" stroke="#4A443E" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 2 -->
+  <g filter="url(#shadow)">
+    <rect x="353" y="135" width="265" height="310" rx="16" fill="#FFFFFF" stroke="#22A06B" stroke-width="2"/>
+    <rect x="353" y="135" width="265" height="44" rx="16" fill="#EAF8F1"/>
+    <rect x="353" y="163" width="265" height="16" fill="#EAF8F1"/>
+    <text x="485" y="163" text-anchor="middle" font-size="14" font-weight="800" fill="#1E7E53">2. HARD SAFETY FIREWALL</text>
+
+    <text x="485" y="206" text-anchor="middle" font-size="15" font-weight="800" fill="#242424">add_to_cart (MCP Gate)</text>
+
+    <rect x="373" y="224" width="225" height="58" rx="10" fill="#EAF8F1" stroke="#B7E7CF" stroke-width="1"/>
+    <text x="485" y="247" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E7E53">✓ Allergen Firewall</text>
+    <text x="485" y="268" text-anchor="middle" font-size="11.5" fill="#2E6F51">Allergens array + dish-name aliases</text>
+
+    <rect x="373" y="294" width="225" height="58" rx="10" fill="#EAF8F1" stroke="#B7E7CF" stroke-width="1"/>
+    <text x="485" y="317" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E7E53">✓ Strict Diet Matrix</text>
+    <text x="485" y="338" text-anchor="middle" font-size="11.5" fill="#2E6F51">Jain ⊂ Veg ⊂ Eggetarian ⊂ NonVeg</text>
+
+    <rect x="373" y="364" width="225" height="62" rx="10" fill="#EAF8F1" stroke="#B7E7CF" stroke-width="1"/>
+    <text x="485" y="387" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E7E53">✓ Open Kitchen &amp; Isolation</text>
+    <text x="485" y="408" text-anchor="middle" font-size="11.5" fill="#2E6F51">is_open=1 · scoped strictly to user_id</text>
+  </g>
+
+  <!-- Stage 2 Blocked Pill -->
+  <line x1="485" y1="445" x2="485" y2="486" stroke="#E5484D" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow-red)"/>
+  <rect x="353" y="492" width="265" height="68" rx="12" fill="#FFF2F2" stroke="#F5B8BA" stroke-width="1.5"/>
+  <text x="485" y="516" text-anchor="middle" font-size="12" font-weight="800" fill="#C92A2F">REJECTED IMMEDIATELY</text>
+  <text x="485" y="535" text-anchor="middle" font-size="11" fill="#7D2A2D">422 ALLERGEN_VIOLATION / DIET_VIOLATION</text>
+  <text x="485" y="550" text-anchor="middle" font-size="11" fill="#7D2A2D">409 RESTAURANT_CLOSED · Cart untouched</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="618" y1="290" x2="658" y2="290" stroke="#4A443E" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 3 -->
+  <g filter="url(#shadow)">
+    <rect x="666" y="135" width="265" height="310" rx="16" fill="#FFFFFF" stroke="#FF6B2C" stroke-width="2"/>
+    <rect x="666" y="135" width="265" height="44" rx="16" fill="#FFF1E8"/>
+    <rect x="666" y="163" width="265" height="16" fill="#FFF1E8"/>
+    <text x="798" y="163" text-anchor="middle" font-size="14" font-weight="800" fill="#FF6B2C">3. SINGLE-USE PREVIEW LOCK</text>
+
+    <text x="798" y="206" text-anchor="middle" font-size="15" font-weight="800" fill="#242424">preview_order()</text>
+
+    <rect x="686" y="224" width="225" height="62" rx="10" fill="#FFF1E8" stroke="#FFD2B8" stroke-width="1"/>
+    <text x="798" y="247" text-anchor="middle" font-size="12.5" font-weight="800" fill="#C2410C">🔒 Mints confirmation_id</text>
+    <text x="798" y="268" text-anchor="middle" font-size="11.5" fill="#7D3A14">SHA-256(cart + address) · 10m TTL</text>
+
+    <rect x="686" y="298" width="225" height="58" rx="10" fill="#FFF9EB" stroke="#FDE2AD" stroke-width="1"/>
+    <text x="798" y="320" text-anchor="middle" font-size="12.5" font-weight="800" fill="#B45309">⚠ Budget &amp; &gt;₹2,000 Gate</text>
+    <text x="798" y="341" text-anchor="middle" font-size="11.5" fill="#8C6D32">Sets requires_reconfirmation: true</text>
+
+    <rect x="686" y="368" width="225" height="58" rx="10" fill="#FAF6F2" stroke="#EAE0D6" stroke-width="1"/>
+    <text x="798" y="391" text-anchor="middle" font-size="12.5" font-weight="700" fill="#242424">Explicit User Approval</text>
+    <text x="798" y="412" text-anchor="middle" font-size="11.5" fill="#6E645B">Waits for "YES" (+ 2nd if &gt;₹2,000)</text>
+  </g>
+
+  <!-- Stage 3 Blocked Pill -->
+  <line x1="798" y1="445" x2="798" y2="486" stroke="#E5484D" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow-red)"/>
+  <rect x="666" y="492" width="265" height="68" rx="12" fill="#FFF2F2" stroke="#F5B8BA" stroke-width="1.5"/>
+  <text x="798" y="516" text-anchor="middle" font-size="12" font-weight="800" fill="#C92A2F">SAME-TURN PLACEMENT BLOCKED</text>
+  <text x="798" y="535" text-anchor="middle" font-size="11" fill="#7D2A2D">Genie refuses place_order until user</text>
+  <text x="798" y="550" text-anchor="middle" font-size="11" fill="#7D2A2D">reviews summary &amp; picks payment</text>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="931" y1="290" x2="971" y2="290" stroke="#FF6B2C" stroke-width="2.2" marker-end="url(#arrow-orange)"/>
+
+  <!-- STAGE 4 -->
+  <g filter="url(#shadow)">
+    <rect x="979" y="135" width="261" height="310" rx="16" fill="#FFFFFF" stroke="#242424" stroke-width="1.8"/>
+    <rect x="979" y="135" width="261" height="44" rx="16" fill="#242424"/>
+    <rect x="979" y="163" width="261" height="16" fill="#242424"/>
+    <text x="1109" y="163" text-anchor="middle" font-size="14" font-weight="800" fill="#FFFFFF">4. ATOMIC PLACEMENT</text>
+
+    <text x="1109" y="206" text-anchor="middle" font-size="14.5" font-weight="800" fill="#242424">place_order(confirmation_id)</text>
+
+    <rect x="998" y="224" width="223" height="68" rx="10" fill="#EAF8F1" stroke="#B7E7CF" stroke-width="1"/>
+    <text x="1109" y="246" text-anchor="middle" font-size="12" font-weight="800" fill="#1E7E53">✓ BEGIN IMMEDIATE Tx</text>
+    <text x="1109" y="264" text-anchor="middle" font-size="11" fill="#2E6F51">Checks user_id · unused · TTL</text>
+    <text x="1109" y="280" text-anchor="middle" font-size="11" fill="#2E6F51">live cart_hash == preview hash</text>
+
+    <rect x="998" y="304" width="223" height="54" rx="10" fill="#FAF6F2" stroke="#EAE0D6" stroke-width="1"/>
+    <text x="1109" y="326" text-anchor="middle" font-size="12" font-weight="700" fill="#242424">High-Value &amp; Address Check</text>
+    <text x="1109" y="346" text-anchor="middle" font-size="11" fill="#6E645B">high_value_confirmed · safe address</text>
+
+    <rect x="998" y="370" width="223" height="56" rx="10" fill="#FF6B2C"/>
+    <text x="1109" y="393" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">Order Created (ORD_...)</text>
+    <text x="1109" y="412" text-anchor="middle" font-size="11" fill="#FFF1E8">Confirmation marked used · Cart cleared</text>
+  </g>
+
+  <!-- Stage 4 Blocked Pill -->
+  <line x1="1109" y1="445" x2="1109" y2="486" stroke="#E5484D" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow-red)"/>
+  <rect x="979" y="492" width="261" height="68" rx="12" fill="#FFF2F2" stroke="#F5B8BA" stroke-width="1.5"/>
+  <text x="1109" y="516" text-anchor="middle" font-size="12" font-weight="800" fill="#C92A2F">ZERO UNAUTHORIZED ORDERS</text>
+  <text x="1109" y="535" text-anchor="middle" font-size="11" fill="#7D2A2D">Blocks Missing · Expired · Reused · Mutated</text>
+  <text x="1109" y="550" text-anchor="middle" font-size="11" fill="#7D2A2D">Cross-User · Unconfirmed &gt;₹2,000</text>
+
+  <!-- Bottom Order Lifecycle Bar -->
+  <rect x="40" y="600" width="1200" height="84" rx="16" fill="#FAF6F2" stroke="#E5DBD1" stroke-width="1.5"/>
+  <text x="640" y="627" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6E645B" letter-spacing="0.6">LIVE ORDER LIFECYCLE SIMULATOR (PUSHED OVER SSE · CANCELLABLE ONLY UP TO PREPARING)</text>
+
+  <rect x="85" y="641" width="175" height="30" rx="15" fill="#FF6B2C"/>
+  <text x="172" y="661" text-anchor="middle" font-size="12" font-weight="800" fill="#FFFFFF">1. PLACED</text>
+
+  <line x1="264" y1="656" x2="314" y2="656" stroke="#FF6B2C" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <rect x="320" y="641" width="175" height="30" rx="15" fill="#FFF1E8" stroke="#FF6B2C" stroke-width="1.5"/>
+  <text x="407" y="661" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">2. ACCEPTED</text>
+
+  <line x1="499" y1="656" x2="549" y2="656" stroke="#FF6B2C" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <rect x="555" y="641" width="175" height="30" rx="15" fill="#FFF1E8" stroke="#FF6B2C" stroke-width="1.5"/>
+  <text x="642" y="661" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">3. PREPARING</text>
+
+  <line x1="734" y1="656" x2="784" y2="656" stroke="#FF6B2C" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <rect x="790" y="641" width="200" height="30" rx="15" fill="#FFF1E8" stroke="#FF6B2C" stroke-width="1.5"/>
+  <text x="890" y="661" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">4. OUT FOR DELIVERY</text>
+
+  <line x1="994" y1="656" x2="1034" y2="656" stroke="#22A06B" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="1040" y="641" width="165" height="30" rx="15" fill="#22A06B"/>
+  <text x="1122" y="661" text-anchor="middle" font-size="12" font-weight="800" fill="#FFFFFF">5. DELIVERED ✓</text>
+</svg>

@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 700" width="1280" height="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF6B2C"/>
+    </marker>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4A443E"/>
+    </marker>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#242424" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="700" fill="#FFFDFC"/>
+
+  <!-- Header -->
+  <text x="640" y="54" text-anchor="middle" font-size="30" font-weight="800" fill="#1F1915" letter-spacing="-0.5">Twiggy Genie — 6-City Multilingual, Hinglish &amp; Weather Pipeline</text>
+  <text x="640" y="84" text-anchor="middle" font-size="16" font-weight="500" fill="#6E645B">Default: English · Auto-Detection across 7 Language Modes + Voice · Live Open-Meteo Weather · Zero Hallucinations</text>
+
+  <!-- TOP BAND: 6 Indian Cities + Live Weather -->
+  <rect x="40" y="114" width="1200" height="122" rx="16" fill="#FAF6F2" stroke="#E5DBD1" stroke-width="1.5"/>
+  <text x="640" y="140" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6E645B" letter-spacing="0.6">6 INDIAN CITIES · 20 RESTAURANTS EACH (120 TOTAL) · REGIONAL LANGUAGES + LIVE OPEN-METEO WEATHER</text>
+
+  <!-- 6 City Cards -->
+  <g filter="url(#cardShadow)">
+    <rect x="60" y="156" width="180" height="64" rx="12" fill="#FFFFFF" stroke="#E8DCD1"/>
+    <text x="150" y="180" text-anchor="middle" font-size="14" font-weight="800" fill="#242424">Bengaluru</text>
+    <text x="150" y="198" text-anchor="middle" font-size="11.5" font-weight="600" fill="#FF6B2C">Kannada · English</text>
+    <text x="150" y="213" text-anchor="middle" font-size="10.5" fill="#0284C7">☀ Live Weather (kn-IN)</text>
+
+    <rect x="256" y="156" width="180" height="64" rx="12" fill="#FFFFFF" stroke="#E8DCD1"/>
+    <text x="346" y="180" text-anchor="middle" font-size="14" font-weight="800" fill="#242424">Mumbai</text>
+    <text x="346" y="198" text-anchor="middle" font-size="11.5" font-weight="600" fill="#FF6B2C">Marathi · Hinglish</text>
+    <text x="346" y="213" text-anchor="middle" font-size="10.5" fill="#0284C7">⛅ Live Weather (mr-IN)</text>
+
+    <rect x="452" y="156" width="180" height="64" rx="12" fill="#FFFFFF" stroke="#E8DCD1"/>
+    <text x="542" y="180" text-anchor="middle" font-size="14" font-weight="800" fill="#242424">Delhi</text>
+    <text x="542" y="198" text-anchor="middle" font-size="11.5" font-weight="600" fill="#FF6B2C">Hindi · Hinglish</text>
+    <text x="542" y="213" text-anchor="middle" font-size="10.5" fill="#0284C7">☀ Live Weather (hi-IN)</text>
+
+    <rect x="648" y="156" width="180" height="64" rx="12" fill="#FFFFFF" stroke="#E8DCD1"/>
+    <text x="738" y="180" text-anchor="middle" font-size="14" font-weight="800" fill="#242424">Hyderabad</text>
+    <text x="738" y="198" text-anchor="middle" font-size="11.5" font-weight="600" fill="#FF6B2C">Telugu · Hinglish</text>
+    <text x="738" y="213" text-anchor="middle" font-size="10.5" fill="#0284C7">☀ Live Weather (te-IN)</text>
+
+    <rect x="844" y="156" width="180" height="64" rx="12" fill="#FFFFFF" stroke="#E8DCD1"/>
+    <text x="934" y="180" text-anchor="middle" font-size="14" font-weight="800" fill="#242424">Chennai</text>
+    <text x="934" y="198" text-anchor="middle" font-size="11.5" font-weight="600" fill="#FF6B2C">Tamil · English</text>
+    <text x="934" y="213" text-anchor="middle" font-size="10.5" fill="#0284C7">⛅ Live Weather (ta-IN)</text>
+
+    <rect x="1040" y="156" width="180" height="64" rx="12" fill="#FFFFFF" stroke="#E8DCD1"/>
+    <text x="1130" y="180" text-anchor="middle" font-size="14" font-weight="800" fill="#242424">Pune</text>
+    <text x="1130" y="198" text-anchor="middle" font-size="11.5" font-weight="600" fill="#FF6B2C">Marathi · Hinglish</text>
+    <text x="1130" y="213" text-anchor="middle" font-size="10.5" fill="#0284C7">⛅ Live Weather (mr-IN)</text>
+  </g>
+
+  <!-- Down arrows into pipeline -->
+  <line x1="640" y1="236" x2="640" y2="266" stroke="#4A443E" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- 4-STEP PIPELINE -->
+  <!-- Step 1 -->
+  <g filter="url(#cardShadow)">
+    <rect x="40" y="274" width="265" height="260" rx="16" fill="#FFFFFF" stroke="#E5DBD1" stroke-width="1.5"/>
+    <rect x="40" y="274" width="265" height="42" rx="16" fill="#FFF1E8"/>
+    <rect x="40" y="300" width="265" height="16" fill="#FFF1E8"/>
+    <text x="172" y="301" text-anchor="middle" font-size="13.5" font-weight="800" fill="#C2410C">1. MULTILINGUAL INPUT</text>
+
+    <text x="172" y="340" text-anchor="middle" font-size="13" font-weight="800" fill="#242424">Text &amp; Web Speech Voice</text>
+    <rect x="58" y="354" width="229" height="42" rx="8" fill="#FAF6F2"/>
+    <text x="172" y="372" text-anchor="middle" font-size="11" font-weight="600" fill="#242424">"kuch spicy veg under ₹300"</text>
+    <text x="172" y="388" text-anchor="middle" font-size="10.5" fill="#777777">Hinglish + Budget + Diet</text>
+
+    <rect x="58" y="406" width="229" height="42" rx="8" fill="#FAF6F2"/>
+    <text x="172" y="424" text-anchor="middle" font-size="11" font-weight="600" fill="#242424">"no pyaaz-lehsun, jain thali"</text>
+    <text x="172" y="440" text-anchor="middle" font-size="10.5" fill="#777777">Colloquial Jain mapping</text>
+
+    <rect x="58" y="458" width="229" height="58" rx="8" fill="#FAF6F2"/>
+    <text x="172" y="478" text-anchor="middle" font-size="11" font-weight="600" fill="#242424">"mala spicy veg biryani pahije"</text>
+    <text x="172" y="495" text-anchor="middle" font-size="11" font-weight="600" fill="#242424">"do plate kar do"</text>
+    <text x="172" y="510" text-anchor="middle" font-size="10.5" fill="#777777">Regional + Multi-turn edit</text>
+  </g>
+
+  <line x1="305" y1="404" x2="345" y2="404" stroke="#FF6B2C" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Step 2 -->
+  <g filter="url(#cardShadow)">
+    <rect x="353" y="274" width="265" height="260" rx="16" fill="#FFFFFF" stroke="#0EA5E9" stroke-width="1.8"/>
+    <rect x="353" y="274" width="265" height="42" rx="16" fill="#E0F2FE"/>
+    <rect x="353" y="300" width="265" height="16" fill="#E0F2FE"/>
+    <text x="485" y="301" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0369A1">2. INTENT &amp; LANG ENGINE</text>
+
+    <text x="485" y="340" text-anchor="middle" font-size="12.5" font-weight="800" fill="#242424">multilingualNlp + queryMatcher</text>
+
+    <rect x="371" y="354" width="229" height="48" rx="8" fill="#F0F9FF" stroke="#BAE6FD"/>
+    <text x="485" y="375" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0369A1">Script &amp; Vocabulary Detector</text>
+    <text x="485" y="393" text-anchor="middle" font-size="10.5" fill="#475569">EN · HI · MR · KN · TE · TA · Hinglish</text>
+
+    <rect x="371" y="412" width="229" height="48" rx="8" fill="#FAF6F2" stroke="#E8DCD1"/>
+    <text x="485" y="433" text-anchor="middle" font-size="11.5" font-weight="700" fill="#242424">Structured Parameter Map</text>
+    <text x="485" y="451" text-anchor="middle" font-size="10.5" fill="#6E645B">Indic digits · Allergens · Spice · Qty</text>
+
+    <rect x="371" y="470" width="229" height="48" rx="8" fill="#F0F9FF" stroke="#BAE6FD"/>
+    <text x="485" y="491" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0369A1">Live City Weather Context</text>
+    <text x="485" y="509" text-anchor="middle" font-size="10.5" fill="#475569">Injected into Genie + Top Bar pill</text>
+  </g>
+
+  <line x1="618" y1="404" x2="658" y2="404" stroke="#FF6B2C" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Step 3 -->
+  <g filter="url(#cardShadow)">
+    <rect x="666" y="274" width="265" height="260" rx="16" fill="#FFFFFF" stroke="#FF6B2C" stroke-width="2"/>
+    <rect x="666" y="274" width="265" height="42" rx="16" fill="#FFF1E8"/>
+    <rect x="666" y="300" width="265" height="16" fill="#FFF1E8"/>
+    <text x="798" y="301" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FF6B2C">3. ASK-VS-ACT AGENT</text>
+
+    <text x="798" y="340" text-anchor="middle" font-size="12.5" font-weight="800" fill="#242424">6-Stage Session State Machine</text>
+
+    <rect x="684" y="354" width="229" height="52" rx="8" fill="#FFF1E8" stroke="#FFD2B8"/>
+    <text x="798" y="376" text-anchor="middle" font-size="11" font-weight="800" fill="#C2410C">Browsing → Cart → Confirm</text>
+    <text x="798" y="395" text-anchor="middle" font-size="11" font-weight="800" fill="#C2410C">→ Payment → Placed → Tracking</text>
+
+    <rect x="684" y="416" width="229" height="48" rx="8" fill="#FAF6F2" stroke="#E8DCD1"/>
+    <text x="798" y="436" text-anchor="middle" font-size="11.5" font-weight="700" fill="#242424">Broad vs. Specific Policy</text>
+    <text x="798" y="454" text-anchor="middle" font-size="10.5" fill="#6E645B">Broad: ≤1 Q · Specific: Act immediately</text>
+
+    <rect x="684" y="474" width="229" height="44" rx="8" fill="#FAF6F2" stroke="#E8DCD1"/>
+    <text x="798" y="493" text-anchor="middle" font-size="11.5" font-weight="700" fill="#242424">Likes, Dislikes &amp; Usual Memory</text>
+    <text x="798" y="510" text-anchor="middle" font-size="10.5" fill="#6E645B">Never re-suggests rejected dishes</text>
+  </g>
+
+  <line x1="931" y1="404" x2="971" y2="404" stroke="#FF6B2C" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Step 4 -->
+  <g filter="url(#cardShadow)">
+    <rect x="979" y="274" width="261" height="260" rx="16" fill="#FFFFFF" stroke="#22A06B" stroke-width="2"/>
+    <rect x="979" y="274" width="261" height="42" rx="16" fill="#EAF8F1"/>
+    <rect x="979" y="300" width="261" height="16" fill="#EAF8F1"/>
+    <text x="1109" y="301" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1E7E53">4. DB-GROUNDED REPLY</text>
+
+    <text x="1109" y="340" text-anchor="middle" font-size="12.5" font-weight="800" fill="#242424">Zero Hallucinated Catalog Data</text>
+
+    <rect x="997" y="354" width="225" height="50" rx="8" fill="#EAF8F1" stroke="#B7E7CF"/>
+    <text x="1109" y="375" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1E7E53">Exact Catalog IDs</text>
+    <text x="1109" y="394" text-anchor="middle" font-size="10.5" fill="#2E6F51">R001–R120 &amp; D0001–D3000 via /mcp</text>
+
+    <rect x="997" y="414" width="225" height="50" rx="8" fill="#FAF6F2" stroke="#E8DCD1"/>
+    <text x="1109" y="435" text-anchor="middle" font-size="11.5" font-weight="700" fill="#242424">Numeric ₹ Prices Always</text>
+    <text x="1109" y="454" text-anchor="middle" font-size="10.5" fill="#6E645B">₹100 · ₹300 · ₹2,000 in all 7 languages</text>
+
+    <rect x="997" y="474" width="225" height="44" rx="8" fill="#242424"/>
+    <text x="1109" y="494" text-anchor="middle" font-size="11.5" font-weight="800" fill="#FFFFFF">Streaming SSE + Voice TTS</text>
+    <text x="1109" y="510" text-anchor="middle" font-size="10.5" fill="#FFD2B8">Visible MCP Trace · Live Cart Sync</text>
+  </g>
+
+  <!-- Footer Summary Pill -->
+  <rect x="40" y="574" width="1200" height="86" rx="16" fill="#FFF1E8" stroke="#FFD2B8" stroke-width="1.5"/>
+  <text x="640" y="605" text-anchor="middle" font-size="14" font-weight="800" fill="#C2410C">Independent Language Controls (Never Resets Cart, Session, or Order Context)</text>
+  <text x="640" y="632" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4A443E">UI Language (7 Modes)   ·   AI Reply Language (Auto or Locked)   ·   Voice STT/TTS (Instant Stop on Mic Off)</text>
+  <text x="640" y="651" text-anchor="middle" font-size="11.5" fill="#7D5A44">Verified across 46/46 Evals (0 violations) · 29/29 Unit &amp; Integration Tests · 15/15 Direct MCP Trap Drills</text>
+</svg>

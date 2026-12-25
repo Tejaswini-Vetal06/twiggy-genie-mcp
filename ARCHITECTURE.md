@@ -13,6 +13,13 @@
 
 Twiggy Genie unifies three components inside a clean TypeScript monorepo (`packages/shared`, `apps/server`, `apps/web`) serving **120 restaurants** and **3,000 dishes** across **Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune**:
 
+<p align="center">
+  <img src="docs/images/system-architecture.jpg" alt="Twiggy Genie End-to-End MCP Commerce Architecture" width="100%" />
+</p>
+
+<details>
+<summary><strong>📐 View Interactive Mermaid Source (System Topology)</strong></summary>
+
 ```mermaid
 flowchart LR
   subgraph Clients["MCP & Web Clients"]
@@ -55,6 +62,8 @@ flowchart LR
   REST --> Weather
 ```
 
+</details>
+
 ---
 
 ## 🔗 1. Zero Backdoor for the Genie Agent
@@ -75,6 +84,13 @@ On every turn, `TwiggyMcpClientSession` (`apps/server/src/agent/mcpClient.ts`) o
 System prompts are probabilistic and susceptible to indirect prompt injection (such as the 8 poisoned restaurant descriptions in `twiggy_genie_v1`), multi-turn context drift, or tool-argument mistakes. Twiggy Genie therefore enforces every safety invariant **deterministically in server code**, treating the LLM as an untrusted planner that proposes tool calls while the backend acts as the authoritative policy enforcement point.
 
 ### Secure Confirmation & Anti-Injection Sequence
+
+<p align="center">
+  <img src="docs/images/guardrails-confirmation-flow.svg" alt="Twiggy Genie Code-Level Guardrails & Confirmation Security Flow" width="100%" />
+</p>
+
+<details>
+<summary><strong>📐 View Interactive Mermaid Source (Confirmation Sequence)</strong></summary>
 
 ```mermaid
 sequenceDiagram
@@ -116,6 +132,8 @@ sequenceDiagram
     MCP-->>Agent: isError=true (order NEVER created)
   end
 ```
+
+</details>
 
 ### Defense-in-Depth Enforcement Matrix
 
@@ -168,6 +186,13 @@ stateDiagram-v2
 
 Twiggy Genie defaults to **English (`en`)** and supports **Hinglish** plus the regional state language of all 6 dataset cities across UI, AI conversation, and Web Speech STT/TTS:
 
+<p align="center">
+  <img src="docs/images/multilingual-6city-pipeline.svg" alt="Twiggy Genie 6-City Multilingual, Hinglish & Weather Pipeline" width="100%" />
+</p>
+
+<details>
+<summary><strong>📐 View Interactive Mermaid Source (Multilingual Pipeline)</strong></summary>
+
 ```mermaid
 flowchart TD
   In["User Message (Text or Web Speech STT)"]
@@ -182,6 +207,8 @@ flowchart TD
   Route -->|"General / Casual"| GenChat
   Route -->|"Food / Cart / Order"| Norm --> MCP --> Format
 ```
+
+</details>
 
 ### 6-City Localization Matrix
 
