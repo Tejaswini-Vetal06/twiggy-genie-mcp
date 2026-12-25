@@ -81,6 +81,7 @@ export function OrderTrackerCard({
           status={order.status}
           restaurantName={order.restaurantNames[0] ?? 'Kitchen'}
           remainingMinutes={order.remainingMinutes}
+          city={order.deliveryAddress}
           compact={!expanded}
         />
 

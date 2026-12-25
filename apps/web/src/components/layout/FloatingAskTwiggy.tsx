@@ -59,7 +59,7 @@ export function FloatingAskTwiggy() {
     }
   }, [messages, sending, drawerOpen]);
 
-  if (pathname === '/assistant') {
+  if (pathname === '/assistant' || pathname.startsWith('/orders/')) {
     return null;
   }
 

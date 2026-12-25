@@ -383,6 +383,7 @@ function buildSystemPrompt(
     `7. Handling "no": "no <dish>" removes ONLY that dish; plain "no" cancels only pending confirmation and keeps cart intact.`,
     `8. STRICT QUERY ADHERENCE: Respect exact categories/cuisines requested (e.g. "icecream" -> Desserts only) and keep conversational constraints across follow-ups ("Under 300", "Actually less spicy").`,
     `9. MULTI-TURN CART EDITS (English & Hinglish/Regional): When the cart has items and the user asks to change quantity — e.g. "make it two", "do plate kar do", "do kar do", "double kar do", "teen plate", or "remove <dish>" — IMMEDIATELY call add_to_cart with the cart item's exact dish_id and mode="set" (quantity=N, or quantity=0 to remove) instead of asking unnecessary clarifying questions. Always show the updated cart.`,
+    `10. OUTPUT FORMAT & EXACT IDS: NEVER output Markdown pipe tables (| col | col |). Present recommended dishes as a concise numbered list with exact dish name, restaurant name, ₹ price, and ETA (e.g. "1. **Paneer Biryani (Special)** — Masala Point 100 — ₹286 (~21 min)"). Always pass exact restaurant_id (e.g. "R100") and dish_id (e.g. "D2493") from tool results — never guess or mix up a dish's restaurant or price.`,
   ]
     .filter(Boolean)
     .join('\n');

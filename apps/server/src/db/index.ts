@@ -94,19 +94,54 @@ function createClientWrapper(client: PoolClient, schema: string): TwiggyDb {
   return txDb;
 }
 
+function isTransientPgError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: string; message?: string };
+  const code = String(e.code ?? '').toUpperCase();
+  const msg = String(e.message ?? '');
+  return (
+    code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
+    code === 'ECONNRESET' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EPIPE' ||
+    code === '57P01' ||
+    /Connection terminated unexpectedly|getaddrinfo ENOTFOUND|timeout expired/i.test(msg)
+  );
+}
+
+async function retryTransient<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts && isTransientPgError(err)) {
+        await new Promise((r) => setTimeout(r, 150 * attempt * attempt));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
+}
+
 function createPoolWrapper(pool: Pool, schema: string): TwiggyDb {
   const setPathPrefix = schema !== 'public' ? `SET search_path TO "${schema}", public` : null;
 
   async function withClient<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await pool.connect();
-    try {
-      if (setPathPrefix) {
-        await client.query(setPathPrefix);
+    return retryTransient(async () => {
+      const client = await pool.connect();
+      try {
+        if (setPathPrefix) {
+          await client.query(setPathPrefix);
+        }
+        return await fn(client);
+      } finally {
+        client.release();
       }
-      return await fn(client);
-    } finally {
-      client.release();
-    }
+    });
   }
 
   return {

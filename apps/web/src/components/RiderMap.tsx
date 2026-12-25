@@ -199,9 +199,9 @@ export function RiderMap({
           <g transform="translate(64, 214)">
             <circle r="14" fill="#111526" stroke="#FFFFFF" strokeWidth="2.5" />
             <circle r="5" fill="#EA580C" />
-            <rect x="-46" y="18" width="92" height="17" rx="6" fill="#111526" opacity="0.92" />
-            <text y="29.5" textAnchor="middle" fontSize="8" fontWeight="700" fill="#F8FAFC">
-              {restaurantName.slice(0, 15)}
+            <rect x="-42" y="18" width="118" height="18" rx="6" fill="#111526" opacity="0.94" />
+            <text x="17" y="30" textAnchor="middle" fontSize="8" fontWeight="700" fill="#F8FAFC">
+              {restaurantName.length > 20 ? `${restaurantName.slice(0, 19)}…` : restaurantName}
             </text>
           </g>
 

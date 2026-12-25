@@ -155,10 +155,11 @@ export function TopBar() {
         <Link
           to="/profile"
           title="Remote Streamable HTTP MCP Server connected at /mcp — click to manage MCP tokens"
-          className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#15803D] transition hover:bg-[#BBF7D0]/80 xl:inline-flex"
+          className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#15803D] transition hover:bg-[#BBF7D0]/80 md:inline-flex"
         >
           <Wifi className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
-          <span>MCP Server: Connected</span>
+          <span className="hidden lg:inline">MCP Server: Connected</span>
+          <span className="lg:hidden">MCP Live</span>
         </Link>
 
         {/* Global UI Language Switcher */}

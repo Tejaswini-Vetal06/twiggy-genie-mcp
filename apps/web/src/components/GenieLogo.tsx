@@ -1,4 +1,9 @@
+import { useId } from 'react';
+
 export function GenieLogo({ size = 36, className = '' }: { size?: number; className?: string }) {
+  const uid = useId().replace(/:/g, '');
+  const bgId = `tg-bg-${uid}`;
+  const steamId = `tg-steam-${uid}`;
   return (
     <svg
       width={size}
@@ -10,16 +15,16 @@ export function GenieLogo({ size = 36, className = '' }: { size?: number; classN
       aria-label="Twiggy Genie logo"
     >
       <defs>
-        <linearGradient id="tg-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FF6B2C" />
-          <stop offset="1" stopColor="#FF8E53" />
+        <linearGradient id={bgId} x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#EA580C" />
+          <stop offset="1" stopColor="#F97316" />
         </linearGradient>
-        <linearGradient id="tg-steam" x1="32" y1="10" x2="32" y2="28" gradientUnits="userSpaceOnUse">
+        <linearGradient id={steamId} x1="32" y1="10" x2="32" y2="28" gradientUnits="userSpaceOnUse">
           <stop stopColor="#FFFDFC" />
-          <stop offset="1" stopColor="#FFD2B8" />
+          <stop offset="1" stopColor="#FFEDD5" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="16" fill="url(#tg-bg)" />
+      <rect width="64" height="64" rx="16" fill={`url(#${bgId})`} />
 
       {/* Sparkle star rising from bowl-lamp */}
       <path
@@ -28,14 +33,14 @@ export function GenieLogo({ size = 36, className = '' }: { size?: number; classN
       />
       <path
         d="M23 26C21 23 22 19.5 24.5 18"
-        stroke="url(#tg-steam)"
+        stroke={`url(#${steamId})`}
         strokeWidth="2.4"
         strokeLinecap="round"
         opacity="0.92"
       />
       <path
         d="M41 26C43 23 42 19.5 39.5 18"
-        stroke="url(#tg-steam)"
+        stroke={`url(#${steamId})`}
         strokeWidth="2.4"
         strokeLinecap="round"
         opacity="0.92"

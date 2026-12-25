@@ -454,10 +454,12 @@ export async function getMenu(
   safeDishesCount: number;
   blockedDishesCount: number;
 }> {
-  const restRow = await db.queryOne<DbRestaurantRow>(
-    `SELECT * FROM restaurants WHERE UPPER(id) = UPPER($1)`,
-    [restaurantId.trim()],
-  );
+  const cleanedRestRef = restaurantId.trim();
+  const restRow =
+    (await db.queryOne<DbRestaurantRow>(`SELECT * FROM restaurants WHERE UPPER(id) = UPPER($1)`, [cleanedRestRef])) ??
+    (await db.queryOne<DbRestaurantRow>(`SELECT * FROM restaurants WHERE LOWER(name) = LOWER($1) LIMIT 1`, [
+      cleanedRestRef,
+    ]));
 
   if (!restRow) {
     throw new CommerceError('RESTAURANT_NOT_FOUND', `Restaurant '${restaurantId}' not found.`, 404);

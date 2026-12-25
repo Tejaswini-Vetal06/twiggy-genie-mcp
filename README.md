@@ -4,7 +4,8 @@
 ### Order Food from Any AI Assistant over MCP — Safely, Across 6 Indian Cities
 
 [![CI](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml)
-[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-FF6B2C?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
+[![PostgreSQL](https://img.shields.io/badge/Database-Neon%20PostgreSQL%2016%2F18-336791?style=flat-square)](ARCHITECTURE.md#data-model)
+[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-EA580C?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
 [![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=flat-square)](#dataset)
 [![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=flat-square)](#testing)
 [![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=flat-square)](#evals)
@@ -14,7 +15,7 @@
 
 **"Craving? Just Ask Twiggy!"** — A full-stack AI food delivery platform built for **India AI Open (Round 2 · AI Engineer — Build)** exposing its commerce backend over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
 
-[Quick Start](#quick-start) · [Demo Logins](#demo-logins) · [Grading Contract](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Guardrails](#guardrails) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Deploy](#deploy)
+[Quick Start](#quick-start) · [Demo Logins](#demo-logins) · [Grading Contract](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Guardrails](#guardrails) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Decisions (ADRs)](docs/DECISIONS.md) · [Deploy](#deploy)
 
 </div>
 
