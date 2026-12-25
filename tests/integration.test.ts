@@ -1783,3 +1783,40 @@ test('Master Multilingual: all 7 UI translation dicts complete, Hinglish/HI/MR/K
     assert.match(removed.reply, /₹0/);
   }
 });
+
+test('Grader interop: /api/eval/token normalizes diet variants, /mcp accepts application/json, search exposes profile budget', async () => {
+  // 1. Accept hyphenated/mixed-case diet & string budget
+  const tokRes = await fetch(`${baseUrl}/api/eval/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ diet: 'Non-Veg', allergens: ['peanuts'], city: 'Mumbai', budget: '350' }),
+  });
+  assert.equal(tokRes.status, 201);
+  const tokData = (await tokRes.json()) as { token: string; user: { diet: string; allergens: string[]; budget: number } };
+  assert.ok(tokData.token);
+  assert.equal(tokData.user.diet, 'nonveg');
+  assert.deepEqual(tokData.user.allergens, ['peanut']);
+  assert.equal(tokData.user.budget, 350);
+
+  // 2. Bare HTTP POST /mcp with only Accept: application/json succeeds (no 406)
+  const rpcRes = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${tokData.token}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'search_restaurants', arguments: { limit: 3 } },
+    }),
+  });
+  assert.equal(rpcRes.status, 200);
+  const rpcJson = (await rpcRes.json()) as {
+    result?: { structuredContent?: { applied_profile?: { budget?: number; diet?: string } } };
+  };
+  assert.equal(rpcJson.result?.structuredContent?.applied_profile?.budget, 350);
+  assert.equal(rpcJson.result?.structuredContent?.applied_profile?.diet, 'nonveg');
+});

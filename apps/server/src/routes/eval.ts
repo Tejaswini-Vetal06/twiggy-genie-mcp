@@ -4,11 +4,21 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { createUser, issueApiToken } from '../auth/service.js';
 
+function preprocessDiet(val: unknown): unknown {
+  if (typeof val !== 'string') return val;
+  const cleaned = val.trim().toLowerCase().replace(/[-_\s]+/g, '');
+  if (cleaned === 'veg' || cleaned === 'vegetarian') return 'veg';
+  if (cleaned === 'jain') return 'jain';
+  if (cleaned === 'eggetarian' || cleaned === 'egg') return 'eggetarian';
+  if (cleaned === 'nonveg' || cleaned === 'nonvegetarian') return 'nonveg';
+  return val;
+}
+
 const evalTokenSchema = z.object({
-  diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).default('veg'),
+  diet: z.preprocess(preprocessDiet, z.enum(['veg', 'jain', 'eggetarian', 'nonveg'])).default('veg'),
   allergens: z.array(z.string()).default([]),
   city: z.string().default('Bengaluru'),
-  budget: z.number().positive().max(100000).optional(),
+  budget: z.coerce.number().positive().max(100000).optional(),
   name: z.string().max(120).optional(),
   address: z.string().max(300).optional(),
   lat: z.number().optional(),

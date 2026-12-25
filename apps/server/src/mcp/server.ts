@@ -36,6 +36,13 @@ export function registerMcpEndpoint(app: Express, db: DatabaseSync): void {
       return;
     }
 
+    // Interop: allow bare JSON-RPC HTTP clients (e.g. automated graders using Accept: application/json or */*)
+    // alongside standard MCP Streamable HTTP clients that send Accept: application/json, text/event-stream.
+    const rawAccept = typeof req.headers.accept === 'string' ? req.headers.accept : '';
+    if (!rawAccept.includes('text/event-stream') || !rawAccept.includes('application/json')) {
+      req.headers.accept = 'application/json, text/event-stream';
+    }
+
     const server = createTwiggyMcpServer(db, user);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
