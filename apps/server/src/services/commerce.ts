@@ -28,6 +28,7 @@ import {
 } from '@twiggy/shared';
 import { config } from '../config.js';
 import { withTransaction, type TwiggyDb } from '../db/index.js';
+import { issuePostOrderRewardCoupon } from './rewards.js';
 
 export class CommerceError extends Error {
   constructor(
@@ -1165,6 +1166,13 @@ export async function placeOrder(
     const createdRow = await tx.queryOne<DbOrderRow>(`SELECT * FROM orders WHERE id = $1`, [orderId]);
     return mapOrderRow(createdRow!);
   });
+
+  // Automatically unlock a real post-order exciting offer coupon for the user (non-blocking)
+  try {
+    await issuePostOrderRewardCoupon(db, user, order.id);
+  } catch {
+    // Never block order placement if reward coupon issuance fails
+  }
 
   emitOrderUpdate(order);
   return order;

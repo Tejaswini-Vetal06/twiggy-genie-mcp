@@ -108,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         allergens: string[];
         budget: number;
         address?: string;
+        referralCode?: string;
       },
       remember = true,
     ) => {

@@ -1,29 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Clock,
+  Gift,
   Minus,
   Plus,
   ShieldCheck,
   Sparkles,
   Tag,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../api';
+import { GroupOrderModal } from '../components/GroupOrderModal';
 import { Badge, Button, Card, EmptyState, FoodImage, VegBadge } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useChat, useI18n } from '../context/ChatContext';
+import { useToast } from '../context/ToastContext';
+import type { UserCouponView } from '../types';
 import { formatInr } from '../utils/format';
 
 export function CartPage() {
-  const { cart, updateQty, removeItem, clearCart } = useCart();
+  const { user } = useAuth();
+  const { cart, updateQty, removeItem, clearCart, refreshCart } = useCart();
   const { setDrawerOpen } = useChat();
+  const { showToast } = useToast();
   const { t } = useI18n();
   const navigate = useNavigate();
 
   const [couponCode, setCouponCode] = useState('');
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
+  const [couponValid, setCouponValid] = useState(false);
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [availableCoupons, setAvailableCoupons] = useState<UserCouponView[]>([]);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+
+  useEffect(() => {
+    api
+      .rewards()
+      .then((res) => setAvailableCoupons(res.coupons.filter((c) => !c.isUsed && !c.isExpired)))
+      .catch(() => {});
+  }, []);
 
   if (!cart || cart.items.length === 0) {
     return (
@@ -54,17 +75,36 @@ export function CartPage() {
   const budgetPct = Math.min(100, Math.round((cart.total / Math.max(1, cart.userBudget)) * 100));
   const primaryRestaurantId = cart.items[0]?.restaurantId;
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = couponCode.trim().toUpperCase();
+  const applyCode = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    setCouponCode(code);
     if (!code) {
+      setCouponValid(false);
+      setDiscountAmount(0);
       setCouponMessage(t('cart.couponPlaceholder'));
       return;
     }
-    setCouponMessage(
-      `Code "${code}" could not be applied: server-side coupon validation is not configured in this API build, so authoritative menu totals are preserved.`,
-    );
+    setApplyingCoupon(true);
+    try {
+      const res = await api.validateCoupon(code, cart.subtotal, cart.deliveryFee);
+      setCouponValid(res.valid);
+      setDiscountAmount(res.valid ? res.discountAmount : 0);
+      setCouponMessage(res.message);
+    } catch (err) {
+      setCouponValid(false);
+      setDiscountAmount(0);
+      setCouponMessage(err instanceof Error ? err.message : 'Could not validate coupon');
+    } finally {
+      setApplyingCoupon(false);
+    }
   };
+
+  const handleApplyCoupon = (e: React.FormEvent) => {
+    e.preventDefault();
+    void applyCode(couponCode);
+  };
+
+  const payableTotal = Math.max(0, cart.total - discountAmount);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
@@ -76,7 +116,15 @@ export function CartPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<Users className="h-3.5 w-3.5 text-[#D96B1B]" />}
+            onClick={() => setGroupModalOpen(true)}
+          >
+            Group Order Link
+          </Button>
           {primaryRestaurantId && (
             <Button
               variant="secondary"
@@ -198,23 +246,53 @@ export function CartPage() {
 
         <div className="space-y-4 lg:col-span-5">
           <Card className="space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#2C1A10]">
-              <Tag className="h-3.5 w-3.5 text-[#D96B1B]" />
-              {t('cart.couponTitle')}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#2C1A10]">
+                <Tag className="h-3.5 w-3.5 text-[#D96B1B]" />
+                {t('cart.couponTitle')}
+              </div>
+              <Link
+                to="/rewards"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D96B1B] hover:underline"
+              >
+                <Gift className="h-3 w-3" />
+                Refer &amp; Earn ₹100
+              </Link>
             </div>
             <form onSubmit={handleApplyCoupon} className="flex gap-2">
               <input
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
                 placeholder={t('cart.couponPlaceholder')}
-                className="h-10 flex-1 rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3 text-xs font-semibold uppercase outline-none focus:border-[#D96B1B]"
+                className="h-10 flex-1 rounded-xl border border-[#DFC4A6] bg-[#FBF3E8] px-3 font-mono text-xs font-bold uppercase text-[#2C1A10] outline-none focus:border-[#D96B1B]"
               />
-              <Button type="submit" variant="secondary" size="sm" className="h-10 px-4">
+              <Button type="submit" variant="secondary" size="sm" loading={applyingCoupon} className="h-10 px-4">
                 {t('common.apply')}
               </Button>
             </form>
+            {availableCoupons.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {availableCoupons.slice(0, 4).map((cpn) => (
+                  <button
+                    key={cpn.id}
+                    type="button"
+                    onClick={() => void applyCode(cpn.code)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E8C298] bg-[#FCE7CF]/70 px-2.5 py-1 text-[10.5px] font-extrabold text-[#9A420A] transition hover:bg-[#D96B1B] hover:text-white"
+                  >
+                    <Tag className="h-2.5 w-2.5" />
+                    {cpn.code}
+                  </button>
+                ))}
+              </div>
+            )}
             {couponMessage && (
-              <p className="rounded-xl border border-[#FDE2AD] bg-[#FFF7E6] px-3 py-2 text-[11px] font-medium text-[#B45309]">
+              <p
+                className={`rounded-xl border px-3 py-2 text-[11px] font-semibold ${
+                  couponValid
+                    ? 'border-[#B6E2CA] bg-[#E4F5EC] text-[#17663E]'
+                    : 'border-[#F3CF94] bg-[#FEF0D6] text-[#9A500C]'
+                }`}
+              >
                 {couponMessage}
               </p>
             )}
@@ -270,11 +348,11 @@ export function CartPage() {
               </div>
               <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.discount')}</span>
-                <span className="font-mono font-semibold text-[#22A06B]">-₹0</span>
+                <span className="font-mono font-semibold text-[#1E7E4E]">-{formatInr(discountAmount)}</span>
               </div>
-              <div className="flex justify-between border-t border-[#F3E8E0] pt-3 text-base font-extrabold text-[#2C1A10]">
+              <div className="flex justify-between border-t border-[#E7D2B9] pt-3 text-base font-extrabold text-[#2C1A10]">
                 <span>{t('cart.totalAmount')}</span>
-                <span className="font-mono">{formatInr(cart.total)}</span>
+                <span className="font-mono">{formatInr(payableTotal)}</span>
               </div>
             </div>
 
@@ -301,6 +379,17 @@ export function CartPage() {
           </Card>
         </div>
       </div>
+
+      {groupModalOpen && (
+        <GroupOrderModal
+          user={user}
+          onLoadedToCart={() => {
+            void refreshCart();
+            showToast('Group order loaded into your cart!', 'success');
+          }}
+          onClose={() => setGroupModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

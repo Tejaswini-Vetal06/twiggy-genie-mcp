@@ -5,8 +5,10 @@ import type {
   GroupOrderView,
   MetaInfo,
   OrderPreview,
+  OrderUnlockedReward,
   OrderView,
   RestaurantItem,
+  RewardsSummaryView,
   SuggestionsResponse,
   ToolTraceEvent,
   UserProfile,
@@ -88,7 +90,12 @@ export const api = {
     allergens: string[];
     budget: number;
     address?: string;
-  }) => apiFetch<{ token: string; user: UserProfile }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) }),
+    referralCode?: string;
+  }) =>
+    apiFetch<{ token: string; user: UserProfile; referral?: { applied: boolean; referrerName?: string; couponCode?: string } }>(
+      '/api/auth/signup',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
   login: (email: string, password: string) =>
     apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', body: '{}' }),
@@ -197,6 +204,17 @@ export const api = {
     }),
   loadGroupToCart: (code: string) =>
     apiFetch<{ cart: CartSummary }>(`/api/group-orders/${encodeURIComponent(code)}/load-cart`, { method: 'POST' }),
+  rewards: () => apiFetch<RewardsSummaryView>('/api/rewards'),
+  orderReward: (orderId: string) =>
+    apiFetch<OrderUnlockedReward>(`/api/rewards/order/${encodeURIComponent(orderId)}`),
+  validateCoupon: (code: string, subtotal: number, deliveryFee = 0) =>
+    apiFetch<{ valid: boolean; code: string; discountAmount: number; title?: string; message: string }>(
+      '/api/rewards/validate-coupon',
+      {
+        method: 'POST',
+        body: JSON.stringify({ code, subtotal, delivery_fee: deliveryFee }),
+      },
+    ),
 };
 
 export interface ChatStreamCallbacks {

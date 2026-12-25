@@ -13,6 +13,7 @@ import {
   type DbUserRow,
 } from '../auth/service.js';
 import type { TwiggyDb } from '../db/index.js';
+import { applySignupReferral, ensureWelcomeCoupon } from '../services/rewards.js';
 
 const signupSchema = z.object({
   email: z.string().email(),
@@ -23,6 +24,8 @@ const signupSchema = z.object({
   diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).optional(),
   allergens: z.array(z.string()).optional(),
   budget: z.number().positive().max(100000).optional(),
+  referral_code: z.string().max(40).optional(),
+  referralCode: z.string().max(40).optional(),
 });
 
 const loginSchema = z.object({
@@ -39,6 +42,8 @@ const profilePatchSchema = z.object({
   diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).optional(),
   allergens: z.array(z.string()).optional(),
   budget: z.number().positive().max(100000).optional(),
+  referral_code: z.string().max(40).optional(),
+  referralCode: z.string().max(40).optional(),
 });
 
 export function createAuthRouter(db: TwiggyDb): Router {
@@ -61,8 +66,11 @@ export function createAuthRouter(db: TwiggyDb): Router {
     }
 
     const user = await createUser(db, parsed.data);
+    const refInput = parsed.data.referral_code ?? parsed.data.referralCode;
+    const referralResult = await applySignupReferral(db, user, refInput);
+    await ensureWelcomeCoupon(db, user);
     const { token } = await issueApiToken(db, user.id, 'web-session');
-    res.status(201).json({ token, user });
+    res.status(201).json({ token, user, referral: referralResult });
   });
 
   router.post('/login', async (req, res) => {

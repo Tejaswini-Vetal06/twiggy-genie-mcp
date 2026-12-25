@@ -23,6 +23,7 @@ const OrderTrackingPage = lazy(() =>
   import('../pages/OrderTrackingPage').then((m) => ({ default: m.OrderTrackingPage })),
 );
 const FavouritesPage = lazy(() => import('../pages/FavouritesPage').then((m) => ({ default: m.FavouritesPage })));
+const RewardsPage = lazy(() => import('../pages/RewardsPage').then((m) => ({ default: m.RewardsPage })));
 const ProfilePage = lazy(() => import('../pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SettingsSupportPage = lazy(() =>
   import('../pages/SettingsSupportPage').then((m) => ({ default: m.SettingsSupportPage })),
@@ -62,6 +63,7 @@ export function AppRouter() {
               <Route path="/orders" element={<OrdersHistoryPage />} />
               <Route path="/orders/:id" element={<OrderTrackingPage />} />
               <Route path="/favourites" element={<FavouritesPage />} />
+              <Route path="/rewards" element={<RewardsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsSupportPage />} />
             </Route>

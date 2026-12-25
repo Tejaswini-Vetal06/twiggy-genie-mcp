@@ -133,13 +133,25 @@ function createPoolWrapper(pool: Pool, schema: string): TwiggyDb {
   async function withClient<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
     return retryTransient(async () => {
       const client = await pool.connect();
+      let clientErr: Error | null = null;
+      const onError = (err: Error) => {
+        clientErr = err;
+      };
+      client.on('error', onError);
       try {
         if (setPathPrefix) {
           await client.query(setPathPrefix);
         }
         return await fn(client);
+      } catch (err) {
+        if (isTransientPgError(err)) {
+          clientErr = err instanceof Error ? err : new Error(String(err));
+        }
+        throw err;
       } finally {
-        client.release();
+        client.off('error', onError);
+        // Pass true/Error to destroy broken TCP sockets instead of returning them to the pool
+        client.release(clientErr ?? undefined);
       }
     });
   }
@@ -236,6 +248,9 @@ export async function getDb(options?: DbConnectOptions): Promise<TwiggyDb> {
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 15_000,
   });
+  migrationPool.on('error', (err) => {
+    console.warn('[twiggy-pg] Migration pool client error (auto-recovering):', err.message);
+  });
   try {
     if (schema !== 'public') {
       await migrationPool.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
@@ -252,6 +267,10 @@ export async function getDb(options?: DbConnectOptions): Promise<TwiggyDb> {
     max: isDefault ? 10 : 5,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 15_000,
+  });
+  // Prevent unhandled 'error' crashes when Neon serverless scale-to-zero closes idle sockets (ECONNRESET)
+  pool.on('error', (err) => {
+    console.warn('[twiggy-pg] Idle pool client error (auto-recovering):', err.message);
   });
 
   const db = createPoolWrapper(pool, schema);
@@ -415,6 +434,36 @@ export async function initSchema(db: TwiggyDb): Promise<void> {
     );
 
     CREATE INDEX IF NOT EXISTS idx_group_items_code ON group_order_items(group_code);
+
+    CREATE TABLE IF NOT EXISTS referrals (
+      id TEXT PRIMARY KEY,
+      referrer_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      referred_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      referral_code TEXT NOT NULL,
+      reward_amount INTEGER NOT NULL DEFAULT 100,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals(referrer_user_id);
+
+    CREATE TABLE IF NOT EXISTS user_coupons (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      discount_type TEXT NOT NULL CHECK (discount_type IN ('FLAT','PERCENT','FREE_DELIVERY')),
+      discount_value INTEGER NOT NULL,
+      max_discount INTEGER NOT NULL,
+      min_order INTEGER NOT NULL DEFAULT 150,
+      source TEXT NOT NULL,
+      source_order_id TEXT,
+      used_order_id TEXT,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_coupons_user ON user_coupons(user_id);
 
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'COD';
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'COD_PENDING';

@@ -1,5 +1,6 @@
 import {
   Compass,
+  Gift,
   Heart,
   LogOut,
   Package,
@@ -37,6 +38,7 @@ export function DesktopSidebar() {
     { to: '/cart', label: t('nav.cart'), icon: ShoppingCart, badge: cart?.itemCount || 0 },
     { to: '/orders', label: t('nav.orders'), icon: Package, badge: activeOrderCount },
     { to: '/favourites', label: t('nav.favourites'), icon: Heart, badge: favCount },
+    { to: '/rewards', label: 'Group & Rewards', icon: Gift },
     { to: '/profile', label: t('nav.profile'), icon: User },
     { to: '/settings', label: t('nav.settings'), icon: Settings },
   ];

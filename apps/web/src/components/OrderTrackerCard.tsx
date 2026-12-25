@@ -1,4 +1,5 @@
-import { Check, Clock, FastForward, Lock, MapPin, Navigation, X, XCircle } from 'lucide-react';
+import { Check, Clock, FastForward, Gift, Lock, MapPin, Navigation, X, XCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '../context/ChatContext';
 import { translateOrderStatus } from '../i18n';
 import type { OrderStatus, OrderView } from '../types';
@@ -164,6 +165,15 @@ export function OrderTrackerCard({
               <Navigation className="h-3.5 w-3.5" />
               Open Live Map Tracker
             </button>
+          )}
+          {!isCancelled && (
+            <Link
+              to="/rewards"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-3 py-1.5 text-[11px] font-extrabold text-[#9A420A] transition hover:bg-[#F7D7B5]"
+            >
+              <Gift className="h-3.5 w-3.5 text-[#D96B1B]" />
+              Claim Post-Order Offer &amp; Refer ₹100
+            </Link>
           )}
           {!isCancelled && !isDelivered && onAdvance && (
             <button

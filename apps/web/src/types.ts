@@ -243,6 +243,45 @@ export interface GroupOrderView {
   requiresHighValueReconfirmation: boolean;
 }
 
+export interface UserCouponView {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  discountType: 'FLAT' | 'PERCENT' | 'FREE_DELIVERY';
+  discountValue: number;
+  maxDiscount: number;
+  minOrder: number;
+  source: string;
+  sourceOrderId: string | null;
+  usedOrderId: string | null;
+  expiresAt: string;
+  createdAt: string;
+  isExpired: boolean;
+  isUsed: boolean;
+}
+
+export interface RewardsSummaryView {
+  referralCode: string;
+  referralUrl: string;
+  rewardPerReferralInr: number;
+  totalReferrals: number;
+  totalEarnedInr: number;
+  coupons: UserCouponView[];
+  recentReferrals: Array<{
+    referredName: string;
+    rewardAmount: number;
+    createdAt: string;
+  }>;
+}
+
+export interface OrderUnlockedReward {
+  coupon: UserCouponView | null;
+  referralCode: string;
+  referralUrl: string;
+  rewardPerReferralInr: number;
+}
+
 export interface MetaInfo {
   cities: Array<{ name: string; defaultAddress: string }>;
   cuisines: string[];

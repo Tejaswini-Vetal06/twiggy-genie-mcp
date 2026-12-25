@@ -30,6 +30,10 @@ export function SignupPage() {
   const [diet, setDiet] = useState<Diet>('veg');
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState(500);
+  const [referralCode, setReferralCode] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return (new URLSearchParams(window.location.search).get('ref') ?? '').trim().toUpperCase();
+  });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [error, setError] = useState('');
@@ -67,6 +71,7 @@ export function SignupPage() {
         diet,
         allergens,
         budget,
+        ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
       });
       if (mobile.trim()) {
         setPhone(mobile.trim());
@@ -176,6 +181,18 @@ export function SignupPage() {
               />
             </label>
           </div>
+
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">
+              Friend&apos;s Referral Code <span className="font-semibold text-[#1E7E4E]">(Optional — Both earn ₹100 OFF!)</span>
+            </span>
+            <input
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+              placeholder="e.g. TWG-AARA1234"
+              className="h-11 w-full rounded-xl border border-[#DFC4A6] bg-[#FBF3E8] px-3.5 font-mono text-sm font-bold uppercase text-[#2C1A10] outline-none focus:border-[#D96B1B] focus:bg-white"
+            />
+          </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

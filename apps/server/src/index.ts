@@ -14,6 +14,7 @@ import { createChatRouter } from './routes/chat.js';
 import { createCommerceRouter } from './routes/commerce.js';
 import { createEvalRouter } from './routes/eval.js';
 import { createGroupOrdersRouter } from './routes/groupOrders.js';
+import { createRewardsRouter } from './routes/rewards.js';
 import { createSuggestionsRouter } from './routes/suggestions.js';
 import { startOrderSimulator } from './services/commerce.js';
 
@@ -96,6 +97,7 @@ export async function createTwiggyApp(options?: {
   app.use('/api/eval', createEvalRouter(db));
   app.use('/api', createCommerceRouter(db));
   app.use('/api/group-orders', createGroupOrdersRouter(db));
+  app.use('/api/rewards', createRewardsRouter(db));
   app.use('/api/suggestions', createSuggestionsRouter(db));
   app.use('/api/chat', createChatRouter(db, () => `http://127.0.0.1:${actualPort}/mcp`));
 
@@ -122,6 +124,7 @@ export async function createTwiggyApp(options?: {
           '/checkout',
           '/orders',
           '/favourites',
+          '/rewards',
           '/profile',
           '/settings',
         ];

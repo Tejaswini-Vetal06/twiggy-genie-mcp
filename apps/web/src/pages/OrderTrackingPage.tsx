@@ -3,13 +3,17 @@ import {
   ArrowLeft,
   Check,
   Clock,
+  Copy,
   FastForward,
+  Gift,
   Lock,
   MapPin,
   Phone,
   Radio,
+  Share2,
   Sparkles,
   Star,
+  Tag,
   Terminal,
   XCircle,
 } from 'lucide-react';
@@ -21,7 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { useChat, useI18n } from '../context/ChatContext';
 import { useToast } from '../context/ToastContext';
 import { translateOrderStatus } from '../i18n';
-import type { OrderStatus, OrderView } from '../types';
+import type { OrderStatus, OrderUnlockedReward, OrderView } from '../types';
 import { formatInr } from '../utils/format';
 
 const TRACKING_STATUS_ORDER: OrderStatus[] = [
@@ -78,6 +82,16 @@ export function OrderTrackingPage() {
   const [sseState, setSseState] = useState<'connecting' | 'connected' | 'polling' | 'closed'>('connecting');
   const [syncingMcp, setSyncingMcp] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [orderReward, setOrderReward] = useState<OrderUnlockedReward | null>(null);
+  const [copiedReward, setCopiedReward] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    api
+      .orderReward(id)
+      .then(setOrderReward)
+      .catch(() => {});
+  }, [id]);
 
   useEffect(() => {
     if (!id) return;
@@ -568,6 +582,111 @@ export function OrderTrackingPage() {
           </Card>
         </div>
       </div>
+
+      {/* POST-ORDER EXCITING OFFER + REFER & EARN ₹100 CELEBRATION CARD */}
+      {!isCancelled && orderReward && (
+        <Card className="border-[#E8C298] bg-gradient-to-r from-[#FFFBF5] via-[#FCE7CF]/55 to-[#FEF0D6]/75">
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Unlocked Post-Order Offer */}
+            <div className="flex flex-col justify-between space-y-2.5 rounded-2xl border border-[#E8C298] bg-[#FFFBF5] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D96B1B]">
+                  <Gift className="h-4 w-4" />
+                  Post-Order Reward Unlocked!
+                </span>
+                <Badge tone="success">Active</Badge>
+              </div>
+              {orderReward.coupon ? (
+                <>
+                  <div>
+                    <div className="text-base font-extrabold text-[#2C1A10]">{orderReward.coupon.title}</div>
+                    <p className="mt-0.5 text-xs text-[#6F5442]">{orderReward.coupon.description}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#DFC4A6] bg-[#FBF3E8] px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-sm font-extrabold text-[#D96B1B]">
+                      <Tag className="h-3.5 w-3.5" />
+                      {orderReward.coupon.code}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(orderReward.coupon!.code);
+                        setCopiedReward('coupon');
+                        showToast(`Coupon ${orderReward.coupon!.code} copied!`, 'success');
+                        setTimeout(() => setCopiedReward(null), 1800);
+                      }}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#D96B1B] px-3 text-[11px] font-extrabold text-white transition hover:bg-[#B85612]"
+                    >
+                      {copiedReward === 'coupon' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedReward === 'coupon' ? 'Copied!' : 'Copy Coupon'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-[#6F5442]">
+                  Check Group &amp; Rewards to view all your active post-order coupons!
+                </p>
+              )}
+            </div>
+
+            {/* Refer & Earn ₹100 Box */}
+            <div className="flex flex-col justify-between space-y-2.5 rounded-2xl border border-[#E8C298] bg-[#FFFBF5] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2C1A10]">
+                  <Sparkles className="h-4 w-4 text-[#D96B1B]" />
+                  Refer a Friend &amp; Earn {formatInr(orderReward.rewardPerReferralInr)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/rewards')}
+                  className="text-[11px] font-bold text-[#D96B1B] hover:underline"
+                >
+                  All Offers →
+                </button>
+              </div>
+              <p className="text-xs text-[#6F5442]">
+                Share your invite link — when a friend signs up with{' '}
+                <span className="font-mono font-extrabold text-[#2C1A10]">{orderReward.referralCode}</span>, BOTH of you earn a flat{' '}
+                <strong className="text-[#17663E]">₹100 OFF coupon</strong>!
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url =
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/signup?ref=${encodeURIComponent(orderReward.referralCode)}`
+                        : orderReward.referralUrl;
+                    void navigator.clipboard.writeText(url);
+                    setCopiedReward('ref');
+                    showToast('Referral invite link copied!', 'success');
+                    setTimeout(() => setCopiedReward(null), 1800);
+                  }}
+                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2C1A10] px-3 text-xs font-extrabold text-[#FFFBF5] transition hover:bg-[#4A3222]"
+                >
+                  {copiedReward === 'ref' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedReward === 'ref' ? 'Link Copied!' : 'Copy Invite Link'}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Just ordered from Twiggy Genie AI! Join with my referral code ${orderReward.referralCode} so we BOTH get ₹100 OFF: ${
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/signup?ref=${encodeURIComponent(orderReward.referralCode)}`
+                        : orderReward.referralUrl
+                    }`,
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#B6E2CA] bg-[#E4F5EC] px-3.5 text-xs font-extrabold text-[#17663E] transition hover:bg-[#D2EEDF]"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
