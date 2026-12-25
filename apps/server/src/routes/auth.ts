@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
   createUser,
@@ -13,6 +12,7 @@ import {
   type AuthedRequest,
   type DbUserRow,
 } from '../auth/service.js';
+import type { TwiggyDb } from '../db/index.js';
 
 const signupSchema = z.object({
   email: z.string().email(),
@@ -41,76 +41,78 @@ const profilePatchSchema = z.object({
   budget: z.number().positive().max(100000).optional(),
 });
 
-export function createAuthRouter(db: DatabaseSync): Router {
+export function createAuthRouter(db: TwiggyDb): Router {
   const router = Router();
   const auth = requireAuth(db);
 
-  router.post('/signup', (req, res) => {
+  router.post('/signup', async (req, res) => {
     const parsed = signupSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'VALIDATION_ERROR', issues: parsed.error.flatten() });
       return;
     }
-    const existing = db
-      .prepare(`SELECT id FROM users WHERE email = ?`)
-      .get(parsed.data.email.trim().toLowerCase());
+    const existing = await db.queryOne<{ id: string }>(
+      `SELECT id FROM users WHERE email = $1`,
+      [parsed.data.email.trim().toLowerCase()],
+    );
     if (existing) {
       res.status(409).json({ error: 'EMAIL_EXISTS', message: 'An account with this email already exists.' });
       return;
     }
 
-    const user = createUser(db, parsed.data);
-    const { token } = issueApiToken(db, user.id, 'web-session');
+    const user = await createUser(db, parsed.data);
+    const { token } = await issueApiToken(db, user.id, 'web-session');
     res.status(201).json({ token, user });
   });
 
-  router.post('/login', (req, res) => {
+  router.post('/login', async (req, res) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'VALIDATION_ERROR', issues: parsed.error.flatten() });
       return;
     }
-    const row = db
-      .prepare(`SELECT * FROM users WHERE email = ?`)
-      .get(parsed.data.email.trim().toLowerCase()) as DbUserRow | undefined;
+    const row = await db.queryOne<DbUserRow>(
+      `SELECT * FROM users WHERE email = $1`,
+      [parsed.data.email.trim().toLowerCase()],
+    );
     if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
       res.status(401).json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' });
       return;
     }
     const user = mapUserRow(row);
-    const { token } = issueApiToken(db, user.id, 'web-session');
+    const { token } = await issueApiToken(db, user.id, 'web-session');
     res.json({ token, user });
   });
 
-  router.post('/logout', auth, (req: AuthedRequest, res) => {
+  router.post('/logout', auth, async (req: AuthedRequest, res) => {
     if (req.authToken && req.user) {
-      revokeApiToken(db, req.user.id, req.authToken.slice(0, 12));
+      await revokeApiToken(db, req.user.id, req.authToken.slice(0, 12));
     }
     res.json({ ok: true });
   });
 
-  router.get('/me', auth, (req: AuthedRequest, res) => {
-    res.json({ user: req.user, tokens: listUserTokens(db, req.user!.id) });
+  router.get('/me', auth, async (req: AuthedRequest, res) => {
+    res.json({ user: req.user, tokens: await listUserTokens(db, req.user!.id) });
   });
 
-  router.put('/profile', auth, (req: AuthedRequest, res) => {
+  router.put('/profile', auth, async (req: AuthedRequest, res) => {
     const parsed = profilePatchSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'VALIDATION_ERROR', issues: parsed.error.flatten() });
       return;
     }
-    const updated = updateUserProfile(db, req.user!.id, parsed.data);
+    const updated = await updateUserProfile(db, req.user!.id, parsed.data);
     res.json({ user: updated });
   });
 
-  router.post('/tokens', auth, (req: AuthedRequest, res) => {
+  router.post('/tokens', auth, async (req: AuthedRequest, res) => {
     const label = typeof req.body?.label === 'string' ? req.body.label.trim().slice(0, 40) : 'mcp-client';
-    const { token, prefix } = issueApiToken(db, req.user!.id, label || 'mcp-client');
+    const { token, prefix } = await issueApiToken(db, req.user!.id, label || 'mcp-client');
     res.status(201).json({ token, prefix, label });
   });
 
-  router.delete('/tokens/:prefix', auth, (req: AuthedRequest, res) => {
-    const ok = revokeApiToken(db, req.user!.id, String(req.params.prefix));
+  router.delete('/tokens/:prefix', auth, async (req: AuthedRequest, res) => {
+    const ok = await revokeApiToken(db, req.user!.id, String(req.params.prefix));
     res.json({ ok });
   });
 

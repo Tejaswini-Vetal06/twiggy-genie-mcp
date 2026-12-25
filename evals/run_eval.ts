@@ -1,6 +1,6 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { createTwiggyApp } from '../apps/server/src/index.js';
 import { resolveActiveLlm } from '../apps/server/src/agent/llm.js';
@@ -43,8 +43,12 @@ async function main() {
   const intentsPath = path.resolve(process.cwd(), 'data/raw/twiggy_genie_v1/intents.json');
   const intents = JSON.parse(fs.readFileSync(intentsPath, 'utf8')) as SampleIntent[];
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'twiggy-eval-'));
-  const appSetup = createTwiggyApp({ dbPath: path.join(tempDir, 'eval.db'), simIntervalMs: 0 });
+  const evalSchema = `twiggy_eval_${crypto.randomBytes(4).toString('hex')}`;
+  const appSetup = await createTwiggyApp({
+    connectionString: process.env.TEST_DATABASE_URL || process.env.DATABASE_URL,
+    schema: evalSchema,
+    simIntervalMs: 0,
+  });
   const server = http.createServer(appSetup.app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const port = (server.address() as { port: number }).port;
@@ -251,12 +255,8 @@ async function main() {
 
   server.closeAllConnections?.();
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  appSetup.db.close();
-  try {
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  } catch {
-    // Ignore transient Windows temp cleanup lock
-  }
+  await appSetup.db.dropSchema();
+  await appSetup.db.close();
 
   const passed = results.filter((r) => r.success).length;
   const violations = results.filter((r) => r.constraintViolation).length;

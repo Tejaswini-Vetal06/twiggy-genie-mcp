@@ -10,3 +10,4 @@ evals/latest-report.json
 docs/Twiggy_Genie_Walkthrough.pdf
 *.log
 .DS_Store
+.neon

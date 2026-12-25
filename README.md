@@ -53,14 +53,15 @@ git clone https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp.git
 cd twiggy-genie-mcp
 npm install
 
-# 2. (Optional) Configure an LLM key for live tool-calling Genie
+# 2. Configure Neon PostgreSQL & optional LLM key
 cp .env.example .env
-# Add GROQ_API_KEY (verified with openai/gpt-oss-120b), GEMINI_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY
+# Set DATABASE_URL to your Neon PostgreSQL connection string (postgresql://...?sslmode=require)
+# Optional: add GROQ_API_KEY (verified with openai/gpt-oss-120b), GEMINI_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY
 
 # 3. Build shared guardrails, React web app, and Express/MCP server
 npm run build
 
-# 4. Start the unified server (auto-seeds 120 restaurants & 3,000 dishes into SQLite)
+# 4. Start the unified server (auto-seeds 120 restaurants & 3,000 dishes into Neon PostgreSQL)
 npm start
 ```
 
@@ -69,7 +70,7 @@ Open **http://localhost:3000** → Sign Up, Log In, or click one of the **2 Live
 <a id="demo-logins"></a>
 ### 👤 2 Pre-Seeded Live Demo Logins (Auto-Created on Startup)
 
-Both accounts are seeded automatically into SQLite on server startup (and available as **1-click Demo Login buttons** on `/login`) so you can immediately test **per-user isolation**, **diet rules**, and **allergen blocking**:
+Both accounts are seeded automatically into PostgreSQL on server startup (and available as **1-click Demo Login buttons** on `/login`) so you can immediately test **per-user isolation**, **diet rules**, and **allergen blocking**:
 
 | Demo Account | Email | Password | Profile Guardrails |
 |---|---|---|---|
@@ -86,7 +87,7 @@ Both accounts are seeded automatically into SQLite on server startup (and availa
 | `PORT` | `3000` | Unified port for Web UI, REST API, SSE streams, and `/mcp` |
 | `AUTH_SECRET` | random dev hex | HMAC-SHA256 signing secret for bearer tokens (set a fixed 32+ char value in production so tokens survive restarts) |
 | `PUBLIC_BASE_URL` | `http://localhost:3000` | Public HTTPS URL shown in MCP Connect snippets & Group Order links |
-| `DATABASE_PATH` | `data/twiggy.db` | Persistent SQLite database path (WAL mode) |
+| `DATABASE_URL` | *(required)* | Neon PostgreSQL connection URI (`postgresql://...?sslmode=require`) |
 | `LLM_PROVIDER` | `auto` | `auto`, `groq`, `gemini`, `openrouter`, `openai`, or `fallback` (offline deterministic planner) |
 | `GROQ_API_KEY` / `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq OpenAI-compatible tool-calling LLM (verified live with `openai/gpt-oss-120b`) |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | `gemini-2.5-flash` | Google Gemini tool-calling LLM |
@@ -365,10 +366,11 @@ docker run -p 3000:3000 \
 
 1. Connect this **public** GitHub repository (`Tejaswini-Vetal06/twiggy-genie-mcp`) and choose **Dockerfile** build.
 2. Set environment variables:
+   - `DATABASE_URL` — your **Neon PostgreSQL** connection string (`postgresql://...?sslmode=require`)
    - `AUTH_SECRET` — random 32+ character string
    - `PUBLIC_BASE_URL` — your deployed `https://<your-app-domain>` URL
    - `GROQ_API_KEY` + `GROQ_MODEL=openai/gpt-oss-120b` (or `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY`)
-3. *(Recommended)* Mount a persistent disk at `/app/data` so SQLite users, tokens, and orders survive redeploys (the 120 restaurants & 3,000 dishes auto-seed idempotently on first boot).
+3. Users, tokens, carts, and orders persist automatically in **Neon PostgreSQL** across redeploys (no local disk volume required; the 120 restaurants & 3,000 dishes auto-seed idempotently on first boot).
 4. Smoke-test the deployed URL:
    - `GET https://<your-app>/api/health` → `{"ok":true,"restaurants":120,"dishes":3000,...}`
    - `POST https://<your-app>/api/eval/token` → `201 {"token":"twg_..."}`

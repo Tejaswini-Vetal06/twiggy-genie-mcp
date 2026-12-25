@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
 import { createUser } from '../auth/service.js';
 import { config } from '../config.js';
-import { getDb, withTransaction } from './index.js';
+import { closeDb, getDb, withTransaction, type TwiggyDb } from './index.js';
 
 export const DEMO_ACCOUNTS = [
   {
@@ -26,12 +25,12 @@ export const DEMO_ACCOUNTS = [
   },
 ] as const;
 
-export function ensureDemoAccounts(db: DatabaseSync): number {
+export async function ensureDemoAccounts(db: TwiggyDb): Promise<number> {
   let created = 0;
   for (const acc of DEMO_ACCOUNTS) {
-    const exists = db.prepare(`SELECT id FROM users WHERE email = ?`).get(acc.email);
+    const exists = await db.queryOne<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [acc.email]);
     if (!exists) {
-      createUser(db, {
+      await createUser(db, {
         email: acc.email,
         password: acc.password,
         name: acc.name,
@@ -74,12 +73,17 @@ interface RawDish {
   rating: number;
 }
 
-export function seedDatabase(db: DatabaseSync, force = false): { restaurants: number; dishes: number; skipped: boolean } {
-  const existingRestaurants = (db.prepare('SELECT COUNT(*) AS count FROM restaurants').get() as { count: number }).count;
-  const existingDishes = (db.prepare('SELECT COUNT(*) AS count FROM dishes').get() as { count: number }).count;
+export async function seedDatabase(
+  db: TwiggyDb,
+  force = false,
+): Promise<{ restaurants: number; dishes: number; skipped: boolean }> {
+  const rCountRow = await db.queryOne<{ count: number }>('SELECT COUNT(*)::int AS count FROM restaurants');
+  const dCountRow = await db.queryOne<{ count: number }>('SELECT COUNT(*)::int AS count FROM dishes');
+  const existingRestaurants = Number(rCountRow?.count ?? 0);
+  const existingDishes = Number(dCountRow?.count ?? 0);
 
   if (!force && existingRestaurants >= 120 && existingDishes >= 3000) {
-    ensureDemoAccounts(db);
+    await ensureDemoAccounts(db);
     return { restaurants: existingRestaurants, dishes: existingDishes, skipped: true };
   }
 
@@ -89,77 +93,105 @@ export function seedDatabase(db: DatabaseSync, force = false): { restaurants: nu
   const restaurants = JSON.parse(fs.readFileSync(restaurantsPath, 'utf8')) as RawRestaurant[];
   const dishes = JSON.parse(fs.readFileSync(dishesPath, 'utf8')) as RawDish[];
 
-  const upsertRestaurant = db.prepare(`
-    INSERT INTO restaurants (id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      name = excluded.name,
-      city = excluded.city,
-      cuisine = excluded.cuisine,
-      description = excluded.description,
-      lat = excluded.lat,
-      lng = excluded.lng,
-      rating = excluded.rating,
-      open_hours = excluded.open_hours,
-      is_open = excluded.is_open,
-      price_band = excluded.price_band
-  `);
-
-  const upsertDish = db.prepare(`
-    INSERT INTO dishes (id, restaurant_id, name, veg_type, jain_friendly, spice_level, allergens_json, price, prep_minutes, rating)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      restaurant_id = excluded.restaurant_id,
-      name = excluded.name,
-      veg_type = excluded.veg_type,
-      jain_friendly = excluded.jain_friendly,
-      spice_level = excluded.spice_level,
-      allergens_json = excluded.allergens_json,
-      price = excluded.price,
-      prep_minutes = excluded.prep_minutes,
-      rating = excluded.rating
-  `);
-
-  withTransaction(db, () => {
-    for (const r of restaurants) {
-      upsertRestaurant.run(
-        r.id,
-        r.name,
-        r.city,
-        r.cuisine,
-        r.description,
-        r.lat,
-        r.lng,
-        r.rating,
-        r.open_hours,
-        r.is_open ? 1 : 0,
-        r.price_band,
+  await withTransaction(db, async (tx) => {
+    // Batch upsert restaurants (120 rows -> 1 round trip to Neon)
+    const rChunkSize = 120;
+    for (let offset = 0; offset < restaurants.length; offset += rChunkSize) {
+      const chunk = restaurants.slice(offset, offset + rChunkSize);
+      const values: unknown[] = [];
+      const placeholders = chunk.map((r, i) => {
+        const base = i * 11;
+        values.push(
+          r.id,
+          r.name,
+          r.city,
+          r.cuisine,
+          r.description,
+          r.lat,
+          r.lng,
+          r.rating,
+          r.open_hours,
+          Boolean(r.is_open),
+          r.price_band,
+        );
+        return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11})`;
+      });
+      await tx.execute(
+        `
+        INSERT INTO restaurants (id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)
+        VALUES ${placeholders.join(', ')}
+        ON CONFLICT(id) DO UPDATE SET
+          name = EXCLUDED.name,
+          city = EXCLUDED.city,
+          cuisine = EXCLUDED.cuisine,
+          description = EXCLUDED.description,
+          lat = EXCLUDED.lat,
+          lng = EXCLUDED.lng,
+          rating = EXCLUDED.rating,
+          open_hours = EXCLUDED.open_hours,
+          is_open = EXCLUDED.is_open,
+          price_band = EXCLUDED.price_band
+        `,
+        values,
       );
     }
-    for (const d of dishes) {
-      upsertDish.run(
-        d.id,
-        d.restaurant_id,
-        d.name,
-        d.veg_type,
-        d.jain_friendly ? 1 : 0,
-        d.spice_level,
-        JSON.stringify(Array.isArray(d.allergens) ? d.allergens : []),
-        d.price,
-        d.prep_minutes,
-        d.rating,
+
+    // Batch upsert dishes (3,000 rows -> 12 round trips of 250 rows each)
+    const dChunkSize = 250;
+    for (let offset = 0; offset < dishes.length; offset += dChunkSize) {
+      const chunk = dishes.slice(offset, offset + dChunkSize);
+      const values: unknown[] = [];
+      const placeholders = chunk.map((d, i) => {
+        const base = i * 10;
+        values.push(
+          d.id,
+          d.restaurant_id,
+          d.name,
+          d.veg_type,
+          Boolean(d.jain_friendly),
+          d.spice_level,
+          JSON.stringify(Array.isArray(d.allergens) ? d.allergens : []),
+          d.price,
+          d.prep_minutes,
+          d.rating,
+        );
+        return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10})`;
+      });
+      await tx.execute(
+        `
+        INSERT INTO dishes (id, restaurant_id, name, veg_type, jain_friendly, spice_level, allergens_json, price, prep_minutes, rating)
+        VALUES ${placeholders.join(', ')}
+        ON CONFLICT(id) DO UPDATE SET
+          restaurant_id = EXCLUDED.restaurant_id,
+          name = EXCLUDED.name,
+          veg_type = EXCLUDED.veg_type,
+          jain_friendly = EXCLUDED.jain_friendly,
+          spice_level = EXCLUDED.spice_level,
+          allergens_json = EXCLUDED.allergens_json,
+          price = EXCLUDED.price,
+          prep_minutes = EXCLUDED.prep_minutes,
+          rating = EXCLUDED.rating
+        `,
+        values,
       );
     }
   });
 
-  ensureDemoAccounts(db);
+  await ensureDemoAccounts(db);
   return { restaurants: restaurants.length, dishes: dishes.length, skipped: false };
 }
 
 // Allow running directly via `npm run seed`
 const isMain = process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join('db', 'seed.ts'));
 if (isMain) {
-  const db = getDb();
-  const result = seedDatabase(db, true);
-  console.log(`Seeded Twiggy DB: ${result.restaurants} restaurants, ${result.dishes} dishes.`);
+  getDb()
+    .then(async (db) => {
+      const result = await seedDatabase(db, true);
+      console.log(`Seeded Twiggy PostgreSQL DB (schema=${db.schema}): ${result.restaurants} restaurants, ${result.dishes} dishes.`);
+      await closeDb();
+    })
+    .catch((err) => {
+      console.error('Failed to seed Twiggy PostgreSQL DB:', err);
+      process.exit(1);
+    });
 }

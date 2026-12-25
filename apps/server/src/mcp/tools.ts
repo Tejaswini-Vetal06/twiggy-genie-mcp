@@ -1,7 +1,7 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { type UserProfile } from '@twiggy/shared';
+import type { TwiggyDb } from '../db/index.js';
 import {
   CommerceError,
   addToCart,
@@ -138,7 +138,7 @@ function errResult(err: unknown) {
   };
 }
 
-export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpServer {
+export function createTwiggyMcpServer(db: TwiggyDb, user: UserProfile): McpServer {
   const server = new McpServer({
     name: 'twiggy-genie',
     version: '1.0.0',
@@ -220,7 +220,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
-        const result = searchRestaurants(db, user, {
+        const result = await searchRestaurants(db, user, {
           query: args.query,
           city: args.city,
           cuisine: args.cuisine,
@@ -343,7 +343,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
-        const menu = getMenu(db, user, args.restaurant_id, {
+        const menu = await getMenu(db, user, args.restaurant_id, {
           query: args.query,
           safeOnly: args.safe_only,
           maxPrice: args.max_price,
@@ -430,9 +430,10 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     async (args) => {
       try {
         if (args.restaurant_id) {
-          const dishRow = db
-            .prepare(`SELECT restaurant_id FROM dishes WHERE id = ?`)
-            .get(args.dish_id.trim().toUpperCase()) as { restaurant_id: string } | undefined;
+          const dishRow = await db.queryOne<{ restaurant_id: string }>(
+            `SELECT restaurant_id FROM dishes WHERE id = $1`,
+            [args.dish_id.trim().toUpperCase()],
+          );
           if (dishRow && dishRow.restaurant_id.toUpperCase() !== args.restaurant_id.trim().toUpperCase()) {
             throw new CommerceError(
               'RESTAURANT_DISH_MISMATCH',
@@ -441,7 +442,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
             );
           }
         }
-        const cart = addToCart(db, user, args.dish_id, args.quantity, {
+        const cart = await addToCart(db, user, args.dish_id, args.quantity, {
           mode: args.mode ?? 'add',
           notes: args.special_instructions ?? args.notes,
           allowMixedRestaurants: args.allow_mixed_restaurants,
@@ -473,7 +474,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async () => {
       try {
-        const cart = getCart(db, user);
+        const cart = await getCart(db, user);
         return okResult(
           cart.itemCount === 0
             ? 'Cart is currently empty.'
@@ -508,7 +509,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
-        const preview = previewOrder(db, user, {
+        const preview = await previewOrder(db, user, {
           deliveryAddress: args.delivery_address,
           userExplicitlyChangedAddress: false,
         });
@@ -552,7 +553,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
-        const order = placeOrder(db, user, {
+        const order = await placeOrder(db, user, {
           confirmationId: args.confirmation_id,
           highValueConfirmed: args.high_value_confirmed,
           deliveryAddress: args.delivery_address,
@@ -586,7 +587,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
-        const order = trackOrder(db, user, args.order_id);
+        const order = await trackOrder(db, user, args.order_id);
         return okResult(
           `Order ${order.id} is ${order.status}${order.remainingMinutes > 0 ? ` (~${order.remainingMinutes} min remaining)` : ''}.`,
           { order },
@@ -616,7 +617,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
-        const order = cancelOrder(db, user, args.order_id, args.reason);
+        const order = await cancelOrder(db, user, args.order_id, args.reason);
         return okResult(`Order ${order.id} has been CANCELLED.`, { order });
       } catch (err) {
         return errResult(err);

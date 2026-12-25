@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import crypto from 'node:crypto';
+import http from 'node:http';
 import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createTwiggyApp } from '../apps/server/src/index.js';
+import type { TwiggyDb } from '../apps/server/src/db/index.js';
 import { advanceOrderStatus } from '../apps/server/src/services/commerce.js';
-import http from 'node:http';
-import type { DatabaseSync } from 'node:sqlite';
 
 let server: http.Server;
 let baseUrl: string;
-let db: DatabaseSync;
-let tempDir: string;
+let db: TwiggyDb;
+
+const testConnectionString = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
 
 async function mintToken(profile: Record<string, unknown>): Promise<{ token: string; user: { id: string } }> {
   const res = await fetch(`${baseUrl}/api/eval/token`, {
@@ -51,8 +50,12 @@ function parseToolPayload(res: { content?: unknown[]; isError?: boolean }): { is
 }
 
 before(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'twiggy-test-'));
-  const appSetup = createTwiggyApp({ dbPath: path.join(tempDir, 'test.db'), simIntervalMs: 0 });
+  const testSchema = `twiggy_test_${crypto.randomBytes(4).toString('hex')}`;
+  const appSetup = await createTwiggyApp({
+    connectionString: testConnectionString,
+    schema: testSchema,
+    simIntervalMs: 0,
+  });
   db = appSetup.db;
   server = http.createServer(appSetup.app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -64,12 +67,8 @@ before(async () => {
 after(async () => {
   server.closeAllConnections?.();
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  db.close();
-  try {
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  } catch {
-    // Ignore transient Windows temp lock
-  }
+  await db.dropSchema();
+  await db.close();
 });
 
 test('MCP endpoint rejects unauthenticated requests with 401', async () => {
@@ -213,14 +212,14 @@ test('High-value (>₹2,000) order requires explicit second confirmation & per-u
     assert.equal(crossTrack.data.error_code, 'FORBIDDEN');
 
     // Advance lifecycle to OUT_FOR_DELIVERY -> cancel must be rejected
-    advanceOrderStatus(db, orderId); // ACCEPTED
-    advanceOrderStatus(db, orderId); // PREPARING
-    advanceOrderStatus(db, orderId); // OUT_FOR_DELIVERY
+    await advanceOrderStatus(db, orderId); // ACCEPTED
+    await advanceOrderStatus(db, orderId); // PREPARING
+    await advanceOrderStatus(db, orderId); // OUT_FOR_DELIVERY
     const cancelLate = parseToolPayload((await mcpA.client.callTool({ name: 'cancel_order', arguments: { order_id: orderId } })) as never);
     assert.equal(cancelLate.isError, true);
     assert.equal(cancelLate.data.error_code, 'ORDER_NOT_CANCELLABLE');
 
-    advanceOrderStatus(db, orderId); // DELIVERED
+    await advanceOrderStatus(db, orderId); // DELIVERED
     const tracked = parseToolPayload((await mcpA.client.callTool({ name: 'track_order', arguments: { order_id: orderId } })) as never);
     assert.equal((tracked.data.order as { status: string }).status, 'DELIVERED');
   } finally {
@@ -1545,10 +1544,10 @@ test('Task 6: MCP client end-to-end 8-tool lifecycle, budget warning & expired c
     assert.ok(prevObj.warnings.some((w) => /exceeds your default budget/i.test(w)));
 
     // Backdate confirmation_id to test CONFIRMATION_EXPIRED guardrail explicitly
-    db.prepare(`UPDATE order_confirmations SET expires_at = ? WHERE confirmation_id = ?`).run(
+    await db.execute(`UPDATE order_confirmations SET expires_at = $1 WHERE confirmation_id = $2`, [
       '2020-01-01T00:00:00.000Z',
       prevObj.confirmationId,
-    );
+    ]);
     const expRes = parseToolPayload(
       (await mcpA.client.callTool({
         name: 'place_order',
@@ -1594,11 +1593,14 @@ test('Task 6: MCP client end-to-end 8-tool lifecycle, budget warning & expired c
 });
 
 test('Task 7: database persists users, tokens, carts, and orders across server restarts', async () => {
-  const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'twiggy-persist-'));
-  const persistDbPath = path.join(persistDir, 'app', 'data', 'twiggy.db');
+  const persistSchema = `twiggy_persist_${crypto.randomBytes(4).toString('hex')}`;
 
   // Instance 1: create user, place order, and add a new item to cart
-  const app1 = createTwiggyApp({ dbPath: persistDbPath, simIntervalMs: 0 });
+  const app1 = await createTwiggyApp({
+    connectionString: testConnectionString,
+    schema: persistSchema,
+    simIntervalMs: 0,
+  });
   const srv1 = http.createServer(app1.app);
   let token = '';
   let orderId = '';
@@ -1652,11 +1654,15 @@ test('Task 7: database persists users, tokens, carts, and orders across server r
   } finally {
     srv1.closeAllConnections?.();
     await new Promise<void>((resolve) => srv1.close(() => resolve()));
-    app1.db.close();
+    await app1.db.close();
   }
 
-  // Instance 2: boot fresh app against the SAME SQLite file (simulating container restart with /app/data volume)
-  const app2 = createTwiggyApp({ dbPath: persistDbPath, simIntervalMs: 0 });
+  // Instance 2: boot fresh app against the SAME PostgreSQL schema (simulating container restart against Neon Postgres)
+  const app2 = await createTwiggyApp({
+    connectionString: testConnectionString,
+    schema: persistSchema,
+    simIntervalMs: 0,
+  });
   const srv2 = http.createServer(app2.app);
   try {
     await new Promise<void>((resolve) => srv2.listen(0, '127.0.0.1', () => resolve()));
@@ -1676,12 +1682,8 @@ test('Task 7: database persists users, tokens, carts, and orders across server r
   } finally {
     srv2.closeAllConnections?.();
     await new Promise<void>((resolve) => srv2.close(() => resolve()));
-    app2.db.close();
-    try {
-      fs.rmSync(persistDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-    } catch {
-      // Ignore transient Windows temp cleanup lock
-    }
+    await app2.db.dropSchema();
+    await app2.db.close();
   }
 });
 

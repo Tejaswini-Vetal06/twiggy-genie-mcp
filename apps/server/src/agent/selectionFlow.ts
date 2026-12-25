@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { TwiggyDb } from '../db/index.js';
 import {
   HIGH_VALUE_THRESHOLD_INR,
   computeEta,
@@ -235,33 +235,25 @@ export function matchReplyToSavedList(rawMessage: string, options: SavedDishOpti
   return { kind: 'confirm', option: best.option, score: best.score };
 }
 
-export function getSameRestaurantSuggestions(
-  db: DatabaseSync,
+export async function getSameRestaurantSuggestions(
+  db: TwiggyDb,
   user: UserProfile,
   cart: CartSummary,
   limit = 5,
   exclude?: { dishIds?: string[]; dishNames?: string[] },
-): SavedDishOption[] {
+): Promise<SavedDishOption[]> {
   if (cart.items.length === 0) return [];
   const restId = cart.items[cart.items.length - 1].restaurantId;
   const inCartIds = new Set(cart.items.map((i) => i.dishId));
   const excludedIds = new Set((exclude?.dishIds ?? []).map((id) => id.toUpperCase()));
   const excludedNames = new Set((exclude?.dishNames ?? []).map((n) => stripSizeSuffix(n).toLowerCase()));
 
-  const rows = db
-    .prepare(`
-      SELECT d.*, r.name AS r_name, r.lat AS r_lat, r.lng AS r_lng, r.is_open AS r_open
-      FROM dishes d
-      JOIN restaurants r ON r.id = d.restaurant_id
-      WHERE d.restaurant_id = ? AND r.is_open = 1
-      ORDER BY d.rating DESC, d.price ASC
-    `)
-    .all(restId) as unknown as Array<{
+  const rows = await db.query<{
     id: string;
     restaurant_id: string;
     name: string;
     veg_type: VegType;
-    jain_friendly: number;
+    jain_friendly: boolean;
     spice_level: number;
     allergens_json: string;
     price: number;
@@ -270,8 +262,15 @@ export function getSameRestaurantSuggestions(
     r_name: string;
     r_lat: number;
     r_lng: number;
-    r_open: number;
-  }>;
+    r_open: boolean;
+  }>(
+    `SELECT d.*, r.name AS r_name, r.lat AS r_lat, r.lng AS r_lng, r.is_open AS r_open
+     FROM dishes d
+     JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE d.restaurant_id = $1 AND r.is_open = TRUE
+     ORDER BY d.rating DESC, d.price ASC`,
+    [restId],
+  );
 
   const suggestions: SavedDishOption[] = [];
   const seenNames = new Set<string>();
@@ -281,12 +280,12 @@ export function getSameRestaurantSuggestions(
     if (seenNames.has(baseName) || excludedNames.has(baseName)) continue;
     const allergens = normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]);
     const safety = evaluateDishSafety(
-      { name: row.name, vegType: row.veg_type, jainFriendly: row.jain_friendly === 1, allergens },
+      { name: row.name, vegType: row.veg_type, jainFriendly: Boolean(row.jain_friendly), allergens },
       user,
     );
     if (!safety.safe) continue;
-    const dist = haversineDistanceKm(user.lat, user.lng, row.r_lat, row.r_lng);
-    const { etaMinutes } = computeEta(row.prep_minutes, dist);
+    const dist = haversineDistanceKm(user.lat, user.lng, Number(row.r_lat), Number(row.r_lng));
+    const { etaMinutes } = computeEta(Number(row.prep_minutes), dist);
     seenNames.add(baseName);
     suggestions.push({
       index: suggestions.length + 1,
@@ -294,9 +293,9 @@ export function getSameRestaurantSuggestions(
       dishName: row.name,
       restaurantId: row.restaurant_id,
       restaurantName: row.r_name,
-      price: row.price,
+      price: Number(row.price),
       etaMinutes,
-      spiceLevel: row.spice_level,
+      spiceLevel: Number(row.spice_level),
     });
     if (suggestions.length >= limit) break;
   }

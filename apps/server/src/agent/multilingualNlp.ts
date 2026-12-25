@@ -1,5 +1,5 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { getDietLabel, type UserProfile } from '@twiggy/shared';
+import type { TwiggyDb } from '../db/index.js';
 
 export type SupportedLang = 'en' | 'hi' | 'mr' | 'kn' | 'te' | 'ur' | 'ta' | 'bn' | 'hinglish';
 
@@ -256,50 +256,47 @@ const CULINARY_INGREDIENTS_GUIDE: Array<{
   },
 ];
 
-function lookupDishFactsInDb(
-  db: DatabaseSync,
+async function lookupDishFactsInDb(
+  db: TwiggyDb,
   dishHint: string,
   user: UserProfile,
-): { name: string; price: number; spiceLevel: number; allergens: string[]; vegType: string; jainFriendly: boolean; restaurantName: string } | null {
+): Promise<{ name: string; price: number; spiceLevel: number; allergens: string[]; vegType: string; jainFriendly: boolean; restaurantName: string } | null> {
   const token = dishHint.trim().toLowerCase().split(/\s+/).filter((t) => t.length >= 3)[0];
   if (!token) return null;
-  const row = db
-    .prepare(
-      `SELECT d.name, d.price, d.spice_level, d.allergens_json, d.veg_type, d.jain_friendly, r.name AS r_name
-       FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
-       WHERE LOWER(d.name) LIKE ? AND LOWER(r.city) = LOWER(?) AND r.is_open = 1
-       ORDER BY d.rating DESC LIMIT 1`,
-    )
-    .get(`%${token}%`, user.city) as
-    | {
-        name: string;
-        price: number;
-        spice_level: number;
-        allergens_json: string;
-        veg_type: string;
-        jain_friendly: number;
-        r_name: string;
-      }
-    | undefined;
+  const row = await db.queryOne<{
+    name: string;
+    price: number;
+    spice_level: number;
+    allergens_json: string;
+    veg_type: string;
+    jain_friendly: boolean;
+    r_name: string;
+  }>(
+    `SELECT d.name, d.price, d.spice_level, d.allergens_json, d.veg_type, d.jain_friendly, r.name AS r_name
+     FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE LOWER(d.name) LIKE $1 AND LOWER(r.city) = LOWER($2) AND r.is_open = TRUE
+     ORDER BY d.rating DESC LIMIT 1`,
+    [`%${token}%`, user.city],
+  );
   if (!row) return null;
   return {
     name: row.name,
-    price: row.price,
-    spiceLevel: row.spice_level,
+    price: Number(row.price),
+    spiceLevel: Number(row.spice_level),
     allergens: JSON.parse(row.allergens_json || '[]') as string[],
     vegType: row.veg_type,
-    jainFriendly: row.jain_friendly === 1,
+    jainFriendly: Boolean(row.jain_friendly),
     restaurantName: row.r_name,
   };
 }
 
-export function classifyAndRespondConversational(
+export async function classifyAndRespondConversational(
   rawMessage: string,
   info: DetectedLanguageInfo,
   user: UserProfile,
   memory: ActiveSearchMemory | undefined,
-  db: DatabaseSync,
-): ConversationalResult | null {
+  db: TwiggyDb,
+): Promise<ConversationalResult | null> {
   const text = rawMessage.trim();
   const lower = text.toLowerCase();
 
@@ -433,8 +430,8 @@ export function classifyAndRespondConversational(
       CULINARY_INGREDIENTS_GUIDE.find((g) => g.re.test(text)) ??
       CULINARY_INGREDIENTS_GUIDE.find((g) => g.re.test(contextDish));
     const dbFact =
-      lookupDishFactsInDb(db, text, user) ??
-      (memory?.lastDishReferenced ? lookupDishFactsInDb(db, memory.lastDishReferenced, user) : null);
+      (await lookupDishFactsInDb(db, text, user)) ??
+      (memory?.lastDishReferenced ? await lookupDishFactsInDb(db, memory.lastDishReferenced, user) : null);
 
     const dishTitle = dbFact?.name ?? matchGuide?.dishTitle ?? (memory?.lastDishReferenced || 'that dish');
     const ingDesc = matchGuide?.ingredients ?? 'fresh regional spices, aromatics, herbs, and pantry staples';

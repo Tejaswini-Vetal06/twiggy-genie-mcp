@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import {
   generateOpaqueId,
   normalizeAllergens,
@@ -10,6 +9,7 @@ import {
   type UserProfile,
 } from '@twiggy/shared';
 import { config } from '../config.js';
+import type { TwiggyDb } from '../db/index.js';
 
 export interface DbUserRow {
   id: string;
@@ -23,7 +23,7 @@ export interface DbUserRow {
   diet: Diet;
   allergens_json: string;
   budget: number;
-  is_eval: number;
+  is_eval: boolean;
   created_at: string;
 }
 
@@ -34,12 +34,12 @@ export function mapUserRow(row: DbUserRow): UserProfile {
     name: row.name,
     address: row.address,
     city: row.city,
-    lat: row.lat,
-    lng: row.lng,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
     diet: normalizeDiet(row.diet),
     allergens: normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]),
-    budget: row.budget,
-    isEval: row.is_eval === 1,
+    budget: Number(row.budget),
+    isEval: Boolean(row.is_eval),
     createdAt: row.created_at,
   };
 }
@@ -63,31 +63,38 @@ export function hashToken(token: string): string {
   return crypto.createHmac('sha256', config.authSecret).update(token).digest('hex');
 }
 
-export function issueApiToken(db: DatabaseSync, userId: string, label = 'session'): { token: string; prefix: string } {
+export async function issueApiToken(
+  db: TwiggyDb,
+  userId: string,
+  label = 'session',
+): Promise<{ token: string; prefix: string }> {
   const token = `twg_${crypto.randomBytes(24).toString('base64url')}`;
   const prefix = token.slice(0, 12);
   const tokenHash = hashToken(token);
-  db.prepare(`
-    INSERT INTO api_tokens (token_hash, token_prefix, user_id, label, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(tokenHash, prefix, userId, label, new Date().toISOString());
+  await db.execute(
+    `INSERT INTO api_tokens (token_hash, token_prefix, user_id, label, created_at)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [tokenHash, prefix, userId, label, new Date().toISOString()],
+  );
   return { token, prefix };
 }
 
-export function revokeApiToken(db: DatabaseSync, userId: string, prefix: string): boolean {
-  const info = db
-    .prepare(`UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND token_prefix = ? AND revoked_at IS NULL`)
-    .run(new Date().toISOString(), userId, prefix);
-  return info.changes > 0;
+export async function revokeApiToken(db: TwiggyDb, userId: string, prefix: string): Promise<boolean> {
+  const info = await db.execute(
+    `UPDATE api_tokens SET revoked_at = $1 WHERE user_id = $2 AND token_prefix = $3 AND revoked_at IS NULL`,
+    [new Date().toISOString(), userId, prefix],
+  );
+  return info.rowCount > 0;
 }
 
-export function listUserTokens(
-  db: DatabaseSync,
+export async function listUserTokens(
+  db: TwiggyDb,
   userId: string,
-): Array<{ prefix: string; label: string; createdAt: string; revokedAt: string | null }> {
-  const rows = db
-    .prepare(`SELECT token_prefix, label, created_at, revoked_at FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`)
-    .all(userId) as Array<{ token_prefix: string; label: string; created_at: string; revoked_at: string | null }>;
+): Promise<Array<{ prefix: string; label: string; createdAt: string; revokedAt: string | null }>> {
+  const rows = await db.query<{ token_prefix: string; label: string; created_at: string; revoked_at: string | null }>(
+    `SELECT token_prefix, label, created_at, revoked_at FROM api_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
+    [userId],
+  );
   return rows.map((r) => ({
     prefix: r.token_prefix,
     label: r.label,
@@ -96,27 +103,26 @@ export function listUserTokens(
   }));
 }
 
-export function resolveUserFromToken(db: DatabaseSync, token: string | undefined | null): UserProfile | null {
+export async function resolveUserFromToken(db: TwiggyDb, token: string | undefined | null): Promise<UserProfile | null> {
   if (!token || typeof token !== 'string' || token.trim().length < 10) return null;
   const tokenHash = hashToken(token.trim());
-  const row = db
-    .prepare(`
-      SELECT u.*
-      FROM api_tokens t
-      JOIN users u ON u.id = t.user_id
-      WHERE t.token_hash = ? AND t.revoked_at IS NULL
-    `)
-    .get(tokenHash) as DbUserRow | undefined;
+  const row = await db.queryOne<DbUserRow>(
+    `SELECT u.*
+     FROM api_tokens t
+     JOIN users u ON u.id = t.user_id
+     WHERE t.token_hash = $1 AND t.revoked_at IS NULL`,
+    [tokenHash],
+  );
   return row ? mapUserRow(row) : null;
 }
 
-export function getUserById(db: DatabaseSync, userId: string): UserProfile | null {
-  const row = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId) as DbUserRow | undefined;
+export async function getUserById(db: TwiggyDb, userId: string): Promise<UserProfile | null> {
+  const row = await db.queryOne<DbUserRow>(`SELECT * FROM users WHERE id = $1`, [userId]);
   return row ? mapUserRow(row) : null;
 }
 
-export function createUser(
-  db: DatabaseSync,
+export async function createUser(
+  db: TwiggyDb,
   input: {
     email: string;
     password: string;
@@ -130,7 +136,7 @@ export function createUser(
     budget?: number;
     isEval?: boolean;
   },
-): UserProfile {
+): Promise<UserProfile> {
   const cityInfo = resolveCity(input.city);
   const id = generateOpaqueId('usr', 8);
   const now = new Date().toISOString();
@@ -141,30 +147,33 @@ export function createUser(
   const lat = typeof input.lat === 'number' && Number.isFinite(input.lat) ? input.lat : cityInfo.lat;
   const lng = typeof input.lng === 'number' && Number.isFinite(input.lng) ? input.lng : cityInfo.lng;
 
-  db.prepare(`
-    INSERT INTO users (id, email, password_hash, name, address, city, lat, lng, diet, allergens_json, budget, is_eval, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    input.email.trim().toLowerCase(),
-    hashPassword(input.password),
-    input.name.trim().slice(0, 120) || 'Twiggy Diner',
-    address,
-    cityInfo.name,
-    lat,
-    lng,
-    diet,
-    JSON.stringify(allergens),
-    budget,
-    input.isEval ? 1 : 0,
-    now,
+  await db.execute(
+    `INSERT INTO users (id, email, password_hash, name, address, city, lat, lng, diet, allergens_json, budget, is_eval, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [
+      id,
+      input.email.trim().toLowerCase(),
+      hashPassword(input.password),
+      input.name.trim().slice(0, 120) || 'Twiggy Diner',
+      address,
+      cityInfo.name,
+      lat,
+      lng,
+      diet,
+      JSON.stringify(allergens),
+      budget,
+      Boolean(input.isEval),
+      now,
+    ],
   );
 
-  return getUserById(db, id)!;
+  const created = await getUserById(db, id);
+  if (!created) throw new Error('Failed to load created user');
+  return created;
 }
 
-export function updateUserProfile(
-  db: DatabaseSync,
+export async function updateUserProfile(
+  db: TwiggyDb,
   userId: string,
   patch: {
     name?: string;
@@ -176,8 +185,8 @@ export function updateUserProfile(
     allergens?: string[];
     budget?: number;
   },
-): UserProfile {
-  const current = getUserById(db, userId);
+): Promise<UserProfile> {
+  const current = await getUserById(db, userId);
   if (!current) throw new Error('User not found');
 
   const nextCityInfo = patch.city ? resolveCity(patch.city) : resolveCity(current.city);
@@ -206,13 +215,16 @@ export function updateUserProfile(
     patch.budget !== undefined ? Math.max(50, Math.min(100000, Math.round(Number(patch.budget)))) : current.budget;
   const nextName = patch.name?.trim().slice(0, 120) || current.name;
 
-  db.prepare(`
-    UPDATE users
-    SET name = ?, address = ?, city = ?, lat = ?, lng = ?, diet = ?, allergens_json = ?, budget = ?
-    WHERE id = ?
-  `).run(nextName, nextAddress, nextCity, nextLat, nextLng, nextDiet, JSON.stringify(nextAllergens), nextBudget, userId);
+  await db.execute(
+    `UPDATE users
+     SET name = $1, address = $2, city = $3, lat = $4, lng = $5, diet = $6, allergens_json = $7, budget = $8
+     WHERE id = $9`,
+    [nextName, nextAddress, nextCity, nextLat, nextLng, nextDiet, JSON.stringify(nextAllergens), nextBudget, userId],
+  );
 
-  return getUserById(db, userId)!;
+  const updated = await getUserById(db, userId);
+  if (!updated) throw new Error('User not found after update');
+  return updated;
 }
 
 export function extractBearerToken(req: Request): string | null {
@@ -233,19 +245,23 @@ export interface AuthedRequest extends Request {
   authToken?: string;
 }
 
-export function requireAuth(db: DatabaseSync) {
-  return (req: AuthedRequest, res: Response, next: NextFunction): void => {
-    const token = extractBearerToken(req);
-    const user = resolveUserFromToken(db, token);
-    if (!user || !token) {
-      res.status(401).json({
-        error: 'UNAUTHORIZED',
-        message: 'Valid bearer token required. Log in or call POST /api/eval/token to get a token.',
-      });
-      return;
+export function requireAuth(db: TwiggyDb) {
+  return async (req: AuthedRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const token = extractBearerToken(req);
+      const user = await resolveUserFromToken(db, token);
+      if (!user || !token) {
+        res.status(401).json({
+          error: 'UNAUTHORIZED',
+          message: 'Valid bearer token required. Log in or call POST /api/eval/token to get a token.',
+        });
+        return;
+      }
+      req.user = user;
+      req.authToken = token;
+      next();
+    } catch (err) {
+      next(err);
     }
-    req.user = user;
-    req.authToken = token;
-    next();
   };
 }

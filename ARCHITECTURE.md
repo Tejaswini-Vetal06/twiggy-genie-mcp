@@ -39,7 +39,7 @@ flowchart LR
     Shared["@twiggy/shared<br/>Guardrails & Sanitizer"]
   end
 
-  DB[("SQLite WAL<br/>120 Restaurants · 3,000 Dishes")]
+  DB[("Neon PostgreSQL<br/>120 Restaurants · 3,000 Dishes")]
   Weather["Open-Meteo API<br/>(Live 6-City Weather)"]
   LLM["Groq / Gemini / OpenRouter / OpenAI<br/>(+ deterministic fallback)"]
 
@@ -102,7 +102,7 @@ sequenceDiagram
   participant Agent as Genie / External MCP Client
   participant MCP as POST /mcp (Bearer Auth)
   participant Guard as @twiggy/shared Guardrails
-  participant DB as SQLite (WAL, BEGIN IMMEDIATE)
+  participant DB as Neon PostgreSQL (BEGIN + FOR UPDATE)
 
   User->>Agent: "Order spicy veg under ₹300, no peanuts"
   Agent->>MCP: search_restaurants(query, max_price=300)
@@ -205,7 +205,7 @@ flowchart TD
   Route{"General Chat<br/>vs.<br/>Food Intent?"}
   GenChat["Natural Multilingual Reply<br/>(Greetings, Q&A, Nutrition, Jokes,<br/>Weather-aware advice)"]
   Norm["2. Structured Normalizer (queryMatcher.ts)<br/>• Indic digits (०-९, ೦-೯, ౦-౯, ௦-௯)<br/>• Diet/allergen phrases ('no pyaaz-lehsun'->jain, 'peanuts nahi'->peanut)<br/>• Quantity & spice ('do plate kar do'->2, 'kam teekha'->mild)"]
-  MCP["3. Real MCP Tool Execution (/mcp)<br/>Grounded strictly in SQLite R001-R120 / D0001-D3000"]
+  MCP["3. Real MCP Tool Execution (/mcp)<br/>Grounded strictly in PostgreSQL R001-R120 / D0001-D3000"]
   Format["4. Localized Response Formatter (multilingualReplies.ts)<br/>• Replies in user's detected/selected language<br/>• Preserves exact dish/restaurant names & numeric ₹ prices<br/>• Never changes UI language unless user selects it"]
 
   In --> Detect --> Route
@@ -235,7 +235,7 @@ flowchart TD
 <a id="data-model"></a>
 ## 🗄️ 5. Data Model & Persistence
 
-SQLite (`node:sqlite`, WAL mode, `apps/server/src/db/index.ts`) provides zero-setup local/container persistence with strict foreign keys and atomic transactions:
+PostgreSQL (Neon serverless via `pg` `Pool`, `apps/server/src/db/index.ts`) provides managed cloud persistence with strict foreign keys, `FOR UPDATE` row-level locking on confirmation redemption, and isolated per-run schemas for automated tests:
 
 ```mermaid
 erDiagram

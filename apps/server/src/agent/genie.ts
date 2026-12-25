@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { TwiggyDb } from '../db/index.js';
 import {
   CONFIRMATION_AFFIRMATIVE_RE,
   HIGH_VALUE_AFFIRMATIVE_RE,
@@ -268,17 +268,20 @@ export interface GenieTurnResult {
   };
 }
 
-function loadSession(db: DatabaseSync, userId: string, sessionId?: string): {
+async function loadSession(
+  db: TwiggyDb,
+  userId: string,
+  sessionId?: string,
+): Promise<{
   id: string;
   messages: StoredChatMessage[];
   state: ChatSessionState;
-} {
+}> {
   const id = sessionId?.trim() || generateOpaqueId('chat', 6);
-  const row = db
-    .prepare(`SELECT id, user_id, messages_json, state_json FROM chat_sessions WHERE id = ?`)
-    .get(id) as
-    | { id: string; user_id: string; messages_json: string; state_json: string }
-    | undefined;
+  const row = await db.queryOne<{ id: string; user_id: string; messages_json: string; state_json: string }>(
+    `SELECT id, user_id, messages_json, state_json FROM chat_sessions WHERE id = $1`,
+    [id],
+  );
 
   if (row && row.user_id !== userId) {
     // Never leak another user's session
@@ -294,26 +297,27 @@ function loadSession(db: DatabaseSync, userId: string, sessionId?: string): {
   };
 }
 
-function saveSession(
-  db: DatabaseSync,
+async function saveSession(
+  db: TwiggyDb,
   userId: string,
   id: string,
   messages: StoredChatMessage[],
   state: ChatSessionState,
-): void {
+): Promise<void> {
   const trimmed = messages.slice(-40);
-  db.prepare(`
-    INSERT INTO chat_sessions (id, user_id, messages_json, state_json, updated_at)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      messages_json = excluded.messages_json,
-      state_json = excluded.state_json,
-      updated_at = excluded.updated_at
-  `).run(id, userId, JSON.stringify(trimmed), JSON.stringify(state), new Date().toISOString());
+  await db.execute(
+    `INSERT INTO chat_sessions (id, user_id, messages_json, state_json, updated_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT(id) DO UPDATE SET
+       messages_json = EXCLUDED.messages_json,
+       state_json = EXCLUDED.state_json,
+       updated_at = EXCLUDED.updated_at`,
+    [id, userId, JSON.stringify(trimmed), JSON.stringify(state), new Date().toISOString()],
+  );
 }
 
-export function getChatHistory(db: DatabaseSync, userId: string, sessionId: string): StoredChatMessage[] {
-  return loadSession(db, userId, sessionId).messages;
+export async function getChatHistory(db: TwiggyDb, userId: string, sessionId: string): Promise<StoredChatMessage[]> {
+  return (await loadSession(db, userId, sessionId)).messages;
 }
 
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -537,7 +541,7 @@ async function runDeterministicPlanner(
   user: UserProfile,
   userMessage: string,
   state: ChatSessionState,
-  db: DatabaseSync,
+  db: TwiggyDb,
   emit: (event: GenieStreamEvent) => void,
   language = 'en',
   aiLanguage = 'auto',
@@ -609,7 +613,7 @@ async function runDeterministicPlanner(
     state.lastDishId = option.dishId;
     state.lastDishName = option.dishName;
     recordLike(state, option.dishName);
-    const updatedCart = (addRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
+    const updatedCart = (addRes.data.cart as CartSummary | undefined) ?? (await getCart(db, user));
 
     return {
       reply: formatLocalizedAddedReply(detectedInfo, option.dishName, option.price, quantity, updatedCart),
@@ -667,7 +671,7 @@ async function runDeterministicPlanner(
   const lower = userMessage.trim().toLowerCase();
   const normInput = normalizeUserText(userMessage);
   const parsedRaw = parseFoodIntent(userMessage, user.diet);
-  const conversationalPre = classifyAndRespondConversational(userMessage, detectedInfo, user, state.activeQuery ?? undefined, db);
+  const conversationalPre = await classifyAndRespondConversational(userMessage, detectedInfo, user, state.activeQuery ?? undefined, db);
   if (conversationalPre && !state.pendingPreview && state.stage !== 'payment' && !state.awaitingAnythingElse) {
     if (conversationalPre.referencedDish) {
       state.activeQuery = { ...(state.activeQuery ?? {}), lastDishReferenced: conversationalPre.referencedDish };
@@ -711,12 +715,12 @@ async function runDeterministicPlanner(
     }
     if (isAddMoreReply(lower)) {
       state.awaitingAnythingElse = false;
-      const cartNow = getCart(db, user);
+      const cartNow = await getCart(db, user);
       if (cartNow.items.length > 0) {
         const restId = cartNow.items[cartNow.items.length - 1].restaurantId;
         const restName = cartNow.items[cartNow.items.length - 1].restaurantName;
         await call('get_menu', { restaurant_id: restId, safe_only: true, sort_by: 'rating' });
-        const more = getSameRestaurantSuggestions(db, user, cartNow, 5, {
+        const more = await getSameRestaurantSuggestions(db, user, cartNow, 5, {
           dishIds: state.dislikedDishIds,
           dishNames: state.dislikedDishNames,
         });
@@ -790,7 +794,7 @@ async function runDeterministicPlanner(
       }
     } else if (/\b(replace|switch|start fresh|only new|clear)\b/i.test(lower)) {
       state.pendingMixedAdd = null;
-      const oldCart = getCart(db, user);
+      const oldCart = await getCart(db, user);
       for (const item of oldCart.items) {
         await call('add_to_cart', { dish_id: item.dishId, quantity: 0, mode: 'set' });
       }
@@ -821,7 +825,7 @@ async function runDeterministicPlanner(
   const dislikePhrase = lower.match(/\b(?:i\s+don'?t\s+like|dislike|hate|avoid|never\s+suggest)\s+(?:the\s+|my\s+)?([a-z0-9\s]{3,40}?)(?:[.!?]|$)/i);
   if (dislikePhrase) {
     const rawTarget = dislikePhrase[1].trim();
-    const cartNow = getCart(db, user);
+    const cartNow = await getCart(db, user);
     const inCart = findCartItemMentionedForRemoval(`no ${rawTarget}`, cartNow.items);
     const inOpts = state.lastOptions?.find((o) => o.dishName.toLowerCase().includes(rawTarget) || rawTarget.includes(stripSizeSuffix(o.dishName).toLowerCase()));
     recordDislike(state, inCart?.dishId ?? inOpts?.dishId, inCart?.name ?? inOpts?.dishName ?? rawTarget);
@@ -854,7 +858,7 @@ async function runDeterministicPlanner(
     /\b(no|nope|nahi|remove|drop|skip|without|delete|cancel|don'?t\s+(?:want|add|include)|hatao|hatado|nikalo)\b/i.test(lower) ||
     /\bremove\b/i.test(normInput)
   ) {
-    const currentCart = getCart(db, user);
+    const currentCart = await getCart(db, user);
     if (currentCart.items.length > 0) {
       const removalInput = /\bremove\b/i.test(normInput) ? normInput : lower;
       const matchedItem = isRemoveThisItemPhrase
@@ -865,7 +869,7 @@ async function runDeterministicPlanner(
         recordDislike(state, matchedItem.dishId, matchedItem.name);
         state.highValueConfirmedCartHash = null; // Cart changed -> invalidate >₹2,000 confirmation!
         state.selectedPaymentMethod = null;
-        const nextCart = getCart(db, user);
+        const nextCart = await getCart(db, user);
         state.pendingPreview = null;
         if (nextCart.items.length === 0) {
           state.stage = 'browsing';
@@ -900,7 +904,7 @@ async function runDeterministicPlanner(
   // 0b. Handle plain "no" / "nope" / "nahi" when in confirm or payment stage:
   // Cancel ONLY the confirmation, keep the cart intact, NEVER reset chat, and ask what to change.
   if ((state.pendingPreview || state.stage === 'payment') && isPlainNegativeReply(lower)) {
-    const currentCart = getCart(db, user);
+    const currentCart = await getCart(db, user);
     state.pendingPreview = null;
     state.selectedPaymentMethod = null;
     state.stage = currentCart.items.length > 0 ? 'cart' : 'browsing';
@@ -992,7 +996,7 @@ async function runDeterministicPlanner(
 
   // 3. Confirmation -> Payment -> Placed pipeline (enforces exact cart hash, >₹2,000 extra confirm, AND payment choice!)
   if (state.pendingPreview && !NEGATIVE_RE.test(lower)) {
-    const liveCart = getCart(db, user);
+    const liveCart = await getCart(db, user);
     // If cart was cleared/ordered outside this turn (e.g. UI Checkout or PaymentSelectorCard),
     // clear stale pendingPreview so subsequent browsing/craving prompts don't preview an empty cart.
     if (liveCart.items.length === 0) {
@@ -1006,7 +1010,7 @@ async function runDeterministicPlanner(
   }
 
   if (state.pendingPreview && !NEGATIVE_RE.test(lower)) {
-    const liveCart = getCart(db, user);
+    const liveCart = await getCart(db, user);
     const liveHash = cartSignature(liveCart, user.address);
     const chosenPayment = parsePaymentChoice(userMessage);
     const isCartQuantityEdit =
@@ -1051,7 +1055,7 @@ async function runDeterministicPlanner(
 
       if (placeRes.ok) {
         const placedRaw = placeRes.data.order as OrderView;
-        const placed = recordOrderDemoPayment(db, user, placedRaw.id, chosenPayment, proofName);
+        const placed = await recordOrderDemoPayment(db, user, placedRaw.id, chosenPayment, proofName);
         order = placed;
         state.pendingPreview = null;
         state.highValueConfirmedCartHash = null;
@@ -1138,7 +1142,7 @@ async function runDeterministicPlanner(
     !/\b(spicy|mild|less|biryani|dosa|paneer|chicken)\b/.test(normInput)
   ) {
     const cartRes = await call('view_cart', {});
-    const cartData = (cartRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
+    const cartData = (cartRes.data.cart as CartSummary | undefined) ?? (await getCart(db, user));
     if (!cartData || cartData.items.length === 0) {
       askedClarifyingQuestion = true;
       return {
@@ -1155,14 +1159,17 @@ async function runDeterministicPlanner(
     await call('add_to_cart', { dish_id: targetItem.dishId, quantity: qty, mode: 'set' });
     state.highValueConfirmedCartHash = null; // Cart changed -> require fresh >₹2,000 confirmation!
     state.selectedPaymentMethod = null;
-    const updatedCart = getCart(db, user);
+    const updatedCart = await getCart(db, user);
     return previewAndAskPlace(`Updated **${targetItem.name}** to **×${qty}**.\n\n${formatCartSnapshot(updatedCart)}`);
   }
 
   // 5. Multi-turn: "swap <item> for something less spicy" / "बदलो" / "कम तीखा" (when cart has items and user explicitly mentions swapping)
-  if (/\b(swap|replace|instead|change|kam teekha)\b/.test(lower) || (/\b(swap|less spicy)\b/.test(normInput) && !state.activeQuery && getCart(db, user).items.length > 0)) {
+  if (
+    /\b(swap|replace|instead|change|kam teekha)\b/.test(lower) ||
+    (/\b(swap|less spicy)\b/.test(normInput) && !state.activeQuery && (await getCart(db, user)).items.length > 0)
+  ) {
     const cartRes = await call('view_cart', {});
-    const cartData = (cartRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
+    const cartData = (cartRes.data.cart as CartSummary | undefined) ?? (await getCart(db, user));
     if (cartData && cartData.items.length > 0) {
       const target =
         cartData.items.find((i: CartItemView) => normInput.includes(i.name.toLowerCase().split(' ')[0])) ??
@@ -1300,9 +1307,9 @@ async function runDeterministicPlanner(
 
   // Shared helper for "order/add more items" or vague craving prompts:
   // Always asks what the user wants to eat (something related, sweet/dessert, spicy, or drinks) + quick-action chips!
-  const buildAddMoreOrMoodReply = (cartNow: CartSummary) => {
-    const prefs = getUserPreferencesSummary(db, user);
-    const latestOrder = listUserOrders(db, user)[0];
+  const buildAddMoreOrMoodReply = async (cartNow: CartSummary) => {
+    const prefs = await getUserPreferencesSummary(db, user);
+    const latestOrder = (await listUserOrders(db, user))[0];
     const refDish =
       cartNow.items[cartNow.items.length - 1]?.name ??
       latestOrder?.items[0]?.name ??
@@ -1356,9 +1363,9 @@ async function runDeterministicPlanner(
       normLower.replace(/[.!?,]/g, '').trim(),
     )
   ) {
-    const cartNow = getCart(db, user);
+    const cartNow = await getCart(db, user);
     askedClarifyingQuestion = true;
-    const { reply, quickActions } = buildAddMoreOrMoodReply(cartNow);
+    const { reply, quickActions } = await buildAddMoreOrMoodReply(cartNow);
     return {
       reply,
       toolTraces,
@@ -1372,7 +1379,7 @@ async function runDeterministicPlanner(
 
   // "my usual" preference memory -> check BEFORE vague check so "your usual" always works!
   if (/\b(usual|same as last|repeat order|last order)\b/.test(normLower)) {
-    const prefs = getUserPreferencesSummary(db, user);
+    const prefs = await getUserPreferencesSummary(db, user);
     if (prefs.usualDish) {
       const usualOpt: SavedDishOption = {
         index: 1,
@@ -1406,8 +1413,8 @@ async function runDeterministicPlanner(
   // Only ask mood clarifying question when the request is genuinely vague (NEVER for dish names or Devanagari/regional food queries!)
   if (parsedIntent.isTrulyVague) {
     askedClarifyingQuestion = true;
-    const cartNow = getCart(db, user);
-    const { reply, quickActions } = buildAddMoreOrMoodReply(cartNow);
+    const cartNow = await getCart(db, user);
+    const { reply, quickActions } = await buildAddMoreOrMoodReply(cartNow);
     return {
       reply,
       toolTraces,
@@ -1660,7 +1667,7 @@ async function runDeterministicPlanner(
   });
 
   // Ground dish selection strictly in DISH NAMES & exclude rejected items this session!
-  let matchedDishes = findMatchingDishesInDb(db, user, parsedIntent, {
+  let matchedDishes = await findMatchingDishesInDb(db, user, parsedIntent, {
     excludeAllergens: extraAllergens,
     excludeDishIds: state.dislikedDishIds,
     excludeDishNames: state.dislikedDishNames,
@@ -1670,7 +1677,7 @@ async function runDeterministicPlanner(
   // If tight ETA/price filter returned 0 exact matches, relax ONLY ETA/spice while keeping the exact dish/category intact!
   let relaxedNote = '';
   if (matchedDishes.length === 0 && (parsedIntent.maxEta || parsedIntent.minSpice || parsedIntent.maxSpice)) {
-    matchedDishes = findMatchingDishesInDb(
+    matchedDishes = await findMatchingDishesInDb(
       db,
       user,
       { ...parsedIntent, maxEta: undefined, minSpice: undefined, maxSpice: undefined },
@@ -1699,7 +1706,7 @@ async function runDeterministicPlanner(
     if (parsedIntent.specificDishTokens.length > 1) {
       for (const tok of parsedIntent.specificDishTokens) {
         if (tok === 'biryani' || tok === 'rice') continue; // Prefer the protein/hero ingredient like "paneer" or "chicken" first
-        localClosest = findMatchingDishesInDb(
+        localClosest = await findMatchingDishesInDb(
           db,
           user,
           { ...parsedIntent, specificDishTokens: [tok], cuisine: undefined },
@@ -1714,7 +1721,7 @@ async function runDeterministicPlanner(
       }
     }
 
-    const otherCityMatches = findMatchingDishesInDb(db, user, parsedIntent, {
+    const otherCityMatches = await findMatchingDishesInDb(db, user, parsedIntent, {
       city: 'all',
       excludeAllergens: extraAllergens,
       excludeDishIds: state.dislikedDishIds,
@@ -1765,7 +1772,7 @@ async function runDeterministicPlanner(
 
   // Drinks honesty check (dataset has 0 beverages) -> offer light/dessert options saved in lastOptions!
   if (parsedIntent.isDrinks) {
-    const altDishes = findMatchingDishesInDb(
+    const altDishes = await findMatchingDishesInDb(
       db,
       user,
       { ...parsedIntent, isDrinks: false, isDessert: true, isMealOrLight: false, cuisine: 'Desserts', specificDishTokens: [] },
@@ -1774,7 +1781,7 @@ async function runDeterministicPlanner(
     const fallbackDishes =
       altDishes.length > 0
         ? altDishes
-        : findMatchingDishesInDb(
+        : await findMatchingDishesInDb(
             db,
             user,
             { ...parsedIntent, isDrinks: false, isDessert: false, isMealOrLight: true, specificDishTokens: [] },
@@ -1925,7 +1932,7 @@ async function runDeterministicPlanner(
   // Explicit "add [1] <dish> [to cart]" -> add via add_to_cart + view_cart and display added item + live cart!
   if (parsedIntent.isAddToCartRequest) {
     const viewRes = await call('view_cart', {});
-    const updatedCart = (viewRes.data.cart as CartSummary | undefined) ?? (addRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
+    const updatedCart = (viewRes.data.cart as CartSummary | undefined) ?? (addRes.data.cart as CartSummary | undefined) ?? (await getCart(db, user));
     state.pendingPreview = null;
     state.highValueConfirmedCartHash = null;
     state.selectedPaymentMethod = null;
@@ -2052,7 +2059,7 @@ function compactToolOutputForLlm(toolName: string, data: Record<string, unknown>
 }
 
 export async function runGenieTurn(
-  db: DatabaseSync,
+  db: TwiggyDb,
   params: {
     user: UserProfile;
     bearerToken: string;
@@ -2066,7 +2073,7 @@ export async function runGenieTurn(
 ): Promise<GenieTurnResult> {
   const startedAt = Date.now();
   const emit = params.emit ?? (() => {});
-  const session = loadSession(db, params.user.id, params.sessionId);
+  const session = await loadSession(db, params.user.id, params.sessionId);
   const now = new Date().toISOString();
 
   session.messages.push({
@@ -2099,12 +2106,12 @@ export async function runGenieTurn(
     if (activeLlm.provider !== 'fallback') {
       try {
         const tools = await mcp.listTools();
-        const prefs = getUserPreferencesSummary(db, params.user);
+        const prefs = await getUserPreferencesSummary(db, params.user);
         const usualSummary = prefs.usualDish
           ? `Usual dish: ${prefs.usualDish.name} from ${prefs.usualDish.restaurantName} (${prefs.usualDish.count}x)`
           : '';
 
-        const liveCartNow = getCart(db, params.user);
+        const liveCartNow = await getCart(db, params.user);
         const cartNowSnap =
           liveCartNow.items.length === 0
             ? 'empty'
@@ -2264,7 +2271,7 @@ export async function runGenieTurn(
               const placedRaw = out.data.order as OrderView;
               const payMethod = session.state.selectedPaymentMethod ?? 'COD';
               const proofName = payMethod === 'UPI' ? extractUpiProofName(params.message) : undefined;
-              order = recordOrderDemoPayment(db, params.user, placedRaw.id, payMethod, proofName);
+              order = await recordOrderDemoPayment(db, params.user, placedRaw.id, payMethod, proofName);
               session.state.pendingPreview = null;
               session.state.highValueConfirmedCartHash = null;
               session.state.selectedPaymentMethod = null;
@@ -2295,7 +2302,7 @@ export async function runGenieTurn(
         if (order) {
           reply = `Order **${order.id}** is **${order.status}** (Total **₹${order.total}**).`;
         } else if (alreadyMutatedCart) {
-          const liveCartAfter = getCart(db, params.user);
+          const liveCartAfter = await getCart(db, params.user);
           reply = `Updated your cart! Anything else?\n\n${formatCartSnapshot(liveCartAfter)}`;
           quickActions = [
             { label: 'Add more', value: 'add more' },
@@ -2347,7 +2354,7 @@ export async function runGenieTurn(
     emit({ type: 'delta', data: chunks.slice(i, i + 3).join('') });
   }
 
-  const cart = getCart(db, params.user);
+  const cart = await getCart(db, params.user);
   emit({ type: 'cart', data: cart });
 
   const latencyMs = Date.now() - startedAt;
@@ -2375,7 +2382,7 @@ export async function runGenieTurn(
     createdAt: new Date().toISOString(),
   });
 
-  saveSession(db, params.user.id, session.id, session.messages, session.state);
+  await saveSession(db, params.user.id, session.id, session.messages, session.state);
 
   const result: GenieTurnResult = {
     sessionId: session.id,

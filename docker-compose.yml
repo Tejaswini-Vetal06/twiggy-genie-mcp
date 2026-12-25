@@ -1,14 +1,35 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-twiggy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-twiggy}
+      POSTGRES_DB: ${POSTGRES_DB:-twiggy}
+    ports:
+      - "5432:5432"
+    volumes:
+      - twiggy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-twiggy} -d ${POSTGRES_DB:-twiggy}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   twiggy-genie:
     build:
       context: .
       dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "${PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_PATH: /app/data/twiggy.db
+      # Override DATABASE_URL with your Neon Postgres URI in production
+      DATABASE_URL: ${DATABASE_URL:-postgresql://twiggy:twiggy@postgres:5432/twiggy}
       DATASET_DIR: /app/data/raw/twiggy_genie_v1
       AUTH_SECRET: ${AUTH_SECRET:-change-me-to-a-long-random-secret-in-production}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
@@ -17,9 +38,7 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    volumes:
-      - twiggy_data:/app/data
     restart: unless-stopped
 
 volumes:
-  twiggy_data:
+  twiggy_pgdata:

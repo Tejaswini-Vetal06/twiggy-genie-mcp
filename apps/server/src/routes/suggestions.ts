@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { requireAuth, type AuthedRequest } from '../auth/service.js';
 import { resolveActiveLlm } from '../agent/llm.js';
+import type { TwiggyDb } from '../db/index.js';
 import { getSmartSuggestions } from '../services/suggestions.js';
 
-export function createSuggestionsRouter(db: DatabaseSync): Router {
+export function createSuggestionsRouter(db: TwiggyDb): Router {
   const router = Router();
   const auth = requireAuth(db);
 

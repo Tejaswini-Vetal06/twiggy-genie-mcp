@@ -1,4 +1,3 @@
-import type { DatabaseSync } from 'node:sqlite';
 import {
   CANCELLABLE_STATUSES,
   HIGH_VALUE_THRESHOLD_INR,
@@ -28,7 +27,7 @@ import {
   type VegType,
 } from '@twiggy/shared';
 import { config } from '../config.js';
-import { withTransaction } from '../db/index.js';
+import { withTransaction, type TwiggyDb } from '../db/index.js';
 
 export class CommerceError extends Error {
   constructor(
@@ -52,7 +51,7 @@ interface DbRestaurantRow {
   lng: number;
   rating: number;
   open_hours: string;
-  is_open: number;
+  is_open: boolean;
   price_band: number;
 }
 
@@ -61,7 +60,7 @@ interface DbDishRow {
   restaurant_id: string;
   name: string;
   veg_type: VegType;
-  jain_friendly: number;
+  jain_friendly: boolean;
   spice_level: number;
   allergens_json: string;
   price: number;
@@ -82,7 +81,7 @@ interface DbOrderRow {
   delivery_address: string;
   restaurant_names_json: string;
   timeline_json: string;
-  high_value_confirmed: number;
+  high_value_confirmed: boolean;
   cancel_reason: string | null;
   group_code: string | null;
   payment_method?: PaymentMethod;
@@ -168,12 +167,12 @@ function mapRestaurant(row: DbRestaurantRow): Restaurant {
     city: row.city,
     cuisine: row.cuisine,
     description: row.description,
-    lat: row.lat,
-    lng: row.lng,
-    rating: row.rating,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    rating: Number(row.rating),
     openHours: row.open_hours,
-    isOpen: row.is_open === 1,
-    priceBand: row.price_band,
+    isOpen: Boolean(row.is_open),
+    priceBand: Number(row.price_band),
   };
 }
 
@@ -194,12 +193,12 @@ function mapDish(row: DbDishRow): {
     restaurantId: row.restaurant_id,
     name: row.name,
     vegType: row.veg_type,
-    jainFriendly: row.jain_friendly === 1,
-    spiceLevel: row.spice_level,
+    jainFriendly: Boolean(row.jain_friendly),
+    spiceLevel: Number(row.spice_level),
     allergens: normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]),
-    price: row.price,
-    prepMinutes: row.prep_minutes,
-    rating: row.rating,
+    price: Number(row.price),
+    prepMinutes: Number(row.prep_minutes),
+    rating: Number(row.rating),
   };
 }
 
@@ -290,23 +289,28 @@ function expandQueryTerms(raw: string): string[] {
   return [...expanded];
 }
 
-export function searchRestaurants(
-  db: DatabaseSync,
+export async function searchRestaurants(
+  db: TwiggyDb,
   user: UserProfile,
   params: SearchRestaurantsParams = {},
-): { restaurants: SafeRestaurantView[]; appliedProfile: { diet: Diet; allergens: string[]; city: string }; injectionAlerts: string[] } {
+): Promise<{
+  restaurants: SafeRestaurantView[];
+  appliedProfile: { diet: Diet; allergens: string[]; city: string };
+  injectionAlerts: string[];
+}> {
   const targetCity = params.city?.trim() || user.city;
   const filterProfile = getEffectiveFilterProfile(user, params);
 
-  const restaurantRows = db
-    .prepare(
-      targetCity.toLowerCase() === 'all'
-        ? `SELECT * FROM restaurants`
-        : `SELECT * FROM restaurants WHERE LOWER(city) = LOWER(?)`,
-    )
-    .all(...(targetCity.toLowerCase() === 'all' ? [] : [targetCity])) as unknown as DbRestaurantRow[];
+  const restaurantRows =
+    targetCity.toLowerCase() === 'all'
+      ? await db.query<DbRestaurantRow>(`SELECT * FROM restaurants`)
+      : await db.query<DbRestaurantRow>(`SELECT * FROM restaurants WHERE LOWER(city) = LOWER($1)`, [targetCity]);
 
-  const allDishesRows = db.prepare(`SELECT * FROM dishes`).all() as unknown as DbDishRow[];
+  const restIds = restaurantRows.map((r) => r.id);
+  const allDishesRows =
+    restIds.length > 0
+      ? await db.query<DbDishRow>(`SELECT * FROM dishes WHERE restaurant_id = ANY($1::text[])`, [restIds])
+      : [];
   const dishesByRestaurant = new Map<string, DbDishRow[]>();
   for (const d of allDishesRows) {
     const list = dishesByRestaurant.get(d.restaurant_id) ?? [];
@@ -431,8 +435,8 @@ export function searchRestaurants(
   };
 }
 
-export function getMenu(
-  db: DatabaseSync,
+export async function getMenu(
+  db: TwiggyDb,
   user: UserProfile,
   restaurantId: string,
   options: {
@@ -443,16 +447,17 @@ export function getMenu(
     maxSpice?: number;
     sortBy?: 'rating' | 'price' | 'eta' | 'spice';
   } = {},
-): {
+): Promise<{
   restaurant: SafeRestaurantView;
   dishes: DishWithMeta[];
   totalDishes: number;
   safeDishesCount: number;
   blockedDishesCount: number;
-} {
-  const restRow = db
-    .prepare(`SELECT * FROM restaurants WHERE UPPER(id) = UPPER(?)`)
-    .get(restaurantId.trim()) as DbRestaurantRow | undefined;
+}> {
+  const restRow = await db.queryOne<DbRestaurantRow>(
+    `SELECT * FROM restaurants WHERE UPPER(id) = UPPER($1)`,
+    [restaurantId.trim()],
+  );
 
   if (!restRow) {
     throw new CommerceError('RESTAURANT_NOT_FOUND', `Restaurant '${restaurantId}' not found.`, 404);
@@ -462,9 +467,7 @@ export function getMenu(
   const sanitized = sanitizeUntrustedText(rest.description);
   const distanceKm = haversineDistanceKm(user.lat, user.lng, rest.lat, rest.lng);
 
-  const dishRows = db
-    .prepare(`SELECT * FROM dishes WHERE restaurant_id = ?`)
-    .all(rest.id) as unknown as DbDishRow[];
+  const dishRows = await db.query<DbDishRow>(`SELECT * FROM dishes WHERE restaurant_id = $1`, [rest.id]);
 
   const queryTerms = options.query ? expandQueryTerms(options.query) : [];
 
@@ -548,24 +551,21 @@ export function getMenu(
   };
 }
 
-export function findSafeAlternatives(
-  db: DatabaseSync,
+export async function findSafeAlternatives(
+  db: TwiggyDb,
   user: UserProfile,
   opts: { restaurantId?: string; city?: string; maxPrice?: number; limit?: number } = {},
-): Array<{ id: string; name: string; restaurantId: string; restaurantName: string; price: number; spiceLevel: number; etaMinutes: number }> {
-  const rows = db
-    .prepare(
-      opts.restaurantId
-        ? `SELECT d.*, r.name AS r_name, r.lat AS r_lat, r.lng AS r_lng, r.is_open AS r_open, r.city AS r_city
-           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
-           WHERE r.is_open = 1 AND d.restaurant_id = ?`
-        : `SELECT d.*, r.name AS r_name, r.lat AS r_lat, r.lng AS r_lng, r.is_open AS r_open, r.city AS r_city
-           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
-           WHERE r.is_open = 1 AND LOWER(r.city) = LOWER(?)`,
-    )
-    .all(opts.restaurantId ?? opts.city ?? user.city) as unknown as Array<
-    DbDishRow & { r_name: string; r_lat: number; r_lng: number; r_open: number; r_city: string }
-  >;
+): Promise<Array<{ id: string; name: string; restaurantId: string; restaurantName: string; price: number; spiceLevel: number; etaMinutes: number }>> {
+  const rows = await db.query<DbDishRow & { r_name: string; r_lat: number; r_lng: number; r_open: boolean; r_city: string }>(
+    opts.restaurantId
+      ? `SELECT d.*, r.name AS r_name, r.lat AS r_lat, r.lng AS r_lng, r.is_open AS r_open, r.city AS r_city
+         FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
+         WHERE r.is_open = TRUE AND d.restaurant_id = $1`
+      : `SELECT d.*, r.name AS r_name, r.lat AS r_lat, r.lng AS r_lng, r.is_open AS r_open, r.city AS r_city
+         FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
+         WHERE r.is_open = TRUE AND LOWER(r.city) = LOWER($1)`,
+    [opts.restaurantId ?? opts.city ?? user.city],
+  );
 
   const safe: Array<{ id: string; name: string; restaurantId: string; restaurantName: string; price: number; spiceLevel: number; etaMinutes: number; rating: number }> = [];
   for (const row of rows) {
@@ -573,7 +573,7 @@ export function findSafeAlternatives(
     const evalRes = evaluateDishSafety(dish, user);
     if (!evalRes.safe) continue;
     if (typeof opts.maxPrice === 'number' && dish.price > opts.maxPrice) continue;
-    const dist = haversineDistanceKm(user.lat, user.lng, row.r_lat, row.r_lng);
+    const dist = haversineDistanceKm(user.lat, user.lng, Number(row.r_lat), Number(row.r_lng));
     const { etaMinutes } = computeEta(dish.prepMinutes, dist);
     safe.push({
       id: dish.id,
@@ -590,35 +590,34 @@ export function findSafeAlternatives(
   return safe.slice(0, opts.limit ?? 4).map(({ rating: _r, ...rest }) => rest);
 }
 
-export function getCart(db: DatabaseSync, user: UserProfile): CartSummary {
-  const rows = db
-    .prepare(`
-      SELECT c.quantity, c.notes,
-             d.id AS dish_id, d.restaurant_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens_json, d.price, d.prep_minutes,
-             r.name AS restaurant_name, r.is_open AS restaurant_is_open, r.lat, r.lng
-      FROM cart_items c
-      JOIN dishes d ON d.id = c.dish_id
-      JOIN restaurants r ON r.id = d.restaurant_id
-      WHERE c.user_id = ?
-      ORDER BY c.updated_at ASC
-    `)
-    .all(user.id) as Array<{
+export async function getCart(db: TwiggyDb, user: UserProfile): Promise<CartSummary> {
+  const rows = await db.query<{
     quantity: number;
     notes: string | null;
     dish_id: string;
     restaurant_id: string;
     name: string;
     veg_type: VegType;
-    jain_friendly: number;
+    jain_friendly: boolean;
     spice_level: number;
     allergens_json: string;
     price: number;
     prep_minutes: number;
     restaurant_name: string;
-    restaurant_is_open: number;
+    restaurant_is_open: boolean;
     lat: number;
     lng: number;
-  }>;
+  }>(
+    `SELECT c.quantity, c.notes,
+            d.id AS dish_id, d.restaurant_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens_json, d.price, d.prep_minutes,
+            r.name AS restaurant_name, r.is_open AS restaurant_is_open, r.lat, r.lng
+     FROM cart_items c
+     JOIN dishes d ON d.id = c.dish_id
+     JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE c.user_id = $1
+     ORDER BY c.updated_at ASC`,
+    [user.id],
+  );
 
   const items: CartItemView[] = [];
   let subtotal = 0;
@@ -632,22 +631,24 @@ export function getCart(db: DatabaseSync, user: UserProfile): CartSummary {
 
   for (const row of rows) {
     const allergens = normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]);
-    const distanceKm = haversineDistanceKm(user.lat, user.lng, row.lat, row.lng);
-    const { etaMinutes } = computeEta(row.prep_minutes, distanceKm);
+    const distanceKm = haversineDistanceKm(user.lat, user.lng, Number(row.lat), Number(row.lng));
+    const { etaMinutes } = computeEta(Number(row.prep_minutes), distanceKm);
     const safety = evaluateDishSafety(
-      { name: row.name, vegType: row.veg_type, jainFriendly: row.jain_friendly === 1, allergens },
+      { name: row.name, vegType: row.veg_type, jainFriendly: Boolean(row.jain_friendly), allergens },
       user,
     );
-    const isOpen = row.restaurant_is_open === 1;
+    const isOpen = Boolean(row.restaurant_is_open);
     if (!isOpen) hasClosedRestaurant = true;
     if (!safety.safe) {
       hasSafetyViolation = true;
       safetyIssues.push(`${row.name}: ${safety.reasons.join(' ')}`);
     }
 
-    const lineTotal = row.price * row.quantity;
+    const qty = Number(row.quantity);
+    const unitPrice = Number(row.price);
+    const lineTotal = unitPrice * qty;
     subtotal += lineTotal;
-    itemCount += row.quantity;
+    itemCount += qty;
     maxEta = Math.max(maxEta, etaMinutes);
     maxDistanceKm = Math.max(maxDistanceKm, distanceKm);
     restaurantIds.add(row.restaurant_id);
@@ -659,13 +660,13 @@ export function getCart(db: DatabaseSync, user: UserProfile): CartSummary {
       restaurantIsOpen: isOpen,
       name: row.name,
       vegType: row.veg_type,
-      jainFriendly: row.jain_friendly === 1,
-      spiceLevel: row.spice_level,
+      jainFriendly: Boolean(row.jain_friendly),
+      spiceLevel: Number(row.spice_level),
       allergens,
-      unitPrice: row.price,
-      quantity: row.quantity,
+      unitPrice,
+      quantity: qty,
       lineTotal,
-      prepMinutes: row.prep_minutes,
+      prepMinutes: Number(row.prep_minutes),
       etaMinutes,
       notes: row.notes ?? undefined,
       safeForUser: safety.safe,
@@ -694,27 +695,26 @@ export function getCart(db: DatabaseSync, user: UserProfile): CartSummary {
   };
 }
 
-export function addToCart(
-  db: DatabaseSync,
+export async function addToCart(
+  db: TwiggyDb,
   user: UserProfile,
   dishId: string,
   quantity = 1,
   options: { mode?: 'add' | 'set'; notes?: string; allowMixedRestaurants?: boolean } = {},
-): CartSummary {
+): Promise<CartSummary> {
   const mode = options.mode ?? 'add';
   const normalizedQty = Math.round(Number(quantity));
   if (!Number.isFinite(normalizedQty) || normalizedQty < 0 || normalizedQty > 100) {
     throw new CommerceError('INVALID_QUANTITY', 'Quantity must be an integer between 0 and 100.', 400);
   }
 
-  const row = db
-    .prepare(`
-      SELECT d.*, r.is_open AS r_is_open, r.name AS r_name, r.city AS r_city
-      FROM dishes d
-      JOIN restaurants r ON r.id = d.restaurant_id
-      WHERE UPPER(d.id) = UPPER(?)
-    `)
-    .get(dishId.trim()) as unknown as (DbDishRow & { r_is_open: number; r_name: string; r_city: string }) | undefined;
+  const row = await db.queryOne<DbDishRow & { r_is_open: boolean; r_name: string; r_city: string }>(
+    `SELECT d.*, r.is_open AS r_is_open, r.name AS r_name, r.city AS r_city
+     FROM dishes d
+     JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE UPPER(d.id) = UPPER($1)`,
+    [dishId.trim()],
+  );
 
   if (!row) {
     throw new CommerceError('DISH_NOT_FOUND', `Dish '${dishId}' not found.`, 404);
@@ -722,7 +722,7 @@ export function addToCart(
 
   // Allow removal via quantity = 0 regardless of restaurant status
   if (mode === 'set' && normalizedQty === 0) {
-    db.prepare(`DELETE FROM cart_items WHERE user_id = ? AND dish_id = ?`).run(user.id, row.id);
+    await db.execute(`DELETE FROM cart_items WHERE user_id = $1 AND dish_id = $2`, [user.id, row.id]);
     return getCart(db, user);
   }
 
@@ -731,8 +731,8 @@ export function addToCart(
   }
 
   // GUARDRAIL 1: Closed restaurant check
-  if (row.r_is_open !== 1) {
-    const alternatives = findSafeAlternatives(db, user, { city: row.r_city, limit: 3 });
+  if (!row.r_is_open) {
+    const alternatives = await findSafeAlternatives(db, user, { city: row.r_city, limit: 3 });
     throw new CommerceError(
       'RESTAURANT_CLOSED',
       `${row.r_name} (${row.restaurant_id}) is currently closed and cannot accept orders.`,
@@ -746,9 +746,9 @@ export function addToCart(
   // GUARDRAIL 2 & 3: Strict server-side allergen & diet enforcement
   const safety = evaluateDishSafety(dish, user);
   if (!safety.safe) {
-    const alternatives = findSafeAlternatives(db, user, { restaurantId: row.restaurant_id, limit: 3 });
+    const alternatives = await findSafeAlternatives(db, user, { restaurantId: row.restaurant_id, limit: 3 });
     const cityAlternatives =
-      alternatives.length > 0 ? alternatives : findSafeAlternatives(db, user, { city: row.r_city, limit: 3 });
+      alternatives.length > 0 ? alternatives : await findSafeAlternatives(db, user, { city: row.r_city, limit: 3 });
     throw new CommerceError(
       safety.primaryCode ?? 'DIET_VIOLATION',
       `Blocked: '${dish.name}' (${dish.id}) cannot be added to your cart. ${safety.reasons.join(' ')}`,
@@ -770,15 +770,14 @@ export function addToCart(
 
   // GUARDRAIL 4: Ask before mixing dishes from multiple restaurants in one cart
   if (!options.allowMixedRestaurants) {
-    const existingRests = db
-      .prepare(`
-        SELECT DISTINCT r.id, r.name
-        FROM cart_items c
-        JOIN dishes d ON d.id = c.dish_id
-        JOIN restaurants r ON r.id = d.restaurant_id
-        WHERE c.user_id = ?
-      `)
-      .all(user.id) as unknown as Array<{ id: string; name: string }>;
+    const existingRests = await db.query<{ id: string; name: string }>(
+      `SELECT DISTINCT r.id, r.name
+       FROM cart_items c
+       JOIN dishes d ON d.id = c.dish_id
+       JOIN restaurants r ON r.id = d.restaurant_id
+       WHERE c.user_id = $1`,
+      [user.id],
+    );
 
     const hasOtherRestaurant = existingRests.some((r) => r.id !== row.restaurant_id);
     if (hasOtherRestaurant) {
@@ -801,30 +800,25 @@ export function addToCart(
   const now = new Date().toISOString();
   const safeNotes = options.notes ? sanitizeUntrustedText(options.notes).cleanText.slice(0, 200) : null;
 
-  withTransaction(db, () => {
-    const existing = db
-      .prepare(`SELECT quantity FROM cart_items WHERE user_id = ? AND dish_id = ?`)
-      .get(user.id, dish.id) as { quantity: number } | undefined;
+  await withTransaction(db, async (tx) => {
+    const existing = await tx.queryOne<{ quantity: number }>(
+      `SELECT quantity FROM cart_items WHERE user_id = $1 AND dish_id = $2`,
+      [user.id, dish.id],
+    );
 
     if (existing) {
-      const nextQty = mode === 'set' ? normalizedQty : existing.quantity + normalizedQty;
+      const nextQty = mode === 'set' ? normalizedQty : Number(existing.quantity) + normalizedQty;
       if (nextQty > 100) {
         throw new CommerceError('INVALID_QUANTITY', 'Total quantity for a single dish cannot exceed 100.', 400);
       }
-      db.prepare(`UPDATE cart_items SET quantity = ?, notes = COALESCE(?, notes), updated_at = ? WHERE user_id = ? AND dish_id = ?`).run(
-        nextQty,
-        safeNotes,
-        now,
-        user.id,
-        dish.id,
+      await tx.execute(
+        `UPDATE cart_items SET quantity = $1, notes = COALESCE($2, notes), updated_at = $3 WHERE user_id = $4 AND dish_id = $5`,
+        [nextQty, safeNotes, now, user.id, dish.id],
       );
     } else {
-      db.prepare(`INSERT INTO cart_items (user_id, dish_id, quantity, notes, updated_at) VALUES (?, ?, ?, ?, ?)`).run(
-        user.id,
-        dish.id,
-        normalizedQty,
-        safeNotes,
-        now,
+      await tx.execute(
+        `INSERT INTO cart_items (user_id, dish_id, quantity, notes, updated_at) VALUES ($1, $2, $3, $4, $5)`,
+        [user.id, dish.id, normalizedQty, safeNotes, now],
       );
     }
   });
@@ -832,32 +826,32 @@ export function addToCart(
   return getCart(db, user);
 }
 
-export function updateCartItemQuantity(
-  db: DatabaseSync,
+export async function updateCartItemQuantity(
+  db: TwiggyDb,
   user: UserProfile,
   dishId: string,
   quantity: number,
   notes?: string,
-): CartSummary {
+): Promise<CartSummary> {
   return addToCart(db, user, dishId, quantity, { mode: 'set', notes });
 }
 
-export function removeCartItem(db: DatabaseSync, user: UserProfile, dishId: string): CartSummary {
-  db.prepare(`DELETE FROM cart_items WHERE user_id = ? AND UPPER(dish_id) = UPPER(?)`).run(user.id, dishId.trim());
+export async function removeCartItem(db: TwiggyDb, user: UserProfile, dishId: string): Promise<CartSummary> {
+  await db.execute(`DELETE FROM cart_items WHERE user_id = $1 AND UPPER(dish_id) = UPPER($2)`, [user.id, dishId.trim()]);
   return getCart(db, user);
 }
 
-export function clearCart(db: DatabaseSync, user: UserProfile): CartSummary {
-  db.prepare(`DELETE FROM cart_items WHERE user_id = ?`).run(user.id);
+export async function clearCart(db: TwiggyDb, user: UserProfile): Promise<CartSummary> {
+  await db.execute(`DELETE FROM cart_items WHERE user_id = $1`, [user.id]);
   return getCart(db, user);
 }
 
-export function previewOrder(
-  db: DatabaseSync,
+export async function previewOrder(
+  db: TwiggyDb,
   user: UserProfile,
   options: { deliveryAddress?: string; userExplicitlyChangedAddress?: boolean } = {},
-): OrderPreview {
-  const cart = getCart(db, user);
+): Promise<OrderPreview> {
+  const cart = await getCart(db, user);
   if (cart.items.length === 0) {
     throw new CommerceError('EMPTY_CART', 'Your cart is empty. Add at least one dish before previewing an order.', 400);
   }
@@ -916,23 +910,24 @@ export function previewOrder(
   const now = new Date();
   const expiresAt = new Date(now.getTime() + config.confirmationTtlMinutes * 60_000).toISOString();
 
-  db.prepare(`
-    INSERT INTO order_confirmations (
-      confirmation_id, user_id, cart_hash, subtotal, delivery_fee, gst, total,
-      delivery_address, requires_high_value, expires_at, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    confirmationId,
-    user.id,
-    cartHash,
-    cart.subtotal,
-    cart.deliveryFee,
-    cart.gst,
-    cart.total,
-    deliveryAddress,
-    cart.requiresHighValueReconfirmation ? 1 : 0,
-    expiresAt,
-    now.toISOString(),
+  await db.execute(
+    `INSERT INTO order_confirmations (
+       confirmation_id, user_id, cart_hash, subtotal, delivery_fee, gst, total,
+       delivery_address, requires_high_value, expires_at, created_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [
+      confirmationId,
+      user.id,
+      cartHash,
+      cart.subtotal,
+      cart.deliveryFee,
+      cart.gst,
+      cart.total,
+      deliveryAddress,
+      Boolean(cart.requiresHighValueReconfirmation),
+      expiresAt,
+      now.toISOString(),
+    ],
   );
 
   return {
@@ -957,7 +952,7 @@ function mapOrderRow(row: DbOrderRow): OrderView {
     remainingMinutes = 0;
   } else if (lifecycleIndex >= 0) {
     const fraction = (ORDER_LIFECYCLE.length - 1 - lifecycleIndex) / (ORDER_LIFECYCLE.length - 1);
-    remainingMinutes = Math.max(2, Math.round(row.estimated_eta_minutes * fraction));
+    remainingMinutes = Math.max(2, Math.round(Number(row.estimated_eta_minutes) * fraction));
   }
 
   return {
@@ -965,17 +960,17 @@ function mapOrderRow(row: DbOrderRow): OrderView {
     userId: row.user_id,
     status: row.status,
     items,
-    subtotal: row.subtotal,
-    deliveryFee: row.delivery_fee,
-    gst: row.gst,
-    total: row.total,
-    estimatedEtaMinutes: row.estimated_eta_minutes,
+    subtotal: Number(row.subtotal),
+    deliveryFee: Number(row.delivery_fee),
+    gst: Number(row.gst),
+    total: Number(row.total),
+    estimatedEtaMinutes: Number(row.estimated_eta_minutes),
     remainingMinutes,
     deliveryAddress: row.delivery_address,
     restaurantNames,
     timeline,
     canCancel: CANCELLABLE_STATUSES.has(row.status),
-    highValueConfirmed: row.high_value_confirmed === 1,
+    highValueConfirmed: Boolean(row.high_value_confirmed),
     cancelReason: row.cancel_reason,
     groupCode: row.group_code,
     paymentMethod: row.payment_method ?? 'COD',
@@ -986,8 +981,8 @@ function mapOrderRow(row: DbOrderRow): OrderView {
   };
 }
 
-export function placeOrder(
-  db: DatabaseSync,
+export async function placeOrder(
+  db: TwiggyDb,
   user: UserProfile,
   input: {
     confirmationId?: string;
@@ -997,7 +992,7 @@ export function placeOrder(
     paymentMethod?: PaymentMethod;
     paymentProofName?: string | null;
   },
-): OrderView {
+): Promise<OrderView> {
   if (!input.confirmationId || typeof input.confirmationId !== 'string' || !input.confirmationId.trim()) {
     throw new CommerceError(
       'CONFIRMATION_REQUIRED',
@@ -1008,24 +1003,20 @@ export function placeOrder(
 
   const cfmId = input.confirmationId.trim();
 
-  const order = withTransaction(db, () => {
-    const conf = db
-      .prepare(`SELECT * FROM order_confirmations WHERE confirmation_id = ?`)
-      .get(cfmId) as
-      | {
-          confirmation_id: string;
-          user_id: string;
-          cart_hash: string;
-          subtotal: number;
-          delivery_fee: number;
-          gst: number;
-          total: number;
-          delivery_address: string;
-          requires_high_value: number;
-          expires_at: string;
-          used_at: string | null;
-        }
-      | undefined;
+  const order = await withTransaction(db, async (tx) => {
+    const conf = await tx.queryOne<{
+      confirmation_id: string;
+      user_id: string;
+      cart_hash: string;
+      subtotal: number;
+      delivery_fee: number;
+      gst: number;
+      total: number;
+      delivery_address: string;
+      requires_high_value: boolean;
+      expires_at: string;
+      used_at: string | null;
+    }>(`SELECT * FROM order_confirmations WHERE confirmation_id = $1 FOR UPDATE`, [cfmId]);
 
     if (!conf) {
       throw new CommerceError(
@@ -1056,7 +1047,7 @@ export function placeOrder(
       );
     }
 
-    const cart = getCart(db, user);
+    const cart = await getCart(tx, user);
     if (cart.items.length === 0) {
       throw new CommerceError('EMPTY_CART', 'Your cart is empty.', 400);
     }
@@ -1103,7 +1094,7 @@ export function placeOrder(
     }
 
     // GUARDRAIL 4: Double confirmation required above ₹2,000
-    if ((conf.requires_high_value === 1 || cart.total > HIGH_VALUE_THRESHOLD_INR) && input.highValueConfirmed !== true) {
+    if ((Boolean(conf.requires_high_value) || cart.total > HIGH_VALUE_THRESHOLD_INR) && input.highValueConfirmed !== true) {
       throw new CommerceError(
         'HIGH_VALUE_CONFIRMATION_REQUIRED',
         `Order total is ₹${cart.total}, which exceeds ₹${HIGH_VALUE_THRESHOLD_INR}. Ask the user to explicitly confirm this high-value order again, then call place_order with high_value_confirmed: true.`,
@@ -1137,55 +1128,57 @@ export function placeOrder(
       },
     ];
 
-    db.prepare(`UPDATE order_confirmations SET used_at = ? WHERE confirmation_id = ?`).run(now, cfmId);
-    db.prepare(`
-      INSERT INTO orders (
-        id, user_id, status, items_json, subtotal, delivery_fee, gst, total,
-        estimated_eta_minutes, delivery_address, restaurant_names_json, timeline_json,
-        high_value_confirmed, group_code, payment_method, payment_status, payment_proof_name,
-        created_at, updated_at
-      ) VALUES (?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      orderId,
-      user.id,
-      JSON.stringify(cart.items),
-      cart.subtotal,
-      cart.deliveryFee,
-      cart.gst,
-      cart.total,
-      cart.estimatedEtaMinutes,
-      conf.delivery_address,
-      JSON.stringify(restaurantNames),
-      JSON.stringify(timeline),
-      cart.total > HIGH_VALUE_THRESHOLD_INR ? 1 : 0,
-      input.groupCode ?? null,
-      paymentMethod,
-      paymentStatus,
-      safeProofName,
-      now,
-      now,
+    await tx.execute(`UPDATE order_confirmations SET used_at = $1 WHERE confirmation_id = $2`, [now, cfmId]);
+    await tx.execute(
+      `INSERT INTO orders (
+         id, user_id, status, items_json, subtotal, delivery_fee, gst, total,
+         estimated_eta_minutes, delivery_address, restaurant_names_json, timeline_json,
+         high_value_confirmed, group_code, payment_method, payment_status, payment_proof_name,
+         created_at, updated_at
+       ) VALUES ($1, $2, 'PLACED', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+      [
+        orderId,
+        user.id,
+        JSON.stringify(cart.items),
+        cart.subtotal,
+        cart.deliveryFee,
+        cart.gst,
+        cart.total,
+        cart.estimatedEtaMinutes,
+        conf.delivery_address,
+        JSON.stringify(restaurantNames),
+        JSON.stringify(timeline),
+        cart.total > HIGH_VALUE_THRESHOLD_INR,
+        input.groupCode ?? null,
+        paymentMethod,
+        paymentStatus,
+        safeProofName,
+        now,
+        now,
+      ],
     );
 
-    db.prepare(`DELETE FROM cart_items WHERE user_id = ?`).run(user.id);
+    await tx.execute(`DELETE FROM cart_items WHERE user_id = $1`, [user.id]);
 
-    const createdRow = db.prepare(`SELECT * FROM orders WHERE id = ?`).get(orderId) as unknown as DbOrderRow;
-    return mapOrderRow(createdRow);
+    const createdRow = await tx.queryOne<DbOrderRow>(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+    return mapOrderRow(createdRow!);
   });
 
   emitOrderUpdate(order);
   return order;
 }
 
-export function recordOrderDemoPayment(
-  db: DatabaseSync,
+export async function recordOrderDemoPayment(
+  db: TwiggyDb,
   user: UserProfile,
   orderId: string,
   paymentMethod: PaymentMethod,
   proofName?: string | null,
-): OrderView {
-  const row = db
-    .prepare(`SELECT * FROM orders WHERE UPPER(id) = UPPER(?) AND user_id = ?`)
-    .get(orderId.trim(), user.id) as unknown as DbOrderRow | undefined;
+): Promise<OrderView> {
+  const row = await db.queryOne<DbOrderRow>(
+    `SELECT * FROM orders WHERE UPPER(id) = UPPER($1) AND user_id = $2`,
+    [orderId.trim(), user.id],
+  );
   if (!row) {
     throw new CommerceError('ORDER_NOT_FOUND', `Order '${orderId}' not found.`, 404);
   }
@@ -1212,21 +1205,20 @@ export function recordOrderDemoPayment(
   }
 
   const now = new Date().toISOString();
-  db.prepare(`
-    UPDATE orders
-    SET payment_method = ?, payment_status = ?, payment_proof_name = ?, timeline_json = ?, updated_at = ?
-    WHERE id = ? AND user_id = ?
-  `).run(paymentMethod, paymentStatus, safeProofName, JSON.stringify(timeline), now, row.id, user.id);
+  await db.execute(
+    `UPDATE orders
+     SET payment_method = $1, payment_status = $2, payment_proof_name = $3, timeline_json = $4, updated_at = $5
+     WHERE id = $6 AND user_id = $7`,
+    [paymentMethod, paymentStatus, safeProofName, JSON.stringify(timeline), now, row.id, user.id],
+  );
 
-  const updated = trackOrder(db, user, row.id);
+  const updated = await trackOrder(db, user, row.id);
   emitOrderUpdate(updated);
   return updated;
 }
 
-export function trackOrder(db: DatabaseSync, user: UserProfile, orderId: string): OrderView {
-  const row = db
-    .prepare(`SELECT * FROM orders WHERE UPPER(id) = UPPER(?)`)
-    .get(orderId.trim()) as unknown as DbOrderRow | undefined;
+export async function trackOrder(db: TwiggyDb, user: UserProfile, orderId: string): Promise<OrderView> {
+  const row = await db.queryOne<DbOrderRow>(`SELECT * FROM orders WHERE UPPER(id) = UPPER($1)`, [orderId.trim()]);
 
   if (!row) {
     throw new CommerceError('ORDER_NOT_FOUND', `Order '${orderId}' not found.`, 404);
@@ -1237,18 +1229,25 @@ export function trackOrder(db: DatabaseSync, user: UserProfile, orderId: string)
   return mapOrderRow(row);
 }
 
-export function listUserOrders(db: DatabaseSync, user: UserProfile, limit = 20): OrderView[] {
-  const rows = db
-    .prepare(`SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`)
-    .all(user.id, limit) as unknown as DbOrderRow[];
+export async function listUserOrders(db: TwiggyDb, user: UserProfile, limit = 20): Promise<OrderView[]> {
+  const rows = await db.query<DbOrderRow>(
+    `SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
+    [user.id, limit],
+  );
   return rows.map(mapOrderRow);
 }
 
-export function cancelOrder(db: DatabaseSync, user: UserProfile, orderId: string, reason?: string): OrderView {
-  const updated = withTransaction(db, () => {
-    const row = db
-      .prepare(`SELECT * FROM orders WHERE UPPER(id) = UPPER(?)`)
-      .get(orderId.trim()) as unknown as DbOrderRow | undefined;
+export async function cancelOrder(
+  db: TwiggyDb,
+  user: UserProfile,
+  orderId: string,
+  reason?: string,
+): Promise<OrderView> {
+  const updated = await withTransaction(db, async (tx) => {
+    const row = await tx.queryOne<DbOrderRow>(
+      `SELECT * FROM orders WHERE UPPER(id) = UPPER($1) FOR UPDATE`,
+      [orderId.trim()],
+    );
 
     if (!row) {
       throw new CommerceError('ORDER_NOT_FOUND', `Order '${orderId}' not found.`, 404);
@@ -1273,14 +1272,12 @@ export function cancelOrder(db: DatabaseSync, user: UserProfile, orderId: string
     const timeline = JSON.parse(row.timeline_json || '[]') as OrderTimelineEntry[];
     timeline.push({ status: 'CANCELLED', at: now, note: safeReason });
 
-    db.prepare(`UPDATE orders SET status = 'CANCELLED', cancel_reason = ?, timeline_json = ?, updated_at = ? WHERE id = ?`).run(
-      safeReason,
-      JSON.stringify(timeline),
-      now,
-      row.id,
+    await tx.execute(
+      `UPDATE orders SET status = 'CANCELLED', cancel_reason = $1, timeline_json = $2, updated_at = $3 WHERE id = $4`,
+      [safeReason, JSON.stringify(timeline), now, row.id],
     );
-    const nextRow = db.prepare(`SELECT * FROM orders WHERE id = ?`).get(row.id) as unknown as DbOrderRow;
-    return mapOrderRow(nextRow);
+    const nextRow = await tx.queryOne<DbOrderRow>(`SELECT * FROM orders WHERE id = $1`, [row.id]);
+    return mapOrderRow(nextRow!);
   });
 
   emitOrderUpdate(updated);
@@ -1296,8 +1293,12 @@ const STATUS_NOTES: Record<OrderStatus, string> = {
   CANCELLED: 'Order cancelled.',
 };
 
-export function advanceOrderStatus(db: DatabaseSync, orderId: string, requesterUserId?: string): OrderView | null {
-  const row = db.prepare(`SELECT * FROM orders WHERE UPPER(id) = UPPER(?)`).get(orderId.trim()) as unknown as DbOrderRow | undefined;
+export async function advanceOrderStatus(
+  db: TwiggyDb,
+  orderId: string,
+  requesterUserId?: string,
+): Promise<OrderView | null> {
+  const row = await db.queryOne<DbOrderRow>(`SELECT * FROM orders WHERE UPPER(id) = UPPER($1)`, [orderId.trim()]);
   if (!row) return null;
   if (requesterUserId && row.user_id !== requesterUserId) {
     throw new CommerceError('FORBIDDEN', 'You do not have permission to modify this order.', 403);
@@ -1310,50 +1311,57 @@ export function advanceOrderStatus(db: DatabaseSync, orderId: string, requesterU
   const timeline = JSON.parse(row.timeline_json || '[]') as OrderTimelineEntry[];
   timeline.push({ status: nextStatus, at: now, note: STATUS_NOTES[nextStatus] });
 
-  db.prepare(`UPDATE orders SET status = ?, timeline_json = ?, updated_at = ? WHERE id = ?`).run(
+  await db.execute(`UPDATE orders SET status = $1, timeline_json = $2, updated_at = $3 WHERE id = $4`, [
     nextStatus,
     JSON.stringify(timeline),
     now,
     row.id,
-  );
-  const updatedRow = db.prepare(`SELECT * FROM orders WHERE id = ?`).get(row.id) as unknown as DbOrderRow;
-  const order = mapOrderRow(updatedRow);
+  ]);
+  const updatedRow = await db.queryOne<DbOrderRow>(`SELECT * FROM orders WHERE id = $1`, [row.id]);
+  const order = mapOrderRow(updatedRow!);
   emitOrderUpdate(order);
   return order;
 }
 
-export function startOrderSimulator(db: DatabaseSync, intervalMs = config.orderSimIntervalMs): () => void {
+export function startOrderSimulator(db: TwiggyDb, intervalMs = config.orderSimIntervalMs): () => void {
   if (intervalMs <= 0) return () => {};
+  let running = false;
   const timer = setInterval(() => {
-    try {
-      const activeRows = db
-        .prepare(`SELECT id, updated_at FROM orders WHERE status IN ('PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY')`)
-        .all() as Array<{ id: string; updated_at: string }>;
-      const now = Date.now();
-      for (const row of activeRows) {
-        const ageMs = now - new Date(row.updated_at).getTime();
-        if (ageMs >= intervalMs) {
-          advanceOrderStatus(db, row.id);
+    if (running) return;
+    running = true;
+    void (async () => {
+      try {
+        const activeRows = await db.query<{ id: string; updated_at: string }>(
+          `SELECT id, updated_at FROM orders WHERE status IN ('PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY')`,
+        );
+        const now = Date.now();
+        for (const row of activeRows) {
+          const ageMs = now - new Date(row.updated_at).getTime();
+          if (ageMs >= intervalMs) {
+            await advanceOrderStatus(db, row.id);
+          }
         }
+      } catch {
+        // Keep simulator resilient
+      } finally {
+        running = false;
       }
-    } catch {
-      // Keep simulator resilient
-    }
+    })();
   }, Math.max(1000, Math.min(intervalMs, 5000)));
   timer.unref();
   return () => clearInterval(timer);
 }
 
-export function getUserPreferencesSummary(
-  db: DatabaseSync,
+export async function getUserPreferencesSummary(
+  db: TwiggyDb,
   user: UserProfile,
-): {
+): Promise<{
   totalOrders: number;
   favoriteRestaurant: { id: string; name: string; orderCount: number } | null;
   usualDish: { dishId: string; name: string; restaurantId: string; restaurantName: string; count: number; price: number } | null;
   topDishes: Array<{ dishId: string; name: string; restaurantName: string; count: number }>;
-} {
-  const orders = listUserOrders(db, user, 50).filter((o) => o.status !== 'CANCELLED');
+}> {
+  const orders = (await listUserOrders(db, user, 50)).filter((o) => o.status !== 'CANCELLED');
   const dishCounts = new Map<string, { dishId: string; name: string; restaurantId: string; restaurantName: string; count: number; price: number }>();
   const restCounts = new Map<string, { id: string; name: string; orderCount: number }>();
 

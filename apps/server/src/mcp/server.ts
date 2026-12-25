@@ -1,13 +1,13 @@
 import type { Express, Request, Response } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { extractBearerToken, resolveUserFromToken } from '../auth/service.js';
+import type { TwiggyDb } from '../db/index.js';
 import { createTwiggyMcpServer } from './tools.js';
 
-export function registerMcpEndpoint(app: Express, db: DatabaseSync): void {
+export function registerMcpEndpoint(app: Express, db: TwiggyDb): void {
   const handleMcp = async (req: Request, res: Response): Promise<void> => {
     const token = extractBearerToken(req);
-    const user = resolveUserFromToken(db, token);
+    const user = await resolveUserFromToken(db, token);
 
     if (!user) {
       res.setHeader('WWW-Authenticate', 'Bearer realm="twiggy-mcp"');

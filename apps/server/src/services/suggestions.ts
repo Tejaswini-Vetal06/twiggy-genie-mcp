@@ -1,6 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite';
 import type { UserProfile } from '@twiggy/shared';
 import { config } from '../config.js';
+import type { TwiggyDb } from '../db/index.js';
 import { getUserPreferencesSummary, searchRestaurants } from './commerce.js';
 
 interface WeatherSnapshot {
@@ -65,11 +65,11 @@ export async function getCityWeather(lat: number, lng: number): Promise<WeatherS
   return fallback;
 }
 
-export async function getSmartSuggestions(db: DatabaseSync, user: UserProfile) {
+export async function getSmartSuggestions(db: TwiggyDb, user: UserProfile) {
   const now = new Date();
   const hour = now.getHours();
   const weather = await getCityWeather(user.lat, user.lng);
-  const prefs = getUserPreferencesSummary(db, user);
+  const prefs = await getUserPreferencesSummary(db, user);
 
   let mealSlot = 'Dinner';
   let moodPrompt = 'comforting dinner';
@@ -104,7 +104,7 @@ export async function getSmartSuggestions(db: DatabaseSync, user: UserProfile) {
     minSpice = undefined;
   }
 
-  const found = searchRestaurants(db, user, {
+  const found = await searchRestaurants(db, user, {
     query: preferredQuery,
     maxPrice,
     minSpice,
@@ -112,8 +112,9 @@ export async function getSmartSuggestions(db: DatabaseSync, user: UserProfile) {
     sortBy: 'rating',
   });
 
-  const picks = (found.restaurants.length > 0 ? found : searchRestaurants(db, user, { limit: 3, sortBy: 'rating' }))
-    .restaurants.flatMap((r) =>
+  const source = found.restaurants.length > 0 ? found : await searchRestaurants(db, user, { limit: 3, sortBy: 'rating' });
+  const picks = source.restaurants
+    .flatMap((r) =>
       r.sampleSafeDishes.slice(0, 1).map((d) => ({
         dishId: d.id,
         dishName: d.name,

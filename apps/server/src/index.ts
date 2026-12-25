@@ -3,11 +3,10 @@ import http from 'node:http';
 import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { SUPPORTED_CITIES } from '@twiggy/shared';
 import { resolveActiveLlm } from './agent/llm.js';
 import { config } from './config.js';
-import { getDb } from './db/index.js';
+import { getDb, type TwiggyDb } from './db/index.js';
 import { seedDatabase } from './db/seed.js';
 import { registerMcpEndpoint } from './mcp/server.js';
 import { createAuthRouter } from './routes/auth.js';
@@ -21,19 +20,23 @@ import { startOrderSimulator } from './services/commerce.js';
 export interface AppInstance {
   app: express.Express;
   server: http.Server;
-  db: DatabaseSync;
+  db: TwiggyDb;
   stop: () => Promise<void>;
   getBaseUrl: () => string;
 }
 
-export function createTwiggyApp(options?: {
-  dbPath?: string;
+export async function createTwiggyApp(options?: {
+  connectionString?: string;
+  schema?: string;
   simIntervalMs?: number;
-}): { app: express.Express; db: DatabaseSync; startSimulator: () => () => void; setLocalPort: (port: number) => void } {
-  const db = getDb(options?.dbPath);
-  const seedInfo = seedDatabase(db, false);
+}): Promise<{ app: express.Express; db: TwiggyDb; startSimulator: () => () => void; setLocalPort: (port: number) => void }> {
+  const db = await getDb({
+    connectionString: options?.connectionString,
+    schema: options?.schema,
+  });
+  const seedInfo = await seedDatabase(db, false);
   if (!seedInfo.skipped) {
-    console.log(`[twiggy] Seeded ${seedInfo.restaurants} restaurants & ${seedInfo.dishes} dishes.`);
+    console.log(`[twiggy] Seeded PostgreSQL (schema=${db.schema}): ${seedInfo.restaurants} restaurants & ${seedInfo.dishes} dishes.`);
   }
 
   let actualPort = config.port;
@@ -42,36 +45,51 @@ export function createTwiggyApp(options?: {
   app.use(cors({ origin: true, credentials: true }));
   app.use(express.json({ limit: '2mb' }));
 
-  app.get('/api/health', (_req, res) => {
-    const llm = resolveActiveLlm();
-    const restaurantsCount = (db.prepare(`SELECT COUNT(*) AS c FROM restaurants`).get() as { c: number }).c;
-    const dishesCount = (db.prepare(`SELECT COUNT(*) AS c FROM dishes`).get() as { c: number }).c;
-    res.json({
-      ok: true,
-      service: 'twiggy-genie-mcp',
-      restaurants: restaurantsCount,
-      dishes: dishesCount,
-      cities: Object.values(SUPPORTED_CITIES).map((c) => c.name),
-      mcpEndpoint: '/mcp',
-      llm: { provider: llm.provider, model: llm.model },
-      time: new Date().toISOString(),
-    });
+  app.get('/api/health', async (_req, res) => {
+    try {
+      const llm = resolveActiveLlm();
+      const restaurantsRow = await db.queryOne<{ c: number }>(`SELECT COUNT(*)::int AS c FROM restaurants`);
+      const dishesRow = await db.queryOne<{ c: number }>(`SELECT COUNT(*)::int AS c FROM dishes`);
+      res.json({
+        ok: true,
+        service: 'twiggy-genie-mcp',
+        database: 'postgresql',
+        neonBranch: config.neonBranch ?? null,
+        schema: db.schema,
+        restaurants: Number(restaurantsRow?.c ?? 0),
+        dishes: Number(dishesRow?.c ?? 0),
+        cities: Object.values(SUPPORTED_CITIES).map((c) => c.name),
+        mcpEndpoint: '/mcp',
+        llm: { provider: llm.provider, model: llm.model },
+        time: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(503).json({
+        ok: false,
+        database: 'postgresql',
+        error: err instanceof Error ? err.message : 'Database health check failed',
+      });
+    }
   });
 
   // Public metadata for UI city/filter selectors
-  app.get('/api/meta', (_req, res) => {
-    const cuisines = (db.prepare(`SELECT DISTINCT cuisine FROM restaurants ORDER BY cuisine`).all() as Array<{ cuisine: string }>).map(
-      (r) => r.cuisine,
-    );
-    const llm = resolveActiveLlm();
-    res.json({
-      cities: Object.values(SUPPORTED_CITIES),
-      cuisines,
-      allergens: ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'],
-      diets: ['veg', 'jain', 'eggetarian', 'nonveg'],
-      llm: { provider: llm.provider, model: llm.model },
-      publicBaseUrl: config.publicBaseUrl,
-    });
+  app.get('/api/meta', async (_req, res) => {
+    try {
+      const cuisines = (await db.query<{ cuisine: string }>(`SELECT DISTINCT cuisine FROM restaurants ORDER BY cuisine`)).map(
+        (r) => r.cuisine,
+      );
+      const llm = resolveActiveLlm();
+      res.json({
+        cities: Object.values(SUPPORTED_CITIES),
+        cuisines,
+        allergens: ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'],
+        diets: ['veg', 'jain', 'eggetarian', 'nonveg'],
+        llm: { provider: llm.provider, model: llm.model },
+        publicBaseUrl: config.publicBaseUrl,
+      });
+    } catch (err) {
+      res.status(500).json({ error: 'META_ERROR', message: err instanceof Error ? err.message : 'Failed' });
+    }
   });
 
   app.use('/api/auth', createAuthRouter(db));
@@ -140,7 +158,7 @@ export function createTwiggyApp(options?: {
 }
 
 export async function startServer(port = config.port): Promise<AppInstance> {
-  const { app, db, startSimulator, setLocalPort } = createTwiggyApp();
+  const { app, db, startSimulator, setLocalPort } = await createTwiggyApp();
   const stopSim = startSimulator();
 
   const server = http.createServer(app);
@@ -159,6 +177,7 @@ export async function startServer(port = config.port): Promise<AppInstance> {
     stop: async () => {
       stopSim();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await db.close();
     },
   };
 }
@@ -171,6 +190,7 @@ if (isMain || isBuiltMain) {
     .then((inst) => {
       const llm = resolveActiveLlm();
       console.log(`\n🍛 Twiggy Genie server listening at ${inst.getBaseUrl()}`);
+      console.log(`   • Database     : PostgreSQL (Neon-ready, schema=${inst.db.schema})`);
       console.log(`   • MCP endpoint : ${inst.getBaseUrl()}/mcp (Streamable HTTP, Bearer auth)`);
       console.log(`   • Eval token   : POST ${inst.getBaseUrl()}/api/eval/token`);
       console.log(`   • LLM mode     : ${llm.provider} (${llm.model})`);

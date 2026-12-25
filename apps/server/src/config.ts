@@ -26,10 +26,10 @@ if ((process.env.NODE_ENV ?? 'development') === 'production' && !process.env.AUT
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   nodeEnv: process.env.NODE_ENV ?? 'development',
-  databasePath: path.resolve(
-    REPO_ROOT,
-    process.env.DATABASE_PATH ?? 'data/twiggy.db',
-  ),
+  databaseUrl: (process.env.DATABASE_URL ?? '').trim(),
+  databaseUrlUnpooled: (process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? '').trim(),
+  databaseSchema: (process.env.DATABASE_SCHEMA ?? 'public').trim() || 'public',
+  neonBranch: (process.env.NEON_BRANCH ?? '').trim() || undefined,
   datasetDir: path.resolve(
     REPO_ROOT,
     process.env.DATASET_DIR ?? 'data/raw/twiggy_genie_v1',

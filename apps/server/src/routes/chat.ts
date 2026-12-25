@@ -1,14 +1,14 @@
 import { Router } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { getChatHistory, runGenieTurn } from '../agent/genie.js';
 import { requireAuth, type AuthedRequest } from '../auth/service.js';
+import type { TwiggyDb } from '../db/index.js';
 
-export function createChatRouter(db: DatabaseSync, getLocalMcpUrl: () => string): Router {
+export function createChatRouter(db: TwiggyDb, getLocalMcpUrl: () => string): Router {
   const router = Router();
   const auth = requireAuth(db);
 
-  router.get('/history/:sessionId', auth, (req: AuthedRequest, res) => {
-    const messages = getChatHistory(db, req.user!.id, String(req.params.sessionId));
+  router.get('/history/:sessionId', auth, async (req: AuthedRequest, res) => {
+    const messages = await getChatHistory(db, req.user!.id, String(req.params.sessionId));
     res.json({ messages });
   });
 

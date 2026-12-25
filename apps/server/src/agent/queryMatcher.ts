@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { TwiggyDb } from '../db/index.js';
 import {
   computeEta,
   evaluateDishSafety,
@@ -780,8 +780,8 @@ export interface MatchedDishResult extends DishWithMeta {
   matchScore: number;
 }
 
-export function findMatchingDishesInDb(
-  db: DatabaseSync,
+export async function findMatchingDishesInDb(
+  db: TwiggyDb,
   user: UserProfile,
   intent: ParsedFoodIntent,
   options: {
@@ -791,7 +791,7 @@ export function findMatchingDishesInDb(
     excludeDishNames?: string[];
     limit?: number;
   } = {},
-): MatchedDishResult[] {
+): Promise<MatchedDishResult[]> {
   const excludedIds = new Set((options.excludeDishIds ?? []).map((id) => id.toUpperCase()));
   const excludedNames = new Set((options.excludeDishNames ?? []).map((n) => n.toLowerCase().trim()));
   const targetCity =
@@ -805,32 +805,51 @@ export function findMatchingDishesInDb(
       : user.diet;
   const effectiveAllergens = normalizeAllergens([...user.allergens, ...(options.excludeAllergens ?? [])]);
 
-  const rows = db
-    .prepare(
-      targetCity.toLowerCase() === 'all'
-        ? `SELECT d.*, r.name AS r_name, r.city AS r_city, r.cuisine AS r_cuisine, r.is_open AS r_open, r.lat AS r_lat, r.lng AS r_lng
-           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 1`
-        : `SELECT d.*, r.name AS r_name, r.city AS r_city, r.cuisine AS r_cuisine, r.is_open AS r_open, r.lat AS r_lat, r.lng AS r_lng
-           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 1 AND LOWER(r.city) = LOWER(?)`,
-    )
-    .all(...(targetCity.toLowerCase() === 'all' ? [] : [targetCity])) as unknown as Array<{
-    id: string;
-    restaurant_id: string;
-    name: string;
-    veg_type: VegType;
-    jain_friendly: number;
-    spice_level: number;
-    allergens_json: string;
-    price: number;
-    prep_minutes: number;
-    rating: number;
-    r_name: string;
-    r_city: string;
-    r_cuisine: string;
-    r_open: number;
-    r_lat: number;
-    r_lng: number;
-  }>;
+  const rows =
+    targetCity.toLowerCase() === 'all'
+      ? await db.query<{
+          id: string;
+          restaurant_id: string;
+          name: string;
+          veg_type: VegType;
+          jain_friendly: boolean;
+          spice_level: number;
+          allergens_json: string;
+          price: number;
+          prep_minutes: number;
+          rating: number;
+          r_name: string;
+          r_city: string;
+          r_cuisine: string;
+          r_open: boolean;
+          r_lat: number;
+          r_lng: number;
+        }>(
+          `SELECT d.*, r.name AS r_name, r.city AS r_city, r.cuisine AS r_cuisine, r.is_open AS r_open, r.lat AS r_lat, r.lng AS r_lng
+           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = TRUE`,
+        )
+      : await db.query<{
+          id: string;
+          restaurant_id: string;
+          name: string;
+          veg_type: VegType;
+          jain_friendly: boolean;
+          spice_level: number;
+          allergens_json: string;
+          price: number;
+          prep_minutes: number;
+          rating: number;
+          r_name: string;
+          r_city: string;
+          r_cuisine: string;
+          r_open: boolean;
+          r_lat: number;
+          r_lng: number;
+        }>(
+          `SELECT d.*, r.name AS r_name, r.city AS r_city, r.cuisine AS r_cuisine, r.is_open AS r_open, r.lat AS r_lat, r.lng AS r_lng
+           FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = TRUE AND LOWER(r.city) = LOWER($1)`,
+          [targetCity],
+        );
 
   const matches: MatchedDishResult[] = [];
   for (const row of rows) {
@@ -839,7 +858,7 @@ export function findMatchingDishesInDb(
     if (excludedNames.has(baseRowName) || excludedNames.has(row.name.toLowerCase())) continue;
     const allergens = normalizeAllergens(JSON.parse(row.allergens_json || '[]') as string[]);
     const safety = evaluateDishSafety(
-      { name: row.name, vegType: row.veg_type, jainFriendly: row.jain_friendly === 1, allergens },
+      { name: row.name, vegType: row.veg_type, jainFriendly: Boolean(row.jain_friendly), allergens },
       { diet: effectiveDiet, allergens: effectiveAllergens },
     );
     if (!safety.safe) continue;
@@ -901,35 +920,35 @@ export function findMatchingDishesInDb(
       }
     }
 
-    const distanceKm = haversineDistanceKm(user.lat, user.lng, row.r_lat, row.r_lng);
-    const { travelMinutes, etaMinutes } = computeEta(row.prep_minutes, distanceKm);
+    const distanceKm = haversineDistanceKm(user.lat, user.lng, Number(row.r_lat), Number(row.r_lng));
+    const { travelMinutes, etaMinutes } = computeEta(Number(row.prep_minutes), distanceKm);
 
-    if (typeof intent.maxPrice === 'number' && row.price > intent.maxPrice) continue;
+    if (typeof intent.maxPrice === 'number' && Number(row.price) > intent.maxPrice) continue;
     if (typeof intent.maxEta === 'number' && etaMinutes > intent.maxEta) continue;
-    if (typeof intent.minSpice === 'number' && row.spice_level < intent.minSpice) continue;
-    if (typeof intent.maxSpice === 'number' && row.spice_level > intent.maxSpice) continue;
+    if (typeof intent.minSpice === 'number' && Number(row.spice_level) < intent.minSpice) continue;
+    if (typeof intent.maxSpice === 'number' && Number(row.spice_level) > intent.maxSpice) continue;
 
     matches.push({
       id: row.id,
       restaurantId: row.restaurant_id,
       restaurantName: row.r_name,
-      restaurantIsOpen: row.r_open === 1,
+      restaurantIsOpen: Boolean(row.r_open),
       restaurantCity: row.r_city,
       cuisine: row.r_cuisine,
       name: row.name,
       vegType: row.veg_type,
-      jainFriendly: row.jain_friendly === 1,
-      spiceLevel: row.spice_level,
+      jainFriendly: Boolean(row.jain_friendly),
+      spiceLevel: Number(row.spice_level),
       allergens,
-      price: row.price,
-      prepMinutes: row.prep_minutes,
+      price: Number(row.price),
+      prepMinutes: Number(row.prep_minutes),
       travelMinutes,
       etaMinutes,
       distanceKm,
-      rating: row.rating,
+      rating: Number(row.rating),
       safeForUser: true,
       blockedReasons: [],
-      matchScore: score + row.rating * 5,
+      matchScore: score + Number(row.rating) * 5,
     });
   }
 

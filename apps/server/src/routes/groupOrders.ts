@@ -1,7 +1,7 @@
 import { Router, type Response } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { extractBearerToken, requireAuth, resolveUserFromToken, type AuthedRequest } from '../auth/service.js';
 import { config } from '../config.js';
+import type { TwiggyDb } from '../db/index.js';
 import { CommerceError } from '../services/commerce.js';
 import {
   addItemToGroupOrder,
@@ -21,14 +21,14 @@ function handleErr(res: Response, err: unknown): void {
   res.status(500).json({ error: 'INTERNAL_ERROR', message: msg });
 }
 
-export function createGroupOrdersRouter(db: DatabaseSync): Router {
+export function createGroupOrdersRouter(db: TwiggyDb): Router {
   const router = Router();
   const auth = requireAuth(db);
 
-  router.post('/', auth, (req: AuthedRequest, res) => {
+  router.post('/', auth, async (req: AuthedRequest, res) => {
     try {
       const title = typeof req.body?.title === 'string' ? req.body.title : undefined;
-      const group = createGroupOrder(db, req.user!, title);
+      const group = await createGroupOrder(db, req.user!, title);
       res.status(201).json({
         group,
         shareUrl: `${config.publicBaseUrl}/?group=${group.code}`,
@@ -39,9 +39,9 @@ export function createGroupOrdersRouter(db: DatabaseSync): Router {
   });
 
   // Shared link read endpoint — accessible by friends with the group code
-  router.get('/:code', (req, res) => {
+  router.get('/:code', async (req, res) => {
     try {
-      const group = getGroupOrder(db, String(req.params.code));
+      const group = await getGroupOrder(db, String(req.params.code));
       res.json({ group });
     } catch (err) {
       handleErr(res, err);
@@ -49,15 +49,15 @@ export function createGroupOrdersRouter(db: DatabaseSync): Router {
   });
 
   // Shared link add-item endpoint — friends can join without logging in
-  router.post('/:code/items', (req, res) => {
+  router.post('/:code/items', async (req, res) => {
     try {
       const token = extractBearerToken(req);
-      const user = resolveUserFromToken(db, token) ?? undefined;
+      const user = (await resolveUserFromToken(db, token)) ?? undefined;
       const participantName = String(req.body?.participant_name ?? req.body?.participantName ?? user?.name ?? 'Guest');
       const dishId = String(req.body?.dish_id ?? req.body?.dishId ?? '');
       const quantity = Number(req.body?.quantity ?? 1);
       const notes = typeof req.body?.notes === 'string' ? req.body.notes : undefined;
-      const group = addItemToGroupOrder(db, String(req.params.code), {
+      const group = await addItemToGroupOrder(db, String(req.params.code), {
         participantName,
         dishId,
         quantity,
@@ -70,27 +70,27 @@ export function createGroupOrdersRouter(db: DatabaseSync): Router {
     }
   });
 
-  router.delete('/:code/items/:itemId', (req, res) => {
+  router.delete('/:code/items/:itemId', async (req, res) => {
     try {
-      const group = removeGroupOrderItem(db, String(req.params.code), String(req.params.itemId));
+      const group = await removeGroupOrderItem(db, String(req.params.code), String(req.params.itemId));
       res.json({ group });
     } catch (err) {
       handleErr(res, err);
     }
   });
 
-  router.post('/:code/load-cart', auth, (req: AuthedRequest, res) => {
+  router.post('/:code/load-cart', auth, async (req: AuthedRequest, res) => {
     try {
-      const cart = syncGroupOrderToHostCart(db, req.user!, String(req.params.code));
+      const cart = await syncGroupOrderToHostCart(db, req.user!, String(req.params.code));
       res.json({ cart });
     } catch (err) {
       handleErr(res, err);
     }
   });
 
-  router.get('/:code/events', (req, res) => {
+  router.get('/:code/events', async (req, res) => {
     try {
-      const group = getGroupOrder(db, String(req.params.code));
+      const group = await getGroupOrder(db, String(req.params.code));
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');

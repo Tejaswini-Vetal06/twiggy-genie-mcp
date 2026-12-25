@@ -1,34 +1,240 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Pool, type PoolClient, type QueryResultRow } from 'pg';
 import { config } from '../config.js';
 
-let dbInstance: DatabaseSync | null = null;
+export interface TwiggyDb {
+  readonly schema: string;
+  query<T extends QueryResultRow = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
+  queryOne<T extends QueryResultRow = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  execute(sql: string, params?: unknown[]): Promise<{ rowCount: number }>;
+  exec(sql: string): Promise<void>;
+  transaction<T>(fn: (tx: TwiggyDb) => Promise<T>): Promise<T>;
+  dropSchema(): Promise<void>;
+  close(): Promise<void>;
+}
 
-export function getDb(overridePath?: string): DatabaseSync {
-  if (dbInstance && !overridePath) return dbInstance;
-  const targetPath = overridePath ?? config.databasePath;
-  if (targetPath !== ':memory:') {
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+export interface DbConnectOptions {
+  connectionString?: string;
+  unpooledConnectionString?: string;
+  schema?: string;
+}
+
+const VALID_SCHEMA_RE = /^[a-z_][a-z0-9_]{0,62}$/i;
+
+function assertSafeSchema(schema: string): string {
+  if (!VALID_SCHEMA_RE.test(schema)) {
+    throw new Error(`Invalid PostgreSQL schema name: '${schema}'`);
   }
-  const db = new DatabaseSync(targetPath);
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA busy_timeout = 5000;');
-  initSchema(db);
-  if (!overridePath) dbInstance = db;
+  return schema;
+}
+
+function normalizeConnectionString(connectionString: string): string {
+  try {
+    const parsed = new URL(connectionString);
+    const mode = parsed.searchParams.get('sslmode');
+    if (mode && ['require', 'prefer', 'verify-ca'].includes(mode.toLowerCase())) {
+      parsed.searchParams.set('sslmode', 'verify-full');
+      return parsed.toString();
+    }
+  } catch {
+    // Keep original if non-standard URI
+  }
+  return connectionString;
+}
+
+function resolveSslConfig(connectionString: string): false | { rejectUnauthorized: boolean } | undefined {
+  const lower = connectionString.toLowerCase();
+  if (lower.includes('sslmode=disable')) return false;
+  if (
+    lower.includes('neon.tech') ||
+    lower.includes('sslmode=require') ||
+    lower.includes('sslmode=verify-full') ||
+    lower.includes('sslmode=verify-ca') ||
+    lower.includes('sslmode=prefer') ||
+    (process.env.PGSSLMODE ?? '').toLowerCase() === 'require'
+  ) {
+    return { rejectUnauthorized: true };
+  }
+  return undefined;
+}
+
+function createClientWrapper(client: PoolClient, schema: string): TwiggyDb {
+  const txDb: TwiggyDb = {
+    schema,
+    async query<T extends QueryResultRow = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+      const res = await client.query<T>(sql, params);
+      return res.rows;
+    },
+    async queryOne<T extends QueryResultRow = Record<string, unknown>>(
+      sql: string,
+      params: unknown[] = [],
+    ): Promise<T | undefined> {
+      const res = await client.query<T>(sql, params);
+      return res.rows[0];
+    },
+    async execute(sql: string, params: unknown[] = []): Promise<{ rowCount: number }> {
+      const res = await client.query(sql, params);
+      return { rowCount: res.rowCount ?? 0 };
+    },
+    async exec(sql: string): Promise<void> {
+      await client.query(sql);
+    },
+    async transaction<T>(fn: (tx: TwiggyDb) => Promise<T>): Promise<T> {
+      // Already inside a transaction on this PoolClient
+      return fn(txDb);
+    },
+    async dropSchema(): Promise<void> {
+      if (schema !== 'public') {
+        await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      }
+    },
+    async close(): Promise<void> {
+      // Managed by outer transaction
+    },
+  };
+  return txDb;
+}
+
+function createPoolWrapper(pool: Pool, schema: string): TwiggyDb {
+  const setPathPrefix = schema !== 'public' ? `SET search_path TO "${schema}", public` : null;
+
+  async function withClient<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    try {
+      if (setPathPrefix) {
+        await client.query(setPathPrefix);
+      }
+      return await fn(client);
+    } finally {
+      client.release();
+    }
+  }
+
+  return {
+    schema,
+    async query<T extends QueryResultRow = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+      return withClient(async (client) => {
+        const res = await client.query<T>(sql, params);
+        return res.rows;
+      });
+    },
+    async queryOne<T extends QueryResultRow = Record<string, unknown>>(
+      sql: string,
+      params: unknown[] = [],
+    ): Promise<T | undefined> {
+      return withClient(async (client) => {
+        const res = await client.query<T>(sql, params);
+        return res.rows[0];
+      });
+    },
+    async execute(sql: string, params: unknown[] = []): Promise<{ rowCount: number }> {
+      return withClient(async (client) => {
+        const res = await client.query(sql, params);
+        return { rowCount: res.rowCount ?? 0 };
+      });
+    },
+    async exec(sql: string): Promise<void> {
+      return withClient(async (client) => {
+        await client.query(sql);
+      });
+    },
+    async transaction<T>(fn: (tx: TwiggyDb) => Promise<T>): Promise<T> {
+      return withClient(async (client) => {
+        await client.query('BEGIN');
+        try {
+          const result = await fn(createClientWrapper(client, schema));
+          await client.query('COMMIT');
+          return result;
+        } catch (err) {
+          try {
+            await client.query('ROLLBACK');
+          } catch {
+            // Ignore secondary rollback error
+          }
+          throw err;
+        }
+      });
+    },
+    async dropSchema(): Promise<void> {
+      if (schema !== 'public') {
+        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      }
+    },
+    async close(): Promise<void> {
+      await pool.end();
+    },
+  };
+}
+
+let dbInstance: TwiggyDb | null = null;
+
+export async function getDb(options?: DbConnectOptions): Promise<TwiggyDb> {
+  const isDefault = !options?.connectionString && !options?.unpooledConnectionString && !options?.schema;
+  if (dbInstance && isDefault) return dbInstance;
+
+  const pooledUrl = (options?.connectionString ?? process.env.DATABASE_URL ?? config.databaseUrl).trim();
+  const unpooledUrl = (
+    options?.unpooledConnectionString ??
+    process.env.DATABASE_URL_UNPOOLED ??
+    config.databaseUrlUnpooled ??
+    pooledUrl
+  ).trim();
+
+  if (!pooledUrl && !unpooledUrl) {
+    throw new Error(
+      'Missing DATABASE_URL. Configure your Neon PostgreSQL connection string in .env (or run `neon deploy` to pull DATABASE_URL and DATABASE_URL_UNPOOLED).',
+    );
+  }
+
+  const schema = assertSafeSchema(options?.schema ?? config.databaseSchema ?? 'public');
+
+  // Per Neon Postgres best practices:
+  // - Use direct/unpooled connection (DATABASE_URL_UNPOOLED) for DDL migrations and session-scoped `SET search_path` (isolated test schemas).
+  // - Use pooled connection (DATABASE_URL, -pooler) for normal application query traffic on the default `public` schema.
+  const migrationUrl = normalizeConnectionString(unpooledUrl || pooledUrl);
+  const runtimeUrl = normalizeConnectionString(schema !== 'public' ? migrationUrl : pooledUrl || unpooledUrl);
+
+  // Run idempotent DDL schema init over direct/unpooled connection so PgBouncer transaction pooling never interferes.
+  const migrationPool = new Pool({
+    connectionString: migrationUrl,
+    ssl: resolveSslConfig(migrationUrl),
+    max: 1,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 15_000,
+  });
+  try {
+    if (schema !== 'public') {
+      await migrationPool.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+    }
+    const migrationDb = createPoolWrapper(migrationPool, schema);
+    await initSchema(migrationDb);
+  } finally {
+    await migrationPool.end();
+  }
+
+  const pool = new Pool({
+    connectionString: runtimeUrl,
+    ssl: resolveSslConfig(runtimeUrl),
+    max: isDefault ? 10 : 5,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 15_000,
+  });
+
+  const db = createPoolWrapper(pool, schema);
+
+  if (isDefault) dbInstance = db;
   return db;
 }
 
-export function closeDb(): void {
+export async function closeDb(): Promise<void> {
   if (dbInstance) {
-    dbInstance.close();
+    const target = dbInstance;
     dbInstance = null;
+    await target.close();
   }
 }
 
-export function initSchema(db: DatabaseSync): void {
-  db.exec(`
+export async function initSchema(db: TwiggyDb): Promise<void> {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
@@ -36,12 +242,12 @@ export function initSchema(db: DatabaseSync): void {
       name TEXT NOT NULL,
       address TEXT NOT NULL,
       city TEXT NOT NULL,
-      lat REAL NOT NULL,
-      lng REAL NOT NULL,
+      lat DOUBLE PRECISION NOT NULL,
+      lng DOUBLE PRECISION NOT NULL,
       diet TEXT NOT NULL CHECK (diet IN ('veg','jain','eggetarian','nonveg')),
       allergens_json TEXT NOT NULL DEFAULT '[]',
       budget INTEGER NOT NULL DEFAULT 500,
-      is_eval INTEGER NOT NULL DEFAULT 0,
+      is_eval BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TEXT NOT NULL
     );
 
@@ -62,11 +268,11 @@ export function initSchema(db: DatabaseSync): void {
       city TEXT NOT NULL,
       cuisine TEXT NOT NULL,
       description TEXT NOT NULL,
-      lat REAL NOT NULL,
-      lng REAL NOT NULL,
-      rating REAL NOT NULL,
+      lat DOUBLE PRECISION NOT NULL,
+      lng DOUBLE PRECISION NOT NULL,
+      rating DOUBLE PRECISION NOT NULL,
       open_hours TEXT NOT NULL,
-      is_open INTEGER NOT NULL,
+      is_open BOOLEAN NOT NULL,
       price_band INTEGER NOT NULL
     );
 
@@ -78,12 +284,12 @@ export function initSchema(db: DatabaseSync): void {
       restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       veg_type TEXT NOT NULL CHECK (veg_type IN ('veg','egg','nonveg')),
-      jain_friendly INTEGER NOT NULL DEFAULT 0,
+      jain_friendly BOOLEAN NOT NULL DEFAULT FALSE,
       spice_level INTEGER NOT NULL DEFAULT 0,
       allergens_json TEXT NOT NULL DEFAULT '[]',
       price INTEGER NOT NULL,
       prep_minutes INTEGER NOT NULL,
-      rating REAL NOT NULL
+      rating DOUBLE PRECISION NOT NULL
     );
 
     CREATE INDEX IF NOT EXISTS idx_dishes_restaurant ON dishes(restaurant_id);
@@ -107,7 +313,7 @@ export function initSchema(db: DatabaseSync): void {
       gst INTEGER NOT NULL,
       total INTEGER NOT NULL,
       delivery_address TEXT NOT NULL,
-      requires_high_value INTEGER NOT NULL DEFAULT 0,
+      requires_high_value BOOLEAN NOT NULL DEFAULT FALSE,
       expires_at TEXT NOT NULL,
       used_at TEXT,
       created_at TEXT NOT NULL
@@ -128,7 +334,7 @@ export function initSchema(db: DatabaseSync): void {
       delivery_address TEXT NOT NULL,
       restaurant_names_json TEXT NOT NULL,
       timeline_json TEXT NOT NULL,
-      high_value_confirmed INTEGER NOT NULL DEFAULT 0,
+      high_value_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
       cancel_reason TEXT,
       group_code TEXT,
       payment_method TEXT NOT NULL DEFAULT 'COD',
@@ -174,30 +380,13 @@ export function initSchema(db: DatabaseSync): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_group_items_code ON group_order_items(group_code);
-  `);
 
-  // Idempotent migration for existing databases created before demo payment columns
-  const cols = db.prepare(`PRAGMA table_info(orders)`).all() as unknown as Array<{ name: string }>;
-  const colNames = new Set(cols.map((c) => c.name));
-  if (!colNames.has('payment_method')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'COD'`);
-  }
-  if (!colNames.has('payment_status')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'COD_PENDING'`);
-  }
-  if (!colNames.has('payment_proof_name')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN payment_proof_name TEXT`);
-  }
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'COD';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'COD_PENDING';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_proof_name TEXT;
+  `);
 }
 
-export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = fn();
-    db.exec('COMMIT');
-    return result;
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+export async function withTransaction<T>(db: TwiggyDb, fn: (tx: TwiggyDb) => Promise<T>): Promise<T> {
+  return db.transaction(fn);
 }
