@@ -19,9 +19,9 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/app-live-demo.png" alt="Twiggy Genie Live Web App — Ask Twiggy AI, MCP Tool-Call Trace, Live Cart & Guardrails, and Per-City Weather" width="100%" />
+  <img src="docs/images/app-live-demo.jpg" alt="Twiggy Genie Live Web App — Ask Twiggy AI, Live Food Cards, Live Cart & Guardrails, and Per-City Weather" width="100%" />
 </p>
-<p align="center"><em>Live Twiggy Genie workspace: 6-city switcher + live Open-Meteo weather (top bar), real-time MCP Tool-Call Trace (center), and always-visible Live Cart &amp; Code-Level Guardrails panel (right).</em></p>
+<p align="center"><em>Live Twiggy Genie workspace: 6-city switcher + live Open-Meteo weather (top bar), real DB-grounded food recommendation cards in Ask Twiggy AI (center), and always-visible Live Cart &amp; Code-Level Guardrails panel (right).</em></p>
 
 ---
 
