@@ -96,8 +96,8 @@ export function RestaurantsPage() {
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('restaurants.title')}</h1>
-          <p className="text-xs text-[#777777]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#2C1A10]">{t('restaurants.title')}</h1>
+          <p className="text-xs text-[#6F5442]">
             {t('restaurants.subtitle', {
               city,
               diet: user ? translateDiet(uiLanguage, user.diet) : '',
@@ -124,8 +124,8 @@ export function RestaurantsPage() {
           }}
           className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-extrabold transition ${
             !query && !cuisine
-              ? 'border-[#FF6B2C] bg-[#FF6B2C] text-white'
-              : 'border-[#F0E3DA] bg-white text-[#242424] hover:border-[#FFD2B8]'
+              ? 'border-[#D96B1B] bg-[#D96B1B] text-white'
+              : 'border-[#F0E3DA] bg-white text-[#2C1A10] hover:border-[#FFD2B8]'
           }`}
         >
           {t('cat.all')}
@@ -139,8 +139,8 @@ export function RestaurantsPage() {
               onClick={() => setQuery(active ? '' : cat.query)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
                 active
-                  ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                  : 'border-[#F0E3DA] bg-white text-[#242424] hover:border-[#FFD2B8]'
+                  ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                  : 'border-[#F0E3DA] bg-white text-[#2C1A10] hover:border-[#FFD2B8]'
               }`}
             >
               <span>{cat.emoji}</span>
@@ -154,12 +154,12 @@ export function RestaurantsPage() {
       <Card padding="md" className="space-y-4">
         <div className="grid gap-3 md:grid-cols-12">
           <div className="relative md:col-span-5">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F5442]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('restaurants.searchPlaceholder')}
-              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] pl-10 pr-3 text-sm outline-none focus:border-[#FF6B2C] focus:bg-white"
+              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] pl-10 pr-3 text-sm outline-none focus:border-[#D96B1B] focus:bg-white"
             />
           </div>
 
@@ -167,7 +167,7 @@ export function RestaurantsPage() {
             aria-label={t('login.cityLabel')}
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-bold text-[#242424] outline-none focus:border-[#FF6B2C] md:col-span-2"
+            className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3 text-xs font-bold text-[#2C1A10] outline-none focus:border-[#D96B1B] md:col-span-2"
           >
             {cities.map((c) => (
               <option key={c} value={c}>
@@ -180,7 +180,7 @@ export function RestaurantsPage() {
             aria-label={t('restaurants.allCuisines')}
             value={cuisine}
             onChange={(e) => setCuisine(e.target.value)}
-            className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-bold text-[#242424] outline-none focus:border-[#FF6B2C] md:col-span-3"
+            className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3 text-xs font-bold text-[#2C1A10] outline-none focus:border-[#D96B1B] md:col-span-3"
           >
             <option value="">{t('restaurants.allCuisines')}</option>
             {cuisines.map((c) => (
@@ -194,7 +194,7 @@ export function RestaurantsPage() {
             aria-label="Sort by"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'rating' | 'eta' | 'distance' | 'price')}
-            className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-bold text-[#242424] outline-none focus:border-[#FF6B2C] md:col-span-2"
+            className="h-10 rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3 text-xs font-bold text-[#2C1A10] outline-none focus:border-[#D96B1B] md:col-span-2"
           >
             <option value="rating">{t('restaurants.sortRating')}</option>
             <option value="eta">{t('restaurants.sortEta')}</option>
@@ -205,8 +205,8 @@ export function RestaurantsPage() {
 
         {/* Fine-Grained Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 border-t border-[#F5ECE4] pt-3">
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#777777]">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF6B2C]" />
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#6F5442]">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#D96B1B]" />
             {t('restaurants.filters')}
           </span>
 
@@ -214,7 +214,7 @@ export function RestaurantsPage() {
             aria-label="Rating filter"
             value={minRating}
             onChange={(e) => setMinRating(e.target.value)}
-            className="h-8 rounded-lg border border-[#E8D5C7] bg-white px-2.5 text-xs font-semibold text-[#242424]"
+            className="h-8 rounded-lg border border-[#E8D5C7] bg-white px-2.5 text-xs font-semibold text-[#2C1A10]"
           >
             <option value="">{t('restaurants.anyRating')}</option>
             <option value="4.0">{t('restaurants.rating40')}</option>
@@ -225,7 +225,7 @@ export function RestaurantsPage() {
             aria-label="Delivery time filter"
             value={maxEta}
             onChange={(e) => setMaxEta(e.target.value)}
-            className="h-8 rounded-lg border border-[#E8D5C7] bg-white px-2.5 text-xs font-semibold text-[#242424]"
+            className="h-8 rounded-lg border border-[#E8D5C7] bg-white px-2.5 text-xs font-semibold text-[#2C1A10]"
           >
             <option value="">{t('restaurants.anyEta')}</option>
             <option value="25">{t('restaurants.under25')}</option>
@@ -246,8 +246,8 @@ export function RestaurantsPage() {
                 onClick={() => setPriceBandFilter(active ? null : p.band)}
                 className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition ${
                   active
-                    ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                    : 'border-[#E8D5C7] bg-white text-[#242424]'
+                    ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                    : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
                 }`}
               >
                 {p.label}
@@ -261,7 +261,7 @@ export function RestaurantsPage() {
             className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition ${
               vegOnly
                 ? 'border-[#22A06B] bg-[#EAF8F1] text-[#22A06B]'
-                : 'border-[#E8D5C7] bg-white text-[#242424]'
+                : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
             }`}
           >
             {t('restaurants.vegOnly')}
@@ -273,7 +273,7 @@ export function RestaurantsPage() {
             className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition ${
               jainOnly
                 ? 'border-[#22A06B] bg-[#EAF8F1] text-[#22A06B]'
-                : 'border-[#E8D5C7] bg-white text-[#242424]'
+                : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
             }`}
           >
             {t('restaurants.jainFriendly')}
@@ -284,8 +284,8 @@ export function RestaurantsPage() {
             onClick={() => setIncludeClosed((v) => !v)}
             className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition ${
               includeClosed
-                ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                : 'border-[#E8D5C7] bg-white text-[#777777]'
+                ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                : 'border-[#E8D5C7] bg-white text-[#6F5442]'
             }`}
           >
             {t('restaurants.includeClosed')}
@@ -294,7 +294,7 @@ export function RestaurantsPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-[#FF6B2C] hover:underline"
+            className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-[#D96B1B] hover:underline"
           >
             <RotateCcw className="h-3 w-3" />
             {t('common.reset')}
@@ -304,16 +304,16 @@ export function RestaurantsPage() {
 
       {/* Injection Security Notice */}
       {injectionAlerts.length > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#FFD2B8] bg-[#FFF1E8] px-4 py-2.5 text-xs text-[#242424]">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#FFD2B8] bg-[#FCE7CF] px-4 py-2.5 text-xs text-[#2C1A10]">
           <span>{t('restaurants.securityShield', { count: injectionAlerts.length })}</span>
           <Badge tone="success">{t('common.protected')}</Badge>
         </div>
       )}
 
       {/* Results Header */}
-      <div className="flex items-center justify-between text-xs font-bold text-[#777777]">
+      <div className="flex items-center justify-between text-xs font-bold text-[#6F5442]">
         <span className="inline-flex items-center gap-1.5">
-          <Filter className="h-3.5 w-3.5 text-[#FF6B2C]" />
+          <Filter className="h-3.5 w-3.5 text-[#D96B1B]" />
           {t('restaurants.foundCount', { count: filteredRestaurants.length })}
         </span>
       </div>

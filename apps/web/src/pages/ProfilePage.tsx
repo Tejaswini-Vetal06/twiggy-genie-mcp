@@ -131,21 +131,21 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      <Card className="flex flex-wrap items-center justify-between gap-4 border-[#FFD2B8] bg-gradient-to-r from-[#FFF1E8] via-white to-[#FFFDFC]">
+      <Card className="flex flex-wrap items-center justify-between gap-4 border-[#FFD2B8] bg-gradient-to-r from-[#FCE7CF] via-white to-[#FBF3E8]">
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FF6B2C] text-xl font-extrabold text-white shadow-md">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#D96B1B] text-xl font-extrabold text-white shadow-md">
             {initials || 'TG'}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-extrabold text-[#242424]">{user.name}</h1>
+              <h1 className="text-xl font-extrabold text-[#2C1A10]">{user.name}</h1>
               <Badge tone="success">{translateDiet(uiLanguage, user.diet)}</Badge>
               {user.isEval && <Badge tone="accent">{t('login.instantTab')}</Badge>}
             </div>
-            <p className="mt-0.5 text-xs text-[#777777]">
+            <p className="mt-0.5 text-xs text-[#6F5442]">
               {user.email} {phone ? `· ${phone}` : ''}
             </p>
-            <p className="mt-0.5 text-xs font-semibold text-[#FF6B2C]">
+            <p className="mt-0.5 text-xs font-semibold text-[#D96B1B]">
               {t('nav.budgetLine', { city: user.city, budget: formatInr(user.budget) })}
             </p>
           </div>
@@ -183,9 +183,9 @@ export function ProfilePage() {
             <Link
               key={item.to}
               to={item.to}
-              className="flex items-center gap-2.5 rounded-2xl border border-[#F0E3DA] bg-white px-4 py-3 text-xs font-extrabold text-[#242424] transition hover:border-[#FF6B2C] hover:bg-[#FFF1E8]/50"
+              className="flex items-center gap-2.5 rounded-2xl border border-[#F0E3DA] bg-white px-4 py-3 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B] hover:bg-[#FCE7CF]/50"
             >
-              <Icon className="h-4 w-4 text-[#FF6B2C]" />
+              <Icon className="h-4 w-4 text-[#D96B1B]" />
               <span>{item.label}</span>
             </Link>
           );
@@ -198,36 +198,36 @@ export function ProfilePage() {
             <div className="flex items-center justify-between border-b border-[#F3E8E0] pb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[#22A06B]" />
-                <h2 className="text-base font-extrabold text-[#242424]">{t('profile.editTitle')}</h2>
+                <h2 className="text-base font-extrabold text-[#2C1A10]">{t('profile.editTitle')}</h2>
               </div>
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">{t('signup.fullName')}</span>
+                  <span className="mb-1 block font-bold text-[#2C1A10]">{t('signup.fullName')}</span>
                   <input
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                    className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">{t('profile.phoneLocal')}</span>
+                  <span className="mb-1 block font-bold text-[#2C1A10]">{t('profile.phoneLocal')}</span>
                   <input
                     type="tel"
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                    className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
                   />
                 </label>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">{t('login.cityLabel')}</span>
+                  <span className="mb-1 block font-bold text-[#2C1A10]">{t('login.cityLabel')}</span>
                   <select
                     value={city}
                     onChange={(e) => {
@@ -238,7 +238,7 @@ export function ProfilePage() {
                         setAddress(nextCityObj.defaultAddress);
                       }
                     }}
-                    className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                    className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-sm outline-none focus:border-[#D96B1B]"
                   >
                     {cities.map((c) => (
                       <option key={c} value={c}>
@@ -248,30 +248,30 @@ export function ProfilePage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 block font-bold text-[#242424]">{t('login.defaultBudget')}</span>
+                  <span className="mb-1 block font-bold text-[#2C1A10]">{t('login.defaultBudget')}</span>
                   <input
                     type="number"
                     min={50}
                     max={100000}
                     value={budget}
                     onChange={(e) => setBudget(Number(e.target.value) || 500)}
-                    className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                    className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
                   />
                 </label>
               </div>
 
               <label className="block">
-                <span className="mb-1 block font-bold text-[#242424]">{t('profile.primaryAddress')}</span>
+                <span className="mb-1 block font-bold text-[#2C1A10]">{t('profile.primaryAddress')}</span>
                 <input
                   required
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                  className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
                 />
               </label>
 
               <div>
-                <span className="mb-1.5 block font-bold text-[#242424]">{t('signup.dietPreference')}</span>
+                <span className="mb-1.5 block font-bold text-[#2C1A10]">{t('signup.dietPreference')}</span>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {DIET_VALUES.map((d) => (
                     <button
@@ -280,8 +280,8 @@ export function ProfilePage() {
                       onClick={() => setDiet(d)}
                       className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
                         diet === d
-                          ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                          : 'border-[#E8D5C7] bg-white text-[#242424]'
+                          ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                          : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
                       }`}
                     >
                       {translateDiet(uiLanguage, d)}
@@ -291,7 +291,7 @@ export function ProfilePage() {
               </div>
 
               <div>
-                <span className="mb-1.5 block font-bold text-[#242424]">{t('profile.blockedAllergens')}</span>
+                <span className="mb-1.5 block font-bold text-[#2C1A10]">{t('profile.blockedAllergens')}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {availableAllergens.map((a) => {
                     const active = allergens.includes(a);
@@ -306,7 +306,7 @@ export function ProfilePage() {
                         className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                           active
                             ? 'border-[#E5484D] bg-[#FDEEEE] text-[#E5484D]'
-                            : 'border-[#F0E3DA] bg-[#FFFDFC] text-[#777777]'
+                            : 'border-[#F0E3DA] bg-[#FBF3E8] text-[#6F5442]'
                         }`}
                       >
                         {active ? `✕ ${label}` : label}
@@ -325,8 +325,8 @@ export function ProfilePage() {
           <Card className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#FF6B2C]" />
-                <h2 className="text-base font-extrabold text-[#242424]">{t('profile.savedAddresses')}</h2>
+                <MapPin className="h-4 w-4 text-[#D96B1B]" />
+                <h2 className="text-base font-extrabold text-[#2C1A10]">{t('profile.savedAddresses')}</h2>
               </div>
               <Button
                 variant="secondary"
@@ -345,12 +345,12 @@ export function ProfilePage() {
                   <div
                     key={addr.id}
                     className={`rounded-2xl border p-3.5 text-xs ${
-                      addr.isDefault ? 'border-[#FF6B2C] bg-[#FFF1E8]/50' : 'border-[#F0E3DA] bg-[#FFFDFC]'
+                      addr.isDefault ? 'border-[#D96B1B] bg-[#FCE7CF]/50' : 'border-[#F0E3DA] bg-[#FBF3E8]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 font-extrabold text-[#242424]">
-                        <Icon className="h-3.5 w-3.5 text-[#FF6B2C]" />
+                      <span className="inline-flex items-center gap-1.5 font-extrabold text-[#2C1A10]">
+                        <Icon className="h-3.5 w-3.5 text-[#D96B1B]" />
                         {translateAddressLabel(uiLanguage, addr.label)}
                       </span>
                       {addr.isDefault ? (
@@ -359,20 +359,20 @@ export function ProfilePage() {
                         <button
                           type="button"
                           onClick={() => setDefaultAddress(addr.id)}
-                          className="font-bold text-[#FF6B2C] hover:underline"
+                          className="font-bold text-[#D96B1B] hover:underline"
                         >
                           {t('common.setDefault')}
                         </button>
                       )}
                     </div>
-                    <p className="mt-1.5 text-[#242424]">{addr.fullAddress}</p>
-                    {addr.landmark && <p className="mt-0.5 text-[11px] text-[#777777]">{addr.landmark}</p>}
+                    <p className="mt-1.5 text-[#2C1A10]">{addr.fullAddress}</p>
+                    {addr.landmark && <p className="mt-0.5 text-[11px] text-[#6F5442]">{addr.landmark}</p>}
                     <div className="mt-2.5 flex justify-end">
                       {savedAddresses.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeSavedAddress(addr.id)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#777777] hover:text-[#E5484D]"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6F5442] hover:text-[#E5484D]"
                         >
                           <Trash2 className="h-3 w-3" />
                           {t('common.delete')}
@@ -387,8 +387,8 @@ export function ProfilePage() {
 
           <Card className="space-y-3">
             <div className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-[#FF6B2C]" />
-              <h2 className="text-base font-extrabold text-[#242424]">{t('profile.paymentMethodsTitle')}</h2>
+              <CreditCard className="h-4 w-4 text-[#D96B1B]" />
+              <h2 className="text-base font-extrabold text-[#2C1A10]">{t('profile.paymentMethodsTitle')}</h2>
             </div>
             <div className="flex flex-wrap gap-2">
               {[
@@ -407,11 +407,11 @@ export function ProfilePage() {
 
         <div className="lg:col-span-5">
           <Card padding="none" className="overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-[#F3E8E0] bg-[#FFFDFC] px-5 py-4">
-              <Terminal className="h-4 w-4 text-[#FF6B2C]" />
+            <div className="flex items-center gap-2 border-b border-[#F3E8E0] bg-[#FBF3E8] px-5 py-4">
+              <Terminal className="h-4 w-4 text-[#D96B1B]" />
               <div>
-                <h2 className="text-sm font-extrabold text-[#242424]">{t('profile.connectMcpTitle')}</h2>
-                <p className="text-[11px] text-[#777777]">{t('profile.connectMcpSub')}</p>
+                <h2 className="text-sm font-extrabold text-[#2C1A10]">{t('profile.connectMcpTitle')}</h2>
+                <p className="text-[11px] text-[#6F5442]">{t('profile.connectMcpSub')}</p>
               </div>
             </div>
             <ConnectAssistantPanel publicBaseUrl={meta?.publicBaseUrl ?? 'http://localhost:3000'} />
@@ -428,7 +428,7 @@ export function ProfilePage() {
                 type="button"
                 onClick={() => setNewLabel(lbl)}
                 className={`rounded-xl border px-3.5 py-2 font-bold ${
-                  newLabel === lbl ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]' : 'border-[#E8D5C7]'
+                  newLabel === lbl ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]' : 'border-[#E8D5C7]'
                 }`}
               >
                 {translateAddressLabel(uiLanguage, lbl)}
@@ -441,19 +441,19 @@ export function ProfilePage() {
             value={newFullAddr}
             onChange={(e) => setNewFullAddr(e.target.value)}
             placeholder={t('checkout.fullAddress')}
-            className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#FF6B2C]"
+            className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#D96B1B]"
           />
           <input
             value={newLandmark}
             onChange={(e) => setNewLandmark(e.target.value)}
             placeholder={t('checkout.landmark')}
-            className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+            className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
           />
           <input
             value={newContact}
             onChange={(e) => setNewContact(e.target.value)}
             placeholder={t('checkout.contactNumber')}
-            className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+            className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setAddrModalOpen(false)}>

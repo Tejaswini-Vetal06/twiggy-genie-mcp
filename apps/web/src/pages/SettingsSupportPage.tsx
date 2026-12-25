@@ -78,25 +78,25 @@ export function SettingsSupportPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('settings.title')}</h1>
-        <p className="text-xs text-[#777777]">{t('settings.subtitle')}</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#2C1A10]">{t('settings.title')}</h1>
+        <p className="text-xs text-[#6F5442]">{t('settings.subtitle')}</p>
       </div>
 
       {/* Dedicated 3-Part Independent Language & Voice Settings */}
       <Card className="space-y-5 border-[#FFD2B8]">
         <div className="border-b border-[#F3E8E0] pb-3">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-[#FF6B2C]" />
-            <h2 className="text-base font-extrabold text-[#242424]">{t('settings.langSectionTitle')}</h2>
+            <Globe className="h-4 w-4 text-[#D96B1B]" />
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.langSectionTitle')}</h2>
           </div>
-          <p className="mt-1 text-xs text-[#777777]">{t('settings.langSectionSub')}</p>
+          <p className="mt-1 text-xs text-[#6F5442]">{t('settings.langSectionSub')}</p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
           {/* 1. UI Language */}
-          <label className="block rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3.5 text-xs">
-            <span className="mb-1 block font-extrabold text-[#242424]">{t('settings.uiLanguageLabel')}</span>
-            <span className="mb-2.5 block text-[11px] text-[#777777]">{t('settings.uiLanguageHint')}</span>
+          <label className="block rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-3.5 text-xs">
+            <span className="mb-1 block font-extrabold text-[#2C1A10]">{t('settings.uiLanguageLabel')}</span>
+            <span className="mb-2.5 block text-[11px] text-[#6F5442]">{t('settings.uiLanguageHint')}</span>
             <select
               aria-label={t('settings.uiLanguageLabel')}
               value={uiLanguage}
@@ -105,7 +105,7 @@ export function SettingsSupportPage() {
                 setUiLanguage(next);
                 showToast(`${LANGUAGES[next].label}`, 'success');
               }}
-              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-xs font-extrabold text-[#242424] outline-none focus:border-[#FF6B2C]"
+              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-xs font-extrabold text-[#2C1A10] outline-none focus:border-[#D96B1B]"
             >
               {LANGUAGE_LIST.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -116,9 +116,9 @@ export function SettingsSupportPage() {
           </label>
 
           {/* 2. AI Conversation Response Language */}
-          <label className="block rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3.5 text-xs">
-            <span className="mb-1 block font-extrabold text-[#242424]">{t('settings.aiLanguageLabel')}</span>
-            <span className="mb-2.5 block text-[11px] text-[#777777]">{t('settings.aiLanguageHint')}</span>
+          <label className="block rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-3.5 text-xs">
+            <span className="mb-1 block font-extrabold text-[#2C1A10]">{t('settings.aiLanguageLabel')}</span>
+            <span className="mb-2.5 block text-[11px] text-[#6F5442]">{t('settings.aiLanguageHint')}</span>
             <select
               aria-label={t('settings.aiLanguageLabel')}
               value={aiLanguage}
@@ -130,7 +130,7 @@ export function SettingsSupportPage() {
                   'success',
                 );
               }}
-              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-xs font-extrabold text-[#242424] outline-none focus:border-[#FF6B2C]"
+              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-xs font-extrabold text-[#2C1A10] outline-none focus:border-[#D96B1B]"
             >
               <option value="auto">{t('settings.aiAutoOption')}</option>
               {LANGUAGE_LIST.map((l) => (
@@ -142,9 +142,9 @@ export function SettingsSupportPage() {
           </label>
 
           {/* 3. Voice Input/Output Language */}
-          <label className="block rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3.5 text-xs">
-            <span className="mb-1 block font-extrabold text-[#242424]">{t('settings.voiceLanguageLabel')}</span>
-            <span className="mb-2.5 block text-[11px] text-[#777777]">{t('settings.voiceLanguageHint')}</span>
+          <label className="block rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-3.5 text-xs">
+            <span className="mb-1 block font-extrabold text-[#2C1A10]">{t('settings.voiceLanguageLabel')}</span>
+            <span className="mb-2.5 block text-[11px] text-[#6F5442]">{t('settings.voiceLanguageHint')}</span>
             <select
               aria-label={t('settings.voiceLanguageLabel')}
               value={voiceLanguage}
@@ -153,7 +153,7 @@ export function SettingsSupportPage() {
                 setVoiceLanguage(next);
                 showToast('Voice preference saved', 'success');
               }}
-              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-xs font-extrabold text-[#242424] outline-none focus:border-[#FF6B2C]"
+              className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-xs font-extrabold text-[#2C1A10] outline-none focus:border-[#D96B1B]"
             >
               <option value="auto">{t('settings.voiceFollowAi')}</option>
               {LANGUAGE_LIST.map((l) => (
@@ -167,42 +167,42 @@ export function SettingsSupportPage() {
 
         {/* Voice Controls & Verified Provider Status */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3.5 text-xs">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-3.5 text-xs">
             <div className="flex items-start gap-2.5">
-              <Volume2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B2C]" />
+              <Volume2 className="mt-0.5 h-4 w-4 shrink-0 text-[#D96B1B]" />
               <div>
-                <div className="font-extrabold text-[#242424]">{t('settings.ttsToggleTitle')}</div>
-                <div className="mt-0.5 text-[11px] text-[#777777]">{t('settings.ttsToggleDesc')}</div>
+                <div className="font-extrabold text-[#2C1A10]">{t('settings.ttsToggleTitle')}</div>
+                <div className="mt-0.5 text-[11px] text-[#6F5442]">{t('settings.ttsToggleDesc')}</div>
               </div>
             </div>
             <input
               type="checkbox"
               checked={voice.ttsEnabled}
               onChange={(e) => voice.setTtsEnabled(e.target.checked)}
-              className="h-4 w-4 shrink-0 accent-[#FF6B2C]"
+              className="h-4 w-4 shrink-0 accent-[#D96B1B]"
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3.5 text-xs">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-3.5 text-xs">
             <div className="flex items-start gap-2.5">
-              <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B2C]" />
+              <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#D96B1B]" />
               <div>
-                <div className="font-extrabold text-[#242424]">{t('settings.editSpeechTitle')}</div>
-                <div className="mt-0.5 text-[11px] text-[#777777]">{t('settings.editSpeechDesc')}</div>
+                <div className="font-extrabold text-[#2C1A10]">{t('settings.editSpeechTitle')}</div>
+                <div className="mt-0.5 text-[11px] text-[#6F5442]">{t('settings.editSpeechDesc')}</div>
               </div>
             </div>
             <input
               type="checkbox"
               checked={voice.editBeforeSend}
               onChange={(e) => voice.setEditBeforeSend(e.target.checked)}
-              className="h-4 w-4 shrink-0 accent-[#FF6B2C]"
+              className="h-4 w-4 shrink-0 accent-[#D96B1B]"
             />
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F0E3DA] bg-white px-3.5 py-2.5 text-[11px] text-[#777777]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F0E3DA] bg-white px-3.5 py-2.5 text-[11px] text-[#6F5442]">
           <span>
-            Active STT/TTS Locale: <strong className="font-mono text-[#242424]">{activeVoiceCfg.speechLang}</strong> ·{' '}
+            Active STT/TTS Locale: <strong className="font-mono text-[#2C1A10]">{activeVoiceCfg.speechLang}</strong> ·{' '}
             {voice.voiceCapability.hasExactTtsVoice
               ? t('voice.ttsNativeReady', { voice: voice.voiceCapability.matchedVoiceName ?? activeVoiceCfg.speechLang })
               : t('voice.ttsFallbackNotice', { lang: activeVoiceCfg.speechLang })}
@@ -217,8 +217,8 @@ export function SettingsSupportPage() {
       <Card className="space-y-4">
         <div className="flex items-center justify-between border-b border-[#F3E8E0] pb-3">
           <div className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-[#FF6B2C]" />
-            <h2 className="text-base font-extrabold text-[#242424]">{t('settings.accountSettings')}</h2>
+            <UserCheck className="h-4 w-4 text-[#D96B1B]" />
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.accountSettings')}</h2>
           </div>
           <Button variant="outline" size="sm" onClick={() => navigate('/profile')}>
             {t('settings.editProfileDiet')}
@@ -226,24 +226,24 @@ export function SettingsSupportPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex items-center justify-between rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] px-4 py-3 text-xs">
+          <div className="flex items-center justify-between rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] px-4 py-3 text-xs">
             <div>
-              <div className="font-extrabold text-[#242424]">{t('settings.devViewTitle')}</div>
-              <div className="text-[11px] text-[#777777]">{t('settings.devViewDesc')}</div>
+              <div className="font-extrabold text-[#2C1A10]">{t('settings.devViewTitle')}</div>
+              <div className="text-[11px] text-[#6F5442]">{t('settings.devViewDesc')}</div>
             </div>
             <input
               type="checkbox"
               aria-label="Developer view"
               checked={developerView}
               onChange={(e) => setDeveloperView(e.target.checked)}
-              className="h-4 w-4 accent-[#FF6B2C]"
+              className="h-4 w-4 accent-[#D96B1B]"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] px-4 py-3 text-xs">
             <div>
-              <div className="font-extrabold text-[#242424]">{t('settings.onboardingTitle')}</div>
-              <div className="text-[11px] text-[#777777]">{t('settings.onboardingDesc')}</div>
+              <div className="font-extrabold text-[#2C1A10]">{t('settings.onboardingTitle')}</div>
+              <div className="text-[11px] text-[#6F5442]">{t('settings.onboardingDesc')}</div>
             </div>
             <Button
               variant="secondary"
@@ -263,8 +263,8 @@ export function SettingsSupportPage() {
       {/* Notification Preferences */}
       <Card className="space-y-3">
         <div className="flex items-center gap-2 border-b border-[#F3E8E0] pb-3">
-          <Bell className="h-4 w-4 text-[#FF6B2C]" />
-          <h2 className="text-base font-extrabold text-[#242424]">{t('settings.notifTitle')}</h2>
+          <Bell className="h-4 w-4 text-[#D96B1B]" />
+          <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.notifTitle')}</h2>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -294,11 +294,11 @@ export function SettingsSupportPage() {
           ).map((pref) => (
             <label
               key={pref.key}
-              className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3.5 text-xs"
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-3.5 text-xs"
             >
               <div>
-                <div className="font-extrabold text-[#242424]">{pref.title}</div>
-                <div className="mt-0.5 text-[11px] text-[#777777]">{pref.desc}</div>
+                <div className="font-extrabold text-[#2C1A10]">{pref.title}</div>
+                <div className="mt-0.5 text-[11px] text-[#6F5442]">{pref.desc}</div>
               </div>
               <input
                 type="checkbox"
@@ -307,7 +307,7 @@ export function SettingsSupportPage() {
                   updateNotifications({ [pref.key]: e.target.checked });
                   showToast(t('common.save'), 'success');
                 }}
-                className="h-4 w-4 shrink-0 accent-[#FF6B2C]"
+                className="h-4 w-4 shrink-0 accent-[#D96B1B]"
               />
             </label>
           ))}
@@ -319,46 +319,46 @@ export function SettingsSupportPage() {
         <Card className="space-y-2.5">
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-[#22A06B]" />
-            <h2 className="text-base font-extrabold text-[#242424]">{t('settings.privacyTitle')}</h2>
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.privacyTitle')}</h2>
           </div>
-          <p className="text-xs leading-relaxed text-[#777777]">{t('settings.privacyDesc')}</p>
+          <p className="text-xs leading-relaxed text-[#6F5442]">{t('settings.privacyDesc')}</p>
         </Card>
 
         <Card className="space-y-2.5">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#FF6B2C]" />
-            <h2 className="text-base font-extrabold text-[#242424]">{t('settings.termsTitle')}</h2>
+            <ShieldCheck className="h-4 w-4 text-[#D96B1B]" />
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.termsTitle')}</h2>
           </div>
-          <p className="text-xs leading-relaxed text-[#777777]">{t('settings.termsDesc')}</p>
+          <p className="text-xs leading-relaxed text-[#6F5442]">{t('settings.termsDesc')}</p>
         </Card>
       </div>
 
       {/* FAQ Accordion */}
       <Card className="space-y-3">
         <div className="flex items-center gap-2 border-b border-[#F3E8E0] pb-3">
-          <HelpCircle className="h-4 w-4 text-[#FF6B2C]" />
-          <h2 className="text-base font-extrabold text-[#242424]">{t('settings.faqTitle')}</h2>
+          <HelpCircle className="h-4 w-4 text-[#D96B1B]" />
+          <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.faqTitle')}</h2>
         </div>
 
         <div className="space-y-2">
           {FAQS.map((item, idx) => {
             const open = openFaqIdx === idx;
             return (
-              <div key={item.q} className="overflow-hidden rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC]">
+              <div key={item.q} className="overflow-hidden rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8]">
                 <button
                   type="button"
                   onClick={() => setOpenFaqIdx(open ? null : idx)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-extrabold text-[#242424]"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-extrabold text-[#2C1A10]"
                 >
                   <span>{item.q}</span>
                   {open ? (
-                    <ChevronUp className="h-4 w-4 shrink-0 text-[#FF6B2C]" />
+                    <ChevronUp className="h-4 w-4 shrink-0 text-[#D96B1B]" />
                   ) : (
-                    <ChevronDown className="h-4 w-4 shrink-0 text-[#777777]" />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-[#6F5442]" />
                   )}
                 </button>
                 {open && (
-                  <div className="border-t border-[#F3E8E0] bg-white px-4 py-3 text-xs leading-relaxed text-[#777777]">
+                  <div className="border-t border-[#F3E8E0] bg-white px-4 py-3 text-xs leading-relaxed text-[#6F5442]">
                     {item.a}
                   </div>
                 )}
@@ -372,8 +372,8 @@ export function SettingsSupportPage() {
       <div id="support" className="grid gap-6 md:grid-cols-12">
         <Card className="space-y-3 md:col-span-7">
           <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-[#FF6B2C]" />
-            <h2 className="text-base font-extrabold text-[#242424]">{t('settings.contactSupport')}</h2>
+            <MessageSquare className="h-4 w-4 text-[#D96B1B]" />
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.contactSupport')}</h2>
           </div>
           <form onSubmit={handleSupportSubmit} className="space-y-3 text-xs">
             <input
@@ -381,7 +381,7 @@ export function SettingsSupportPage() {
               value={supportSubject}
               onChange={(e) => setSupportSubject(e.target.value)}
               placeholder={t('settings.subjectPlaceholder')}
-              className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+              className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
             />
             <textarea
               required
@@ -389,7 +389,7 @@ export function SettingsSupportPage() {
               value={supportBody}
               onChange={(e) => setSupportBody(e.target.value)}
               placeholder={t('settings.bodyPlaceholder')}
-              className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#FF6B2C]"
+              className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#D96B1B]"
             />
             {supportBoundaryNote && (
               <div className="rounded-xl border border-[#FDE2AD] bg-[#FFF7E6] p-3 text-xs text-[#B45309]">
@@ -404,11 +404,11 @@ export function SettingsSupportPage() {
 
         <Card className="space-y-3 md:col-span-5">
           <div className="flex items-center gap-2">
-            <Info className="h-4 w-4 text-[#FF6B2C]" />
-            <h2 className="text-base font-extrabold text-[#242424]">{t('settings.aboutTitle')}</h2>
+            <Info className="h-4 w-4 text-[#D96B1B]" />
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('settings.aboutTitle')}</h2>
           </div>
-          <div className="space-y-2 text-xs text-[#777777]">
-            <p className="font-bold text-[#242424]">
+          <div className="space-y-2 text-xs text-[#6F5442]">
+            <p className="font-bold text-[#2C1A10]">
               {t('brand.name')} — &ldquo;{t('brand.tagline')}&rdquo;
             </p>
             <p>{t('brand.safeMcpFooter')}</p>
@@ -417,7 +417,7 @@ export function SettingsSupportPage() {
               <Badge tone="success">120 Kitchens · 3,000 Dishes</Badge>
               <Badge tone="neutral">{meta?.llm.provider ?? 'MCP Planner'}</Badge>
             </div>
-            <div className="rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] p-3 font-mono text-[11px]">
+            <div className="rounded-xl border border-[#F0E3DA] bg-[#FBF3E8] p-3 font-mono text-[11px]">
               User: {user?.id}
               <br />
               City: {user?.city}

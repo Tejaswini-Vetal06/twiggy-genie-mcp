@@ -62,21 +62,21 @@ function renderFormattedLine(line: string): React.ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
-        <strong key={idx} className="font-extrabold text-[#0F172A]">
+        <strong key={idx} className="font-extrabold text-[#2C1A10]">
           {part.slice(2, -2)}
         </strong>
       );
     }
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
-        <code key={idx} className="rounded bg-[#FFEDD5] px-1 py-0.5 font-mono text-[11px] text-[#C2410C]">
+        <code key={idx} className="rounded bg-[#FCE7CF] px-1 py-0.5 font-mono text-[11px] text-[#B85612]">
           {part.slice(1, -1)}
         </code>
       );
     }
     if (part.startsWith('*') && part.endsWith('*')) {
       return (
-        <em key={idx} className="italic text-[#475569]">
+        <em key={idx} className="italic text-[#6F5442]">
           {part.slice(1, -1)}
         </em>
       );
@@ -204,19 +204,19 @@ export function AssistantPage() {
     : -1;
 
   return (
-    <div className="mx-auto flex h-full max-w-[1440px] flex-col gap-4 bg-[#F8FAFC] p-3 sm:p-4 md:flex-row">
+    <div className="mx-auto flex h-full max-w-[1440px] flex-col gap-4 bg-[#FBF3E8] p-3 sm:p-4 md:flex-row">
       {/* LEFT / CENTER COLUMN: Ask Twiggy AI */}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-base font-extrabold tracking-tight text-[#0F172A] sm:text-lg">
+            <h1 className="text-base font-extrabold tracking-tight text-[#2C1A10] sm:text-lg">
               {t('nav.assistant')}
             </h1>
             {latestActiveOrder && (
               <button
                 type="button"
                 onClick={() => navigate(`/orders/${latestActiveOrder.id}`)}
-                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[#EA580C] px-3 py-1 text-[11px] font-extrabold text-white shadow-xs transition hover:bg-[#C2410C]"
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[#D96B1B] px-3 py-1 text-[11px] font-extrabold text-white shadow-xs transition hover:bg-[#B85612]"
               >
                 <Navigation className="h-3 w-3" />
                 <span>Live Map: {latestActiveOrder.id}</span>
@@ -228,12 +228,12 @@ export function AssistantPage() {
           <button
             type="button"
             onClick={() => setMobilePanelOpen(true)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-extrabold text-[#0F172A] shadow-2xs transition hover:border-[#EA580C] hover:text-[#EA580C] md:hidden"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DFC4A6] bg-white px-3 py-1.5 text-xs font-extrabold text-[#2C1A10] shadow-2xs transition hover:border-[#D96B1B] hover:text-[#D96B1B] md:hidden"
           >
             <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
             <span>Cart &amp; Guardrails</span>
             {(cart?.itemCount ?? 0) > 0 && (
-              <span className="rounded-full bg-[#EA580C] px-1.5 py-0.5 text-[10px] text-white">
+              <span className="rounded-full bg-[#D96B1B] px-1.5 py-0.5 text-[10px] text-white">
                 {cart?.itemCount}
               </span>
             )}
@@ -241,11 +241,11 @@ export function AssistantPage() {
         </div>
 
         {/* Rounded Chat Card Container */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E7D2B9] bg-white shadow-xs">
           {/* Twiggy Genie Agent Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7D2B9] bg-white px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EA580C] shadow-xs">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D96B1B] shadow-xs">
                 <GenieLogo size={34} className="rounded-full" />
                 <span
                   className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#16A34A]"
@@ -254,13 +254,13 @@ export function AssistantPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-extrabold text-[#0F172A]">Twiggy Genie Agent</span>
+                  <span className="truncate text-sm font-extrabold text-[#2C1A10]">Twiggy Genie Agent</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10.5px] font-bold text-[#15803D]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
                     {t('common.online')}
                   </span>
                 </div>
-                <p className="truncate text-[11px] font-medium text-[#64748B]">
+                <p className="truncate text-[11px] font-medium text-[#8F7360]">
                   Your AI food companion across 6 cities (English &amp; Hinglish)
                 </p>
               </div>
@@ -270,14 +270,14 @@ export function AssistantPage() {
               {/* Independent AI Reply Language Switcher */}
               <label
                 title={t('settings.aiLanguageHint')}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-bold text-[#0F172A]"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-2.5 py-1 text-xs font-bold text-[#2C1A10]"
               >
-                <MessageSquare className="h-3.5 w-3.5 text-[#EA580C]" />
+                <MessageSquare className="h-3.5 w-3.5 text-[#D96B1B]" />
                 <select
                   aria-label={t('assistant.aiReplyLang')}
                   value={aiLanguage}
                   onChange={(e) => setAiLanguage(e.target.value as AiResponseLanguage)}
-                  className="bg-transparent text-xs font-extrabold text-[#0F172A] outline-none"
+                  className="bg-transparent text-xs font-extrabold text-[#2C1A10] outline-none"
                 >
                   <option value="auto">{t('assistant.aiAuto')}</option>
                   {LANGUAGE_LIST.map((l) => (
@@ -293,8 +293,8 @@ export function AssistantPage() {
                 onClick={() => setDeveloperView((v) => !v)}
                 className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
                   developerView
-                    ? 'border-[#1E243B] bg-[#1E243B] text-white'
-                    : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1] hover:text-[#0F172A]'
+                    ? 'border-[#332015] bg-[#332015] text-white'
+                    : 'border-[#E7D2B9] bg-white text-[#6F5442] hover:border-[#DFC4A6] hover:text-[#2C1A10]'
                 }`}
                 title={t('settings.devViewTitle')}
               >
@@ -307,8 +307,8 @@ export function AssistantPage() {
                 onClick={() => voice.setTtsEnabled((v) => !v)}
                 className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
                   voice.ttsEnabled
-                    ? 'border-[#EA580C] bg-[#FFEDD5] text-[#C2410C]'
-                    : 'border-[#E2E8F0] bg-white text-[#475569] hover:text-[#0F172A]'
+                    ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#B85612]'
+                    : 'border-[#E7D2B9] bg-white text-[#6F5442] hover:text-[#2C1A10]'
                 }`}
                 title={t('settings.ttsToggleTitle')}
               >
@@ -339,12 +339,12 @@ export function AssistantPage() {
           <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
             <div className="mx-auto max-w-3xl space-y-4">
               {messages.length === 0 && (
-                <Card className="border-[#E2E8F0] bg-gradient-to-br from-[#FFEDD5]/45 via-white to-[#F8FAFC] text-center">
+                <Card className="border-[#E7D2B9] bg-gradient-to-br from-[#FCE7CF]/45 via-white to-[#FBF3E8] text-center">
                   <div className="mx-auto mb-2 flex justify-center">
                     <GenieMascot size={78} mood="waving" />
                   </div>
-                  <h2 className="text-base font-extrabold text-[#0F172A] sm:text-lg">{heading}</h2>
-                  <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#475569] sm:text-sm">
+                  <h2 className="text-base font-extrabold text-[#2C1A10] sm:text-lg">{heading}</h2>
+                  <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#6F5442] sm:text-sm">
                     {t('assistant.welcome')}
                   </p>
 
@@ -358,16 +358,16 @@ export function AssistantPage() {
                             `It is ${weather.temperatureC}°C and ${weather.condition.toLowerCase()} in ${user?.city ?? 'my city'}. Suggest ${suggestions.promptSuggestion}!`,
                           )
                         }
-                        className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#FED7AA] bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F172A] shadow-2xs transition hover:border-[#EA580C] hover:bg-[#FFEDD5]/60"
+                        className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#E8C298] bg-white px-3.5 py-1.5 text-xs font-bold text-[#2C1A10] shadow-2xs transition hover:border-[#D96B1B] hover:bg-[#FCE7CF]/60"
                       >
                         <WeatherIcon
                           className={`h-3.5 w-3.5 ${
-                            weather.isRainy ? 'text-sky-600' : weather.isHot ? 'text-[#EA580C]' : 'text-[#D97706]'
+                            weather.isRainy ? 'text-sky-600' : weather.isHot ? 'text-[#D96B1B]' : 'text-[#D97706]'
                           }`}
                         />
                         <span>
                           {suggestions.headline} · Try:{' '}
-                          <strong className="text-[#EA580C]">{suggestions.promptSuggestion}</strong>
+                          <strong className="text-[#D96B1B]">{suggestions.promptSuggestion}</strong>
                         </span>
                       </button>
                     </div>
@@ -379,9 +379,9 @@ export function AssistantPage() {
                         key={prompt}
                         type="button"
                         onClick={() => void sendMessage(prompt)}
-                        className="min-h-[44px] rounded-2xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-left text-xs font-bold text-[#0F172A] shadow-2xs transition hover:border-[#EA580C] hover:bg-[#FFEDD5]/45"
+                        className="min-h-[44px] rounded-2xl border border-[#E7D2B9] bg-white px-3.5 py-2.5 text-left text-xs font-bold text-[#2C1A10] shadow-2xs transition hover:border-[#D96B1B] hover:bg-[#FCE7CF]/45"
                       >
-                        <Sparkles className="mr-1.5 inline h-3.5 w-3.5 text-[#EA580C]" />
+                        <Sparkles className="mr-1.5 inline h-3.5 w-3.5 text-[#D96B1B]" />
                         {prompt}
                       </button>
                     ))}
@@ -395,7 +395,7 @@ export function AssistantPage() {
                   className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'assistant' && (
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EA580C] shadow-2xs">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D96B1B] shadow-2xs">
                       <GenieLogo size={26} className="rounded-full" />
                     </div>
                   )}
@@ -403,17 +403,17 @@ export function AssistantPage() {
                   {msg.role === 'user' ? (
                     <>
                       <div className="max-w-[80%] space-y-1 text-right">
-                        {/* Soft Peach User Bubble (#FFEDD5) with Dark Slate Text */}
-                        <div className="rounded-2xl rounded-tr-xs border border-[#FED7AA] bg-[#FFEDD5] px-4 py-2.5 text-left text-sm leading-relaxed text-[#0F172A] shadow-2xs">
+                        {/* Soft Peach User Bubble (#FCE7CF) with Dark Slate Text */}
+                        <div className="rounded-2xl rounded-tr-xs border border-[#E8C298] bg-[#FCE7CF] px-4 py-2.5 text-left text-sm leading-relaxed text-[#2C1A10] shadow-2xs">
                           {msg.content}
                         </div>
                         {msg.createdAt && (
-                          <div className="px-1 text-[10px] font-medium text-[#64748B]">
+                          <div className="px-1 text-[10px] font-medium text-[#8F7360]">
                             {formatMessageTime(msg.createdAt)}
                           </div>
                         )}
                       </div>
-                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#111526] text-[11px] font-extrabold text-white shadow-2xs">
+                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#332015] text-[11px] font-extrabold text-white shadow-2xs">
                         {userInitials || 'U'}
                       </div>
                     </>
@@ -423,8 +423,8 @@ export function AssistantPage() {
                         <ToolTraceList traces={msg.toolTraces} developerView={developerView} />
                       )}
 
-                      {/* Soft Slate Assistant Bubble (#F1F5F9) */}
-                      <div className="rounded-2xl rounded-tl-xs border border-[#E2E8F0] bg-[#F1F5F9] px-4 py-3 text-sm leading-relaxed text-[#0F172A]">
+                      {/* Soft Slate Assistant Bubble (#F5E8D6) */}
+                      <div className="rounded-2xl rounded-tl-xs border border-[#E7D2B9] bg-[#F5E8D6] px-4 py-3 text-sm leading-relaxed text-[#2C1A10]">
                         {msg.content ? (
                           <div className="space-y-1 whitespace-pre-wrap">
                             {msg.content.split('\n').map((line, i) => (
@@ -432,8 +432,8 @@ export function AssistantPage() {
                             ))}
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#475569]">
-                            <span className="h-2 w-2 animate-pulse rounded-full bg-[#EA580C]" />
+                          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#6F5442]">
+                            <span className="h-2 w-2 animate-pulse rounded-full bg-[#D96B1B]" />
                             <span className="h-2 w-2 animate-pulse rounded-full bg-[#FB923C]" />
                             <span>{statusLine || t('assistant.thinking')}</span>
                           </div>
@@ -448,7 +448,7 @@ export function AssistantPage() {
                               return (
                                 <div
                                   key={`${opt.index}-${opt.dishId}`}
-                                  className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white transition hover:border-[#FED7AA]"
+                                  className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E7D2B9] bg-white transition hover:border-[#E8C298]"
                                 >
                                   <div className="flex gap-2.5 p-2.5">
                                     <FoodImage
@@ -459,28 +459,28 @@ export function AssistantPage() {
                                     />
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-start justify-between gap-1">
-                                        <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[10px] font-extrabold text-[#C2410C]">
+                                        <span className="rounded-md bg-[#FCE7CF] px-1.5 py-0.5 text-[10px] font-extrabold text-[#B85612]">
                                           #{opt.index}
                                         </span>
                                         <Badge tone="success" className="text-[10px]">
                                           {t('common.available')}
                                         </Badge>
                                       </div>
-                                      <h4 className="mt-1 truncate text-xs font-extrabold text-[#0F172A]">
+                                      <h4 className="mt-1 truncate text-xs font-extrabold text-[#2C1A10]">
                                         {opt.dishName}
                                       </h4>
-                                      <p className="truncate text-[11px] text-[#475569]">{opt.restaurantName}</p>
+                                      <p className="truncate text-[11px] text-[#6F5442]">{opt.restaurantName}</p>
                                       <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                                        <span className="font-extrabold text-[#0F172A]">{formatInr(opt.price)}</span>
-                                        <span className="inline-flex items-center gap-0.5 text-[#475569]">
-                                          <Clock className="h-3 w-3 text-[#EA580C]" />~{opt.etaMinutes}m
+                                        <span className="font-extrabold text-[#2C1A10]">{formatInr(opt.price)}</span>
+                                        <span className="inline-flex items-center gap-0.5 text-[#6F5442]">
+                                          <Clock className="h-3 w-3 text-[#D96B1B]" />~{opt.etaMinutes}m
                                         </span>
                                         {spice.peppers && <span>{spice.peppers}</span>}
                                       </div>
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5">
+                                  <div className="flex items-center justify-between gap-2 border-t border-[#E7D2B9] bg-[#FBF3E8] px-2.5 py-1.5">
                                     <div className="flex items-center gap-1.5">
                                       <select
                                         aria-label={`Quantity for ${opt.dishName}`}
@@ -491,7 +491,7 @@ export function AssistantPage() {
                                             [opt.dishId]: Number(e.target.value),
                                           }))
                                         }
-                                        className="h-8 rounded-lg border border-[#CBD5E1] bg-white px-1.5 text-xs font-bold text-[#0F172A]"
+                                        className="h-8 rounded-lg border border-[#DFC4A6] bg-white px-1.5 text-xs font-bold text-[#2C1A10]"
                                       >
                                         {[1, 2, 3, 4, 5].map((n) => (
                                           <option key={n} value={n}>
@@ -501,7 +501,7 @@ export function AssistantPage() {
                                       </select>
                                       <Link
                                         to={`/dishes/${opt.dishId}?restaurant=${encodeURIComponent(opt.restaurantId)}`}
-                                        className="text-[11px] font-bold text-[#475569] hover:text-[#EA580C] hover:underline"
+                                        className="text-[11px] font-bold text-[#6F5442] hover:text-[#D96B1B] hover:underline"
                                       >
                                         {t('common.customize')}
                                       </Link>
@@ -559,7 +559,7 @@ export function AssistantPage() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#64748B]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#8F7360]">
                         <div className="flex flex-wrap items-center gap-2">
                           {msg.createdAt && <span>{formatMessageTime(msg.createdAt)}</span>}
                           {msg.meta && !msg.streaming && (
@@ -576,7 +576,7 @@ export function AssistantPage() {
                           <button
                             type="button"
                             onClick={() => voice.speakMessage(msg.id, msg.content, true)}
-                            className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#EA580C] transition hover:border-[#EA580C] hover:bg-[#FFEDD5]"
+                            className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#E7D2B9] bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#D96B1B] transition hover:border-[#D96B1B] hover:bg-[#FCE7CF]"
                           >
                             {voice.speaking && voice.speakingMessageId === msg.id ? (
                               <>
@@ -600,7 +600,7 @@ export function AssistantPage() {
           </div>
 
           {/* Composer */}
-          <div className="border-t border-[#E2E8F0] bg-white px-4 py-3">
+          <div className="border-t border-[#E7D2B9] bg-white px-4 py-3">
             {(voice.listening || voice.speaking || voice.error || voiceDraftReady) && (
               <div className="mx-auto mb-2 max-w-3xl space-y-1.5">
                 {voice.listening && (
@@ -608,7 +608,7 @@ export function AssistantPage() {
                     <span className="inline-flex items-center gap-2">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-[#DC2626]" />
                       {t('voice.listening', { lang: voice.speechLang })}
-                      {voice.interimText && <span className="font-normal italic text-[#0F172A]">“{voice.interimText}”</span>}
+                      {voice.interimText && <span className="font-normal italic text-[#2C1A10]">“{voice.interimText}”</span>}
                     </span>
                     <button
                       type="button"
@@ -620,12 +620,12 @@ export function AssistantPage() {
                   </div>
                 )}
                 {!voice.listening && voice.speaking && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FED7AA] bg-[#FFEDD5] px-3 py-2 text-xs font-bold text-[#C2410C]">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-3 py-2 text-xs font-bold text-[#B85612]">
                     <span>{t('voice.speaking')}</span>
                     <button
                       type="button"
                       onClick={voice.stopAll}
-                      className="min-h-[32px] rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#C2410C]"
+                      className="min-h-[32px] rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#B85612]"
                     >
                       {t('common.stop')}
                     </button>
@@ -656,14 +656,14 @@ export function AssistantPage() {
 
             <form
               onSubmit={handleSubmit}
-              className="mx-auto flex max-w-3xl items-center gap-2 rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-1.5 pl-3.5 focus-within:border-[#EA580C] focus-within:bg-white"
+              className="mx-auto flex max-w-3xl items-center gap-2 rounded-2xl border border-[#DFC4A6] bg-[#FBF3E8] p-1.5 pl-3.5 focus-within:border-[#D96B1B] focus-within:bg-white"
             >
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask Twiggy Genie... (e.g. make it two, kuch spicy veg under ₹300)"
                 disabled={sending}
-                className="min-h-[40px] min-w-0 flex-1 bg-transparent py-2 text-sm text-[#0F172A] outline-none placeholder:text-[#64748B]"
+                className="min-h-[40px] min-w-0 flex-1 bg-transparent py-2 text-sm text-[#2C1A10] outline-none placeholder:text-[#8F7360]"
               />
               <button
                 type="button"
@@ -672,7 +672,7 @@ export function AssistantPage() {
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
                   voice.listening || voice.speaking
                     ? 'animate-pulse bg-[#DC2626] text-white'
-                    : 'text-[#475569] hover:bg-[#FFEDD5] hover:text-[#EA580C]'
+                    : 'text-[#6F5442] hover:bg-[#FCE7CF] hover:text-[#D96B1B]'
                 }`}
               >
                 {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -681,19 +681,19 @@ export function AssistantPage() {
                 type="submit"
                 disabled={sending || !input.trim()}
                 aria-label={t('common.send')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EA580C] text-white shadow-xs transition hover:bg-[#C2410C] disabled:opacity-45"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#D96B1B] text-white shadow-xs transition hover:bg-[#B85612] disabled:opacity-45"
               >
                 <Send className="h-4 w-4" />
               </button>
             </form>
 
-            <div className="mx-auto mt-1.5 flex max-w-3xl flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#64748B]">
+            <div className="mx-auto mt-1.5 flex max-w-3xl flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#8F7360]">
               <label className="inline-flex cursor-pointer items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={voice.editBeforeSend}
                   onChange={(e) => voice.setEditBeforeSend(e.target.checked)}
-                  className="h-4 w-4 accent-[#EA580C]"
+                  className="h-4 w-4 accent-[#D96B1B]"
                 />
                 <span>{t('voice.editBeforeSend')}</span>
               </label>
@@ -706,29 +706,29 @@ export function AssistantPage() {
       {/* RIGHT COLUMN: Live Cart & Guardrails (md+ side panel; slide-up sheet on mobile) */}
       {mobilePanelOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#0F172A]/45 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-40 bg-[#2C1A10]/45 backdrop-blur-[1px] md:hidden"
           onClick={() => setMobilePanelOpen(false)}
         />
       )}
       <aside
         className={`${
           mobilePanelOpen
-            ? 'pb-safe fixed inset-x-0 bottom-0 z-50 flex max-h-[86dvh] rounded-t-3xl bg-[#F8FAFC] p-3.5 shadow-2xl'
+            ? 'pb-safe fixed inset-x-0 bottom-0 z-50 flex max-h-[86dvh] rounded-t-3xl bg-[#FBF3E8] p-3.5 shadow-2xl'
             : 'hidden'
         } min-h-0 shrink-0 flex-col md:static md:z-auto md:flex md:max-h-none md:w-[304px] md:rounded-none md:bg-transparent md:p-0 md:shadow-none xl:w-[336px]`}
       >
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-base font-extrabold tracking-tight text-[#0F172A] sm:text-lg">
+          <h2 className="text-base font-extrabold tracking-tight text-[#2C1A10] sm:text-lg">
             Live Cart &amp; Guardrails
           </h2>
           <div className="flex items-center gap-2">
-            <Link to="/cart" className="text-xs font-bold text-[#EA580C] hover:underline">
+            <Link to="/cart" className="text-xs font-bold text-[#D96B1B] hover:underline">
               {t('assistant.fullCart')}
             </Link>
             <button
               type="button"
               onClick={() => setMobilePanelOpen(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-[#475569] hover:bg-white hover:text-[#0F172A] md:hidden"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-[#6F5442] hover:bg-white hover:text-[#2C1A10] md:hidden"
               aria-label="Close panel"
             >
               <X className="h-4 w-4" />
@@ -736,10 +736,10 @@ export function AssistantPage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E7D2B9] bg-white p-3.5 shadow-xs">
           {/* 4 Color-Coded Semantic Guardrail Cards + Live Weather */}
           {user && (
-            <div className="space-y-2 border-b border-[#E2E8F0] pb-3">
+            <div className="space-y-2 border-b border-[#E7D2B9] pb-3">
               {/* 1. Guardrails Active (Emerald) + Live City Weather */}
               <div className="flex items-center justify-between gap-2 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-3 py-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#15803D]">
@@ -755,11 +755,11 @@ export function AssistantPage() {
                       )
                     }
                     title={`Live weather in ${user.city} — click for weather-matched dishes`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[10.5px] font-extrabold text-[#0F172A] shadow-2xs transition hover:text-[#EA580C]"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[10.5px] font-extrabold text-[#2C1A10] shadow-2xs transition hover:text-[#D96B1B]"
                   >
                     <WeatherIcon
                       className={`h-3 w-3 ${
-                        weather.isRainy ? 'text-sky-600' : weather.isHot ? 'text-[#EA580C]' : 'text-[#D97706]'
+                        weather.isRainy ? 'text-sky-600' : weather.isHot ? 'text-[#D96B1B]' : 'text-[#D97706]'
                       }`}
                     />
                     {weather.temperatureC}°C {weather.condition}
@@ -800,7 +800,7 @@ export function AssistantPage() {
                   <AlertTriangle className="h-3.5 w-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11.5px] font-extrabold text-[#0F172A]">
+                  <div className="truncate text-[11.5px] font-extrabold text-[#2C1A10]">
                     ALLERGENS:{' '}
                     {user.allergens.length > 0
                       ? `No ${user.allergens.map((a) => translateAllergen(uiLanguage, a)).join(', ')}`
@@ -836,7 +836,7 @@ export function AssistantPage() {
                   <Coins className="h-3.5 w-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11.5px] font-extrabold text-[#0F172A]">
+                  <div className="text-[11.5px] font-extrabold text-[#2C1A10]">
                     BUDGET: {formatInr(user.budget)} limit
                   </div>
                   <div
@@ -862,15 +862,15 @@ export function AssistantPage() {
           {/* Live Cart Items Scroll Area (1:1 square dish thumbnails) */}
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto py-3">
             {!cart || cart.items.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-5 text-center text-xs text-[#64748B]">
-                <ShoppingBag className="mx-auto mb-1.5 h-5 w-5 text-[#94A3B8]" />
+              <div className="rounded-xl border border-dashed border-[#DFC4A6] bg-[#FBF3E8] px-3 py-5 text-center text-xs text-[#8F7360]">
+                <ShoppingBag className="mx-auto mb-1.5 h-5 w-5 text-[#A68A75]" />
                 <div>{t('assistant.emptyCartHint')}</div>
               </div>
             ) : (
               cart.items.map((item) => (
                 <div
                   key={item.dishId}
-                  className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2 text-xs"
+                  className="flex items-start gap-2.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2 text-xs"
                 >
                   <FoodImage
                     nameOrCuisine={item.name}
@@ -879,33 +879,33 @@ export function AssistantPage() {
                     className="aspect-square h-12 w-12 shrink-0 rounded-lg"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-1.5 font-extrabold text-[#0F172A]">
+                    <div className="flex items-start justify-between gap-1.5 font-extrabold text-[#2C1A10]">
                       <span className="line-clamp-1">
                         {item.name}{' '}
-                        <span className="rounded bg-[#FFEDD5] px-1 text-[10px] text-[#C2410C]">
+                        <span className="rounded bg-[#FCE7CF] px-1 text-[10px] text-[#B85612]">
                           {item.quantity}×
                         </span>
                       </span>
                       <span className="shrink-0 font-mono">{formatInr(item.lineTotal)}</span>
                     </div>
-                    <div className="truncate text-[10.5px] text-[#475569]">{item.restaurantName}</div>
+                    <div className="truncate text-[10.5px] text-[#6F5442]">{item.restaurantName}</div>
                     <div className="mt-1.5 flex items-center justify-between">
-                      <div className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-1 py-0.5">
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-[#DFC4A6] bg-white px-1 py-0.5">
                         <button
                           type="button"
                           onClick={() => void updateQty(item.dishId, item.quantity - 1)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-[#475569] hover:bg-[#FFEDD5] hover:text-[#EA580C]"
+                          className="flex h-6 w-6 items-center justify-center rounded text-[#6F5442] hover:bg-[#FCE7CF] hover:text-[#D96B1B]"
                           aria-label={`Decrease ${item.name}`}
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="min-w-[16px] text-center text-[11px] font-extrabold text-[#0F172A]">
+                        <span className="min-w-[16px] text-center text-[11px] font-extrabold text-[#2C1A10]">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => void updateQty(item.dishId, item.quantity + 1)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-[#475569] hover:bg-[#FFEDD5] hover:text-[#EA580C]"
+                          className="flex h-6 w-6 items-center justify-center rounded text-[#6F5442] hover:bg-[#FCE7CF] hover:text-[#D96B1B]"
                           aria-label={`Increase ${item.name}`}
                         >
                           <Plus className="h-3 w-3" />
@@ -914,7 +914,7 @@ export function AssistantPage() {
                       <button
                         type="button"
                         onClick={() => void removeItem(item.dishId)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#FEE2E2] hover:text-[#DC2626]"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#8F7360] hover:bg-[#FEE2E2] hover:text-[#DC2626]"
                         aria-label={`Remove ${item.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -927,14 +927,14 @@ export function AssistantPage() {
           </div>
 
           {/* Pricing Breakdown + Order Progress Stepper + Saffron CTA */}
-          <div className="space-y-3 border-t border-[#E2E8F0] pt-3">
+          <div className="space-y-3 border-t border-[#E7D2B9] pt-3">
             {cart && cart.items.length > 0 && (
               <div className="space-y-1 text-xs">
-                <div className="flex justify-between text-[#475569]">
+                <div className="flex justify-between text-[#6F5442]">
                   <span>Packaging &amp; Delivery + GST</span>
-                  <span className="font-mono font-bold text-[#0F172A]">{formatInr(cart.deliveryFee + cart.gst)}</span>
+                  <span className="font-mono font-bold text-[#2C1A10]">{formatInr(cart.deliveryFee + cart.gst)}</span>
                 </div>
-                <div className="flex justify-between text-sm font-extrabold text-[#0F172A]">
+                <div className="flex justify-between text-sm font-extrabold text-[#2C1A10]">
                   <span>Total</span>
                   <span className="font-mono">{formatInr(cart.total)}</span>
                 </div>
@@ -943,11 +943,11 @@ export function AssistantPage() {
 
             {/* Live Order Status Stepper (active order) OR Cart Delivery ETA */}
             {(latestActiveOrder || (cart && cart.items.length > 0)) && (
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-                <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#0F172A]">
+              <div className="rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5">
+                <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#2C1A10]">
                   <span className="truncate">
                     ETA:{' '}
-                    <strong className="text-[#EA580C]">
+                    <strong className="text-[#D96B1B]">
                       {latestActiveOrder ? `${latestActiveOrder.remainingMinutes} mins` : `${cart?.estimatedEtaMinutes ?? 0} mins`}
                     </strong>{' '}
                     · {user?.city}
@@ -956,7 +956,7 @@ export function AssistantPage() {
                     <button
                       type="button"
                       onClick={() => navigate(`/orders/${latestActiveOrder.id}`)}
-                      className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-extrabold text-[#EA580C] hover:underline"
+                      className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-extrabold text-[#D96B1B] hover:underline"
                     >
                       <Navigation className="h-3 w-3" />
                       Live Map
@@ -975,30 +975,30 @@ export function AssistantPage() {
                           {idx > 0 && (
                             <span
                               className={`absolute left-0 right-1/2 top-1/2 h-[2px] -translate-y-1/2 ${
-                                completed || current ? 'bg-[#16A34A]' : 'bg-[#CBD5E1]'
+                                completed || current ? 'bg-[#16A34A]' : 'bg-[#DFC4A6]'
                               }`}
                             />
                           )}
                           {idx < STEPPER_STAGES.length - 1 && (
                             <span
                               className={`absolute left-1/2 right-0 top-1/2 h-[2px] -translate-y-1/2 ${
-                                completed ? 'bg-[#16A34A]' : 'bg-[#CBD5E1]'
+                                completed ? 'bg-[#16A34A]' : 'bg-[#DFC4A6]'
                               }`}
                             />
                           )}
                           <span
                             className={`relative z-10 h-2.5 w-2.5 rounded-full border-2 ${
                               current
-                                ? 'scale-110 border-[#EA580C] bg-[#EA580C] ring-2 ring-[#FED7AA]'
+                                ? 'scale-110 border-[#D96B1B] bg-[#D96B1B] ring-2 ring-[#E8C298]'
                                 : completed
                                   ? 'border-[#16A34A] bg-[#16A34A]'
-                                  : 'border-[#94A3B8] bg-white'
+                                  : 'border-[#A68A75] bg-white'
                             }`}
                           />
                         </div>
                         <span
                           className={`mt-1 text-[8.5px] font-extrabold leading-tight ${
-                            current ? 'text-[#EA580C]' : completed ? 'text-[#15803D]' : 'text-[#64748B]'
+                            current ? 'text-[#D96B1B]' : completed ? 'text-[#15803D]' : 'text-[#8F7360]'
                           }`}
                         >
                           {st.label}
@@ -1016,7 +1016,7 @@ export function AssistantPage() {
                 type="button"
                 disabled={previewingCart}
                 onClick={() => void handleConfirmOrderViaMcp()}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition hover:bg-[#C2410C] disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#D96B1B] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition hover:bg-[#B85612] disabled:opacity-60"
               >
                 <Lock className="h-3.5 w-3.5" />
                 <span>{previewingCart ? 'Generating MCP Preview...' : 'Confirm Order (via MCP)'}</span>
@@ -1025,7 +1025,7 @@ export function AssistantPage() {
               <button
                 type="button"
                 onClick={() => navigate(`/orders/${latestOrderForStepper.id}`)}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_6px_18px_rgba(234,88,12,0.28)] transition hover:bg-[#C2410C]"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#D96B1B] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_6px_18px_rgba(234,88,12,0.28)] transition hover:bg-[#B85612]"
               >
                 <Navigation className="h-3.5 w-3.5" />
                 <span>
@@ -1035,9 +1035,9 @@ export function AssistantPage() {
             ) : (
               <Link
                 to="/restaurants"
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition hover:border-[#EA580C] hover:text-[#EA580C]"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DFC4A6] bg-[#FBF3E8] px-4 py-2.5 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
               >
-                <ShoppingBag className="h-3.5 w-3.5 text-[#EA580C]" />
+                <ShoppingBag className="h-3.5 w-3.5 text-[#D96B1B]" />
                 <span>Browse Restaurants in {user?.city ?? 'your city'}</span>
               </Link>
             )}
@@ -1054,20 +1054,20 @@ export function AssistantPage() {
       >
         <div className="space-y-4 text-xs">
           <div>
-            <h4 className="mb-2 font-extrabold text-[#0F172A]">
+            <h4 className="mb-2 font-extrabold text-[#2C1A10]">
               {t('assistant.currentConv', { count: messages.length })}
             </h4>
             {messages.length === 0 ? (
-              <p className="rounded-xl bg-[#F8FAFC] p-3 text-[#64748B]">{t('assistant.noMessages')}</p>
+              <p className="rounded-xl bg-[#FBF3E8] p-3 text-[#8F7360]">{t('assistant.noMessages')}</p>
             ) : (
-              <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#E2E8F0] p-2.5">
+              <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#E7D2B9] p-2.5">
                 {messages.map((m) => (
-                  <div key={m.id} className="flex justify-between gap-2 border-b border-[#F1F5F9] pb-1.5 last:border-0">
-                    <span className="truncate font-medium text-[#0F172A]">
-                      <strong className="text-[#EA580C]">{m.role === 'user' ? t('common.you') : 'Twiggy'}:</strong>{' '}
+                  <div key={m.id} className="flex justify-between gap-2 border-b border-[#F5E8D6] pb-1.5 last:border-0">
+                    <span className="truncate font-medium text-[#2C1A10]">
+                      <strong className="text-[#D96B1B]">{m.role === 'user' ? t('common.you') : 'Twiggy'}:</strong>{' '}
                       {m.content}
                     </span>
-                    <span className="shrink-0 text-[10px] text-[#64748B]">{formatMessageTime(m.createdAt)}</span>
+                    <span className="shrink-0 text-[10px] text-[#8F7360]">{formatMessageTime(m.createdAt)}</span>
                   </div>
                 ))}
               </div>
@@ -1075,9 +1075,9 @@ export function AssistantPage() {
           </div>
 
           <div>
-            <h4 className="mb-2 font-extrabold text-[#0F172A]">{t('assistant.pastOrders', { count: orders.length })}</h4>
+            <h4 className="mb-2 font-extrabold text-[#2C1A10]">{t('assistant.pastOrders', { count: orders.length })}</h4>
             {orders.length === 0 ? (
-              <p className="text-[#64748B]">{t('assistant.noPlacedOrders')}</p>
+              <p className="text-[#8F7360]">{t('assistant.noPlacedOrders')}</p>
             ) : (
               <div className="space-y-1.5">
                 {orders.slice(0, 5).map((ord) => (
@@ -1088,12 +1088,12 @@ export function AssistantPage() {
                       setHistoryOpen(false);
                       navigate(`/orders/${ord.id}`);
                     }}
-                    className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-left hover:border-[#EA580C]"
+                    className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-3 py-2 text-left hover:border-[#D96B1B]"
                   >
                     <span>
-                      <strong className="font-mono text-[#0F172A]">{ord.id}</strong> · {ord.restaurantNames.join(', ')}
+                      <strong className="font-mono text-[#2C1A10]">{ord.id}</strong> · {ord.restaurantNames.join(', ')}
                     </span>
-                    <span className="font-mono font-bold text-[#EA580C]">{formatInr(ord.total)}</span>
+                    <span className="font-mono font-bold text-[#D96B1B]">{formatInr(ord.total)}</span>
                   </button>
                 ))}
               </div>

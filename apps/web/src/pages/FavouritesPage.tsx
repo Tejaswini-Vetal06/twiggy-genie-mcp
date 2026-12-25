@@ -26,8 +26,8 @@ export function FavouritesPage() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('favourites.title')}</h1>
-          <p className="text-xs text-[#777777]">{t('favourites.subtitle')}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#2C1A10]">{t('favourites.title')}</h1>
+          <p className="text-xs text-[#6F5442]">{t('favourites.subtitle')}</p>
         </div>
         <Button variant="primary" size="sm" onClick={() => navigate('/restaurants')}>
           {t('favourites.discoverMore')}
@@ -47,7 +47,7 @@ export function FavouritesPage() {
             type="button"
             onClick={() => setTab(tabOpt.id)}
             className={`rounded-xl px-4 py-2 transition ${
-              tab === tabOpt.id ? 'bg-[#FF6B2C] text-white' : 'text-[#777777] hover:text-[#242424]'
+              tab === tabOpt.id ? 'bg-[#D96B1B] text-white' : 'text-[#6F5442] hover:text-[#2C1A10]'
             }`}
           >
             {tabOpt.label}
@@ -70,7 +70,7 @@ export function FavouritesPage() {
         <div className="space-y-8">
           {(tab === 'all' || tab === 'restaurants') && favouriteRestaurants.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-[#242424]">
+              <h2 className="text-base font-extrabold text-[#2C1A10]">
                 {t('favourites.favRestaurants', { count: favouriteRestaurants.length })}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -93,15 +93,15 @@ export function FavouritesPage() {
                       <div className="p-3.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h3 className="truncate text-sm font-extrabold text-[#242424]">{rest.name}</h3>
-                            <p className="text-xs text-[#777777]">
+                            <h3 className="truncate text-sm font-extrabold text-[#2C1A10]">{rest.name}</h3>
+                            <p className="text-xs text-[#6F5442]">
                               {translateCuisine(uiLanguage, rest.cuisine)} · {rest.city}
                             </p>
                           </div>
                           <RatingPill rating={rest.rating} />
                         </div>
-                        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#777777]">
-                          <Clock className="h-3 w-3 text-[#FF6B2C]" />
+                        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#6F5442]">
+                          <Clock className="h-3 w-3 text-[#D96B1B]" />
                           <span>{formatEta(rest.etaMinutes)}</span>
                           <span>·</span>
                           <span>{rest.openHours}</span>
@@ -112,14 +112,14 @@ export function FavouritesPage() {
                     <div className="flex items-center justify-between border-t border-[#F5ECE4] px-3.5 py-2.5">
                       <Link
                         to={`/restaurants/${rest.id}`}
-                        className="text-xs font-extrabold text-[#FF6B2C] hover:underline"
+                        className="text-xs font-extrabold text-[#D96B1B] hover:underline"
                       >
                         {t('favourites.viewMenu')}
                       </Link>
                       <button
                         type="button"
                         onClick={() => toggleFavouriteRestaurant(rest)}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#777777] hover:text-[#E5484D]"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#6F5442] hover:text-[#E5484D]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         {t('common.remove')}
@@ -133,7 +133,7 @@ export function FavouritesPage() {
 
           {(tab === 'all' || tab === 'dishes') && favouriteDishes.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-[#242424]">
+              <h2 className="text-base font-extrabold text-[#2C1A10]">
                 {t('favourites.favDishes', { count: favouriteDishes.length })}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -158,27 +158,27 @@ export function FavouritesPage() {
                         </div>
                         <Link
                           to={`/dishes/${dish.id}?restaurant=${encodeURIComponent(dish.restaurantId)}`}
-                          className="mt-1 block truncate text-sm font-extrabold text-[#242424] hover:text-[#FF6B2C]"
+                          className="mt-1 block truncate text-sm font-extrabold text-[#2C1A10] hover:text-[#D96B1B]"
                         >
                           {dish.name}
                         </Link>
-                        <p className="truncate text-xs text-[#777777]">{dish.restaurantName}</p>
+                        <p className="truncate text-xs text-[#6F5442]">{dish.restaurantName}</p>
                         <div className="mt-2 flex items-center justify-between">
-                          <span className="text-sm font-extrabold text-[#242424]">{formatInr(dish.price)}</span>
-                          <span className="text-[11px] text-[#777777]">
+                          <span className="text-sm font-extrabold text-[#2C1A10]">{formatInr(dish.price)}</span>
+                          <span className="text-[11px] text-[#6F5442]">
                             ~{dish.etaMinutes} {t('common.min')}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-[#F5ECE4] bg-[#FFFDFC] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2 border-t border-[#F5ECE4] bg-[#FBF3E8] px-3.5 py-2.5">
                       <button
                         type="button"
                         onClick={() => toggleFavouriteDish(dish)}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#777777] hover:text-[#E5484D]"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#6F5442] hover:text-[#E5484D]"
                       >
-                        <Heart className="h-3.5 w-3.5 fill-[#FF6B2C] text-[#FF6B2C]" />
+                        <Heart className="h-3.5 w-3.5 fill-[#D96B1B] text-[#D96B1B]" />
                         {t('common.remove')}
                       </button>
 

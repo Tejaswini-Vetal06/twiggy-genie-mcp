@@ -106,7 +106,7 @@ export function RiderMap({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-[#CBD5E1] bg-[#ECEBE4] ${heightClass}`}
+      className={`relative overflow-hidden rounded-2xl border border-[#DFC4A6] bg-[#F4E7D4] ${heightClass}`}
     >
       {/* Muted Slate-and-Cream Interactive Vector Map (Works 100% offline with zero API keys) */}
       <svg
@@ -186,7 +186,7 @@ export function RiderMap({
             <path
               d="M 64 214 C 155 82, 270 192, 386 98"
               fill="none"
-              stroke={isDelivered ? '#16A34A' : '#EA580C'}
+              stroke={isDelivered ? '#1E7E4E' : '#D96B1B'}
               strokeWidth="5"
               strokeLinecap="round"
               pathLength="100"
@@ -197,20 +197,20 @@ export function RiderMap({
 
           {/* Restaurant Origin Pin */}
           <g transform="translate(64, 214)">
-            <circle r="14" fill="#111526" stroke="#FFFFFF" strokeWidth="2.5" />
-            <circle r="5" fill="#EA580C" />
-            <rect x="-42" y="18" width="118" height="18" rx="6" fill="#111526" opacity="0.94" />
-            <text x="17" y="30" textAnchor="middle" fontSize="8" fontWeight="700" fill="#F8FAFC">
+            <circle r="14" fill="#2C1A10" stroke="#FFFBF5" strokeWidth="2.5" />
+            <circle r="5" fill="#D96B1B" />
+            <rect x="-42" y="18" width="118" height="18" rx="6" fill="#2C1A10" opacity="0.94" />
+            <text x="17" y="30" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FBF3E8">
               {restaurantName.length > 20 ? `${restaurantName.slice(0, 19)}…` : restaurantName}
             </text>
           </g>
 
           {/* User Delivery Pin */}
           <g transform="translate(386, 98)">
-            <circle r="14" fill={isDelivered ? '#16A34A' : '#EA580C'} stroke="#FFFFFF" strokeWidth="2.5" />
-            <path d="M -5 1.5 L 0 -4 L 5 1.5 V 5 H -5 Z" fill="#FFFFFF" />
-            <rect x="-38" y="18" width="76" height="17" rx="6" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
-            <text y="29.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0F172A">
+            <circle r="14" fill={isDelivered ? '#1E7E4E' : '#D96B1B'} stroke="#FFFBF5" strokeWidth="2.5" />
+            <path d="M -5 1.5 L 0 -4 L 5 1.5 V 5 H -5 Z" fill="#FFFBF5" />
+            <rect x="-38" y="18" width="76" height="17" rx="6" fill="#FFFBF5" stroke="#DFC4A6" strokeWidth="1" />
+            <text y="29.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#2C1A10">
               {deliveryLabel.slice(0, 13)}
             </text>
           </g>

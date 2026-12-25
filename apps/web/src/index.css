@@ -26,7 +26,7 @@
   padding-top: env(safe-area-inset-top);
 }
 
-/* Custom sleek slate scrollbars */
+/* Custom warm sand scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -37,12 +37,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d8bc9b;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #b9936d;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -93,7 +93,7 @@
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background: linear-gradient(90deg, #f5e8d6 25%, #ead7be 50%, #f5e8d6 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite linear;
 }

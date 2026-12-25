@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -143,10 +144,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const setUiLanguage = useCallback((next: PrimaryLanguage) => {
     const normalized = toPrimaryLanguage(next);
     setUiLanguageState(normalized);
+    // Keep AI reply language & voice language in sync immediately when user changes language selector
+    setAiLanguageState(normalized);
+    setVoiceLanguageState(normalized);
     if (typeof window !== 'undefined') {
       localStorage.setItem('twiggy_ui_lang', normalized);
       localStorage.setItem('twiggy_lang', normalized);
+      localStorage.setItem('twiggy_ai_lang', normalized);
+      localStorage.setItem('twiggy_voice_lang', normalized);
       document.documentElement.lang = normalized === 'hinglish' ? 'en-IN' : normalized;
+    }
+    // If Sound (TTS) is currently ON, immediately speak a short confirmation in the newly selected language
+    if (typeof window !== 'undefined' && localStorage.getItem('twiggy_tts_enabled') === '1') {
+      const greeting = translateKey(normalized, 'assistant.welcomeMessage');
+      setTimeout(() => {
+        speakMessageRef.current(null, greeting, true, normalized);
+      }, 60);
     }
   }, []);
 
@@ -356,7 +369,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               ),
             );
             setCartDirectly(payload.cart);
-            speakMessage(botMsgId, payload.reply, false);
+            speakMessageRef.current(botMsgId, payload.reply, false);
             void refreshOrdersAndSuggestions();
           },
           onError: (errMsg) => {
@@ -390,7 +403,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     },
     effectiveVoiceLang,
   );
-  const speakMessage = voice.speakMessage;
+  const speakMessageRef = useRef(voice.speakMessage);
+  speakMessageRef.current = voice.speakMessage;
 
   const localizedHeadings = useMemo(() => {
     const cfgHeadings = LANGUAGES[uiLanguage]?.headings;

@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 export type BadgeTone = 'primary' | 'accent' | 'success' | 'error' | 'warning' | 'neutral';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  primary: 'bg-[#EA580C] text-white',
-  accent: 'bg-[#FFEDD5] text-[#C2410C] border border-[#FED7AA]',
-  success: 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]',
-  error: 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]',
-  warning: 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]',
-  neutral: 'bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]',
+  primary: 'bg-[#D96B1B] text-white',
+  accent: 'bg-[#FCE7CF] text-[#9A420A] border border-[#E8C298]',
+  success: 'bg-[#E4F5EC] text-[#17663E] border border-[#B6E2CA]',
+  error: 'bg-[#FDE8E6] text-[#9C2921] border border-[#F5B7B1]',
+  warning: 'bg-[#FEF0D6] text-[#9A500C] border border-[#F3CF94]',
+  neutral: 'bg-[#F5E8D6] text-[#6F5442] border border-[#E7D2B9]',
 };
 
 export function Badge({

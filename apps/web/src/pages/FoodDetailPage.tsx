@@ -175,7 +175,7 @@ export function FoodDetailPage() {
         <button
           type="button"
           onClick={() => navigate(`/restaurants/${dish.restaurantId}`)}
-          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF6B2C] hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D96B1B] hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {t('foodDetail.backToRest', { name: dish.restaurantName })}
@@ -222,7 +222,7 @@ export function FoodDetailPage() {
                 })
               }
               className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border shadow-md transition ${
-                fav ? 'border-[#FF6B2C] bg-[#FF6B2C] text-white' : 'border-white/70 bg-white/95 text-[#242424]'
+                fav ? 'border-[#D96B1B] bg-[#D96B1B] text-white' : 'border-white/70 bg-white/95 text-[#2C1A10]'
               }`}
             >
               <Heart className={`h-4 w-4 ${fav ? 'fill-current' : ''}`} />
@@ -230,7 +230,7 @@ export function FoodDetailPage() {
           </Card>
 
           <Card className="space-y-3">
-            <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#777777]">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#6F5442]">
               {t('foodDetail.ingredientsTitle')}
             </h3>
             <div className="flex flex-wrap gap-1.5">
@@ -241,8 +241,8 @@ export function FoodDetailPage() {
               ))}
             </div>
             {dish.allergens.length > 0 ? (
-              <div className="text-xs text-[#777777]">
-                <strong className="text-[#242424]">{t('foodDetail.declaredAllergens')}</strong>{' '}
+              <div className="text-xs text-[#6F5442]">
+                <strong className="text-[#2C1A10]">{t('foodDetail.declaredAllergens')}</strong>{' '}
                 {dish.allergens.map((a) => translateAllergen(uiLanguage, a)).join(', ')}
               </div>
             ) : (
@@ -267,27 +267,27 @@ export function FoodDetailPage() {
             </div>
 
             <div>
-              <h1 className="text-2xl font-extrabold text-[#242424]">{dish.name}</h1>
+              <h1 className="text-2xl font-extrabold text-[#2C1A10]">{dish.name}</h1>
               <Link
                 to={`/restaurants/${dish.restaurantId}`}
-                className="mt-0.5 inline-block text-xs font-bold text-[#FF6B2C] hover:underline"
+                className="mt-0.5 inline-block text-xs font-bold text-[#D96B1B] hover:underline"
               >
                 {dish.restaurantName}
               </Link>
-              <p className="mt-2 text-sm leading-relaxed text-[#777777]">{description}</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#6F5442]">{description}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 border-y border-[#F3E8E0] py-3">
               <div>
-                <div className="text-[11px] font-bold uppercase text-[#777777]">{t('foodDetail.unitPrice')}</div>
-                <div className="text-xl font-extrabold text-[#242424]">{formatInr(dish.price)}</div>
+                <div className="text-[11px] font-bold uppercase text-[#6F5442]">{t('foodDetail.unitPrice')}</div>
+                <div className="text-xl font-extrabold text-[#2C1A10]">{formatInr(dish.price)}</div>
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase text-[#777777]">
+                <div className="text-[11px] font-bold uppercase text-[#6F5442]">
                   {t('foodDetail.deliveryEstimate')}
                 </div>
-                <div className="flex items-center gap-1 text-sm font-bold text-[#242424]">
-                  <Clock className="h-4 w-4 text-[#FF6B2C]" />~{dish.etaMinutes} {t('common.mins')}
+                <div className="flex items-center gap-1 text-sm font-bold text-[#2C1A10]">
+                  <Clock className="h-4 w-4 text-[#D96B1B]" />~{dish.etaMinutes} {t('common.mins')}
                 </div>
               </div>
             </div>
@@ -310,7 +310,7 @@ export function FoodDetailPage() {
 
             <div className="space-y-3">
               <div>
-                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">
+                <span className="mb-1.5 block text-xs font-extrabold text-[#2C1A10]">
                   {t('foodDetail.portionPref')}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -321,8 +321,8 @@ export function FoodDetailPage() {
                       onClick={() => setPortion(opt)}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                         portion === opt
-                          ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                          : 'border-[#E8D5C7] bg-white text-[#242424]'
+                          ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                          : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
                       }`}
                     >
                       {opt}
@@ -332,7 +332,7 @@ export function FoodDetailPage() {
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">{t('foodDetail.spicePref')}</span>
+                <span className="mb-1.5 block text-xs font-extrabold text-[#2C1A10]">{t('foodDetail.spicePref')}</span>
                 <div className="flex flex-wrap gap-2">
                   {SPICE_OPTIONS.map((opt) => (
                     <button
@@ -341,8 +341,8 @@ export function FoodDetailPage() {
                       onClick={() => setSpiceChoice(opt.id)}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                         spiceChoice === opt.id
-                          ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                          : 'border-[#E8D5C7] bg-white text-[#242424]'
+                          ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                          : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
                       }`}
                     >
                       {translateSpiceLabel(uiLanguage, opt.level)}
@@ -352,9 +352,9 @@ export function FoodDetailPage() {
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-extrabold text-[#242424]">
+                <span className="mb-1.5 block text-xs font-extrabold text-[#2C1A10]">
                   {t('foodDetail.addonsTitle')}{' '}
-                  <span className="font-normal text-[#777777]">{t('foodDetail.savedToNotes')}</span>
+                  <span className="font-normal text-[#6F5442]">{t('foodDetail.savedToNotes')}</span>
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {ADDON_OPTIONS.map((addon) => {
@@ -366,8 +366,8 @@ export function FoodDetailPage() {
                         onClick={() => toggleAddon(addon)}
                         className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                           active
-                            ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                            : 'border-[#E8D5C7] bg-white text-[#777777]'
+                            ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                            : 'border-[#E8D5C7] bg-white text-[#6F5442]'
                         }`}
                       >
                         {active ? `✓ ${addon}` : `+ ${addon}`}
@@ -378,7 +378,7 @@ export function FoodDetailPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-extrabold text-[#242424]" htmlFor="dish-instructions">
+                <label className="mb-1.5 block text-xs font-extrabold text-[#2C1A10]" htmlFor="dish-instructions">
                   {t('foodDetail.specialInstructions')}
                 </label>
                 <textarea
@@ -387,18 +387,18 @@ export function FoodDetailPage() {
                   value={instructions}
                   onChange={(e) => setInstructions(e.target.value)}
                   placeholder={t('foodDetail.instructionsPlaceholder')}
-                  className="w-full rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] p-3 text-xs outline-none focus:border-[#FF6B2C] focus:bg-white"
+                  className="w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] p-3 text-xs outline-none focus:border-[#D96B1B] focus:bg-white"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F3E8E0] pt-4">
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E8D5C7] bg-[#FFFDFC] p-1">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E8D5C7] bg-[#FBF3E8] p-1">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#242424] hover:bg-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#2C1A10] hover:bg-white"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -407,7 +407,7 @@ export function FoodDetailPage() {
                   type="button"
                   aria-label="Increase quantity"
                   onClick={() => setQty((q) => Math.min(20, q + 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#242424] hover:bg-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#2C1A10] hover:bg-white"
                 >
                   <Plus className="h-4 w-4" />
                 </button>

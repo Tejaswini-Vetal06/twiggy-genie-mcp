@@ -16,12 +16,12 @@ export function GenieLogo({ size = 36, className = '' }: { size?: number; classN
     >
       <defs>
         <linearGradient id={bgId} x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#EA580C" />
-          <stop offset="1" stopColor="#F97316" />
+          <stop stopColor="#D96B1B" />
+          <stop offset="1" stopColor="#E98A3A" />
         </linearGradient>
         <linearGradient id={steamId} x1="32" y1="10" x2="32" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFFDFC" />
-          <stop offset="1" stopColor="#FFEDD5" />
+          <stop stopColor="#FFFBF5" />
+          <stop offset="1" stopColor="#FCE7CF" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="16" fill={`url(#${bgId})`} />

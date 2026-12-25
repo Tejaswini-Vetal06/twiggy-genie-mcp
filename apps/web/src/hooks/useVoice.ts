@@ -124,25 +124,33 @@ export function useVoice(
       const targetLower = targetBcp47.toLowerCase();
       const targetPrefix = targetLower.split('-')[0];
 
-      const exactMatch =
-        voices.find((v) => v.lang.toLowerCase() === targetLower) ??
-        voices.find((v) => v.lang.toLowerCase().replace('_', '-').startsWith(`${targetPrefix}-`));
-      if (exactMatch) {
-        return { voice: exactMatch, exact: true };
+      // Prefer fast local OS voices first (avoids 1-3s cloud TTS startup latency), then remote/Google voices
+      const exactMatches = voices.filter(
+        (v) =>
+          v.lang.toLowerCase() === targetLower ||
+          v.lang.toLowerCase().replace('_', '-').startsWith(`${targetPrefix}-`) ||
+          v.lang.toLowerCase() === targetPrefix,
+      );
+      if (exactMatches.length > 0) {
+        const localExact = exactMatches.find((v) => v.localService);
+        return { voice: localExact ?? exactMatches[0], exact: true };
       }
 
       for (const fb of fallbackList) {
         const fbLower = fb.toLowerCase();
         const fbPrefix = fbLower.split('-')[0];
-        const fbVoice =
-          voices.find((v) => v.lang.toLowerCase() === fbLower) ??
-          voices.find((v) => v.lang.toLowerCase().replace('_', '-').startsWith(`${fbPrefix}-`));
-        if (fbVoice) {
-          return { voice: fbVoice, exact: false };
+        const fbMatches = voices.filter(
+          (v) =>
+            v.lang.toLowerCase() === fbLower ||
+            v.lang.toLowerCase().replace('_', '-').startsWith(`${fbPrefix}-`),
+        );
+        if (fbMatches.length > 0) {
+          const localFb = fbMatches.find((v) => v.localService);
+          return { voice: localFb ?? fbMatches[0], exact: false };
         }
       }
 
-      return { voice: voices[0] ?? null, exact: false };
+      return { voice: voices.find((v) => v.localService) ?? voices[0] ?? null, exact: false };
     },
     [voices],
   );
@@ -317,7 +325,7 @@ export function useVoice(
   }, [SpeechCtor, speechLang, editBeforeSend, listening, speaking, onTranscript, stopAll, stopSpeaking]);
 
   const speakMessage = useCallback(
-    (messageId: string | null, text: string, forceSpeak = false) => {
+    (messageId: string | null, text: string, forceSpeak = false, overrideLangCode?: AppLanguage) => {
       if ((!ttsEnabled && !forceSpeak) || !ttsApiSupported) return;
       if (forceSpeak && speaking && speakingMessageId === messageId) {
         stopSpeaking();
@@ -328,29 +336,19 @@ export function useVoice(
         const plain = stripMarkdownForSpeech(text);
         if (!plain) return;
 
-        const targetSpeechLang = inferSpeechLangFromText(plain, speechLang);
-        const picked = pickBestVoice(targetSpeechLang, langCfg.ttsFallbackLangs);
-
-        // If text is in a non-Latin Indic script and the OS has no matching voice for that script,
-        // avoid feeding unreadable Devanagari/Dravidian glyphs to a US-English-only voice silently.
-        const isIndicScript = /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF]/.test(plain);
-        if (isIndicScript && !picked.exact && picked.voice && !picked.voice.lang.toLowerCase().includes('in')) {
-          if (forceSpeak) {
-            setError(
-              `Your OS/browser does not have a "${targetSpeechLang}" speech voice pack installed yet (current voice: ${picked.voice.name}). Install the Windows/Chrome speech pack for ${langCfg.englishName} to hear native pronunciation.`,
-            );
-          }
-          setSpeaking(false);
-          setSpeakingMessageId(null);
-          return;
-        }
+        const effectiveCfg = overrideLangCode ? (LANGUAGES[overrideLangCode] ?? langCfg) : langCfg;
+        const targetSpeechLang = overrideLangCode
+          ? effectiveCfg.speechLang
+          : inferSpeechLangFromText(plain, effectiveCfg.speechLang);
+        const picked = pickBestVoice(targetSpeechLang, effectiveCfg.ttsFallbackLangs);
 
         const utter = new SpeechSynthesisUtterance(plain);
-        utter.lang = picked.exact ? targetSpeechLang : picked.voice?.lang || targetSpeechLang;
-        if (picked.voice) {
+        // Always set utter.lang to the target BCP-47 language so Chrome/Edge select the matching engine
+        utter.lang = targetSpeechLang;
+        if (picked.voice && (picked.exact || !/[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF]/.test(plain))) {
           utter.voice = picked.voice;
         }
-        utter.rate = 1.02;
+        utter.rate = 1.12;
         utter.onstart = () => {
           setSpeaking(true);
           setSpeakingMessageId(messageId);
@@ -369,8 +367,13 @@ export function useVoice(
         setSpeakingMessageId(null);
       }
     },
-    [ttsEnabled, ttsApiSupported, speaking, speakingMessageId, stopSpeaking, speechLang, pickBestVoice, langCfg],
+    [ttsEnabled, ttsApiSupported, speaking, speakingMessageId, stopSpeaking, pickBestVoice, langCfg],
   );
+
+  // Stop stale speech cleanly whenever selected language changes
+  useEffect(() => {
+    stopSpeaking();
+  }, [langCode, stopSpeaking]);
 
   const speak = useCallback(
     (text: string) => {

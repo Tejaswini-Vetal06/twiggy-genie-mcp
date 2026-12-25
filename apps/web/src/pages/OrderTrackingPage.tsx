@@ -216,12 +216,12 @@ export function OrderTrackingPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6">
       {/* Top Bar: Back + Header Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3.5 shadow-xs sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7D2B9] bg-white px-4 py-3.5 shadow-xs sm:px-5">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => navigate('/orders')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs font-extrabold text-[#0F172A] transition hover:border-[#EA580C] hover:text-[#EA580C]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-3 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{t('nav.orders')}</span>
@@ -229,7 +229,7 @@ export function OrderTrackingPage() {
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-base font-extrabold text-[#0F172A] sm:text-lg">
+              <h1 className="font-mono text-base font-extrabold text-[#2C1A10] sm:text-lg">
                 Order #{order.id}
               </h1>
               {/* Live SSE Connected Emerald Badge */}
@@ -239,7 +239,7 @@ export function OrderTrackingPage() {
                     ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
                     : sseState === 'polling'
                       ? 'border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]'
-                      : 'border-[#E2E8F0] bg-[#F1F5F9] text-[#475569]'
+                      : 'border-[#E7D2B9] bg-[#F5E8D6] text-[#6F5442]'
                 }`}
               >
                 <Radio
@@ -258,7 +258,7 @@ export function OrderTrackingPage() {
                         : 'Connecting SSE...'}
               </span>
             </div>
-            <p className="mt-0.5 text-[11.5px] font-medium text-[#64748B]">
+            <p className="mt-0.5 text-[11.5px] font-medium text-[#8F7360]">
               {order.restaurantNames.join(', ')} · {new Date(order.createdAt).toLocaleString()}
             </p>
           </div>
@@ -270,14 +270,14 @@ export function OrderTrackingPage() {
             type="button"
             disabled={syncingMcp}
             onClick={() => void handleTrackViaMcp()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#FED7AA] bg-[#FFEDD5] px-3 py-1.5 text-xs font-extrabold text-[#C2410C] transition hover:bg-[#EA580C] hover:text-white disabled:opacity-60"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-3 py-1.5 text-xs font-extrabold text-[#B85612] transition hover:bg-[#D96B1B] hover:text-white disabled:opacity-60"
           >
             <Terminal className="h-3.5 w-3.5" />
             <span>{syncingMcp ? 'Syncing MCP...' : 'Track via MCP'}</span>
           </button>
 
           {/* Estimated Delivery Time Chip */}
-          <div className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#111526] px-3.5 py-1.5 text-xs font-extrabold text-white">
+          <div className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#332015] px-3.5 py-1.5 text-xs font-extrabold text-white">
             <Clock className="h-3.5 w-3.5 text-[#FB923C]" />
             <span>
               {isCancelled
@@ -296,24 +296,24 @@ export function OrderTrackingPage() {
         <div className="space-y-4 lg:col-span-6">
           <Card className="space-y-5">
             {/* ETA Headline & Origin */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7D2B9] pb-4">
               <div>
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#D96B1B]">
                   {isCancelled
                     ? 'Order Cancelled'
                     : isDelivered
                       ? 'Order Completed'
                       : translateOrderStatus(uiLanguage, order.status)}
                 </div>
-                <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#0F172A]">
+                <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#2C1A10]">
                   {isCancelled
                     ? 'Order was cancelled'
                     : isDelivered
                       ? 'Delivered! Enjoy your meal'
                       : `Arriving in ${order.remainingMinutes} mins`}
                 </h2>
-                <p className="mt-1 text-xs font-semibold text-[#475569]">
-                  From <strong className="text-[#0F172A]">{order.restaurantNames.join(', ')}</strong>
+                <p className="mt-1 text-xs font-semibold text-[#6F5442]">
+                  From <strong className="text-[#2C1A10]">{order.restaurantNames.join(', ')}</strong>
                 </p>
               </div>
 
@@ -321,7 +321,7 @@ export function OrderTrackingPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  leftIcon={<FastForward className="h-3.5 w-3.5 text-[#EA580C]" />}
+                  leftIcon={<FastForward className="h-3.5 w-3.5 text-[#D96B1B]" />}
                   onClick={async () => {
                     await advanceOrder(order.id);
                     const refreshed = await api.order(order.id);
@@ -334,7 +334,7 @@ export function OrderTrackingPage() {
               )}
             </div>
 
-            {/* 5-Step Horizontal Progress Stepper (Emerald done, #EA580C active, Slate pending) */}
+            {/* 5-Step Horizontal Progress Stepper (Emerald done, #D96B1B active, Slate pending) */}
             {!isCancelled ? (
               <div className="overflow-x-auto pb-1">
                 <div className="relative grid min-w-[340px] grid-cols-5 gap-1">
@@ -347,14 +347,14 @@ export function OrderTrackingPage() {
                           {idx > 0 && (
                             <span
                               className={`absolute left-0 right-1/2 top-1/2 h-[3px] -translate-y-1/2 ${
-                                idx <= currentIdx ? 'bg-[#16A34A]' : 'bg-[#CBD5E1]'
+                                idx <= currentIdx ? 'bg-[#16A34A]' : 'bg-[#DFC4A6]'
                               }`}
                             />
                           )}
                           {idx < TRACKING_STATUS_ORDER.length - 1 && (
                             <span
                               className={`absolute left-1/2 right-0 top-1/2 h-[3px] -translate-y-1/2 ${
-                                idx < currentIdx ? 'bg-[#16A34A]' : 'bg-[#CBD5E1]'
+                                idx < currentIdx ? 'bg-[#16A34A]' : 'bg-[#DFC4A6]'
                               }`}
                             />
                           )}
@@ -363,8 +363,8 @@ export function OrderTrackingPage() {
                               completed
                                 ? 'border-[#16A34A] bg-[#16A34A] text-white'
                                 : active
-                                  ? 'border-[#EA580C] bg-[#EA580C] text-white ring-4 ring-[#FFEDD5]'
-                                  : 'border-[#CBD5E1] bg-white text-[#64748B]'
+                                  ? 'border-[#D96B1B] bg-[#D96B1B] text-white ring-4 ring-[#FCE7CF]'
+                                  : 'border-[#DFC4A6] bg-white text-[#8F7360]'
                             }`}
                           >
                             {completed ? <Check className="h-3.5 w-3.5" /> : idx + 1}
@@ -372,7 +372,7 @@ export function OrderTrackingPage() {
                         </div>
                         <span
                           className={`mt-1.5 text-[10px] font-extrabold leading-tight ${
-                            active ? 'text-[#EA580C]' : completed ? 'text-[#15803D]' : 'text-[#64748B]'
+                            active ? 'text-[#D96B1B]' : completed ? 'text-[#15803D]' : 'text-[#8F7360]'
                           }`}
                         >
                           {translateOrderStatus(uiLanguage, st)}
@@ -391,21 +391,21 @@ export function OrderTrackingPage() {
 
             {/* Rider Card */}
             {!isCancelled && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7D2B9] bg-[#FBF3E8] p-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111526] text-xs font-extrabold text-white ring-2 ring-[#FED7AA]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#332015] text-xs font-extrabold text-white ring-2 ring-[#E8C298]">
                     {rider.initials}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-extrabold text-[#0F172A]">{rider.name}</span>
+                      <span className="truncate text-sm font-extrabold text-[#2C1A10]">{rider.name}</span>
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10.5px] font-extrabold text-[#15803D]">
                         <Star className="h-3 w-3 fill-[#16A34A] text-[#16A34A]" />
                         {rider.rating}
                       </span>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#475569]">
-                      <span className="font-mono font-bold text-[#0F172A]">{rider.vehicle}</span>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#6F5442]">
+                      <span className="font-mono font-bold text-[#2C1A10]">{rider.vehicle}</span>
                       <span>·</span>
                       <span>
                         {pickupEvent
@@ -421,9 +421,9 @@ export function OrderTrackingPage() {
                   onClick={() =>
                     showToast(`Simulated rider call: ${rider.name} (${rider.phone})`, 'info')
                   }
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-extrabold text-[#0F172A] transition hover:border-[#EA580C] hover:text-[#EA580C]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DFC4A6] bg-white px-3.5 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
                 >
-                  <Phone className="h-3.5 w-3.5 text-[#EA580C]" />
+                  <Phone className="h-3.5 w-3.5 text-[#D96B1B]" />
                   <span>Call Rider</span>
                 </button>
               </div>
@@ -448,9 +448,9 @@ export function OrderTrackingPage() {
             )}
 
             {/* Itemized Order Summary */}
-            <div className="space-y-3 border-t border-[#E2E8F0] pt-4">
+            <div className="space-y-3 border-t border-[#E7D2B9] pt-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#475569]">
+                <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#6F5442]">
                   {t('tracking.orderDetails')}
                 </h3>
                 <Badge tone="neutral">
@@ -463,38 +463,38 @@ export function OrderTrackingPage() {
                 {order.items.map((item) => (
                   <div
                     key={item.dishId}
-                    className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2 last:border-0"
+                    className="flex items-start justify-between gap-2 border-b border-[#F5E8D6] pb-2 last:border-0"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-[#0F172A]">
+                      <div className="font-bold text-[#2C1A10]">
                         {item.quantity}× {item.name}
                       </div>
-                      <div className="text-[11px] text-[#64748B]">{item.restaurantName}</div>
+                      <div className="text-[11px] text-[#8F7360]">{item.restaurantName}</div>
                     </div>
-                    <span className="shrink-0 font-mono font-bold text-[#0F172A]">
+                    <span className="shrink-0 font-mono font-bold text-[#2C1A10]">
                       {formatInr(item.lineTotal)}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="space-y-1 rounded-xl bg-[#F8FAFC] p-3 text-xs">
-                <div className="flex justify-between text-[#475569]">
+              <div className="space-y-1 rounded-xl bg-[#FBF3E8] p-3 text-xs">
+                <div className="flex justify-between text-[#6F5442]">
                   <span>{t('cart.itemSubtotal')}</span>
                   <span className="font-mono">{formatInr(order.subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-[#475569]">
+                <div className="flex justify-between text-[#6F5442]">
                   <span>Packaging &amp; Delivery + GST</span>
                   <span className="font-mono">{formatInr(order.deliveryFee + order.gst)}</span>
                 </div>
-                <div className="flex justify-between border-t border-[#E2E8F0] pt-2 text-sm font-extrabold text-[#0F172A]">
+                <div className="flex justify-between border-t border-[#E7D2B9] pt-2 text-sm font-extrabold text-[#2C1A10]">
                   <span>{t('cart.totalAmount')}</span>
                   <span className="font-mono">{formatInr(order.total)}</span>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs text-[#475569]">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#EA580C]" />
+              <div className="flex items-start gap-2 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5 text-xs text-[#6F5442]">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#D96B1B]" />
                 <span>{order.deliveryAddress}</span>
               </div>
 
@@ -516,7 +516,7 @@ export function OrderTrackingPage() {
                     <button
                       type="button"
                       disabled
-                      className="flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] px-4 text-xs font-bold text-[#64748B]"
+                      className="flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#E7D2B9] bg-[#F5E8D6] px-4 text-xs font-bold text-[#8F7360]"
                     >
                       <Lock className="h-3.5 w-3.5" />
                       <span>
@@ -544,22 +544,22 @@ export function OrderTrackingPage() {
           </div>
 
           <Card className="space-y-2.5">
-            <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#475569]">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#6F5442]">
               {t('tracking.statusTimeline')}
             </h3>
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
               {order.timeline.map((ev, idx) => (
                 <div
                   key={`${ev.status}-${idx}`}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5 text-xs"
                 >
                   <div>
-                    <div className="font-extrabold text-[#EA580C]">
+                    <div className="font-extrabold text-[#D96B1B]">
                       {translateOrderStatus(uiLanguage, ev.status)}
                     </div>
-                    <div className="mt-0.5 text-[#0F172A]">{ev.note}</div>
+                    <div className="mt-0.5 text-[#2C1A10]">{ev.note}</div>
                   </div>
-                  <span className="shrink-0 font-mono text-[10.5px] text-[#64748B]">
+                  <span className="shrink-0 font-mono text-[10.5px] text-[#8F7360]">
                     {new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>

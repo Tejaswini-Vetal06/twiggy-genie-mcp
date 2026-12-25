@@ -83,8 +83,8 @@ export function CheckoutPage() {
           </div>
           <div>
             <Badge tone="success">{t('checkout.confirmedBadge')}</Badge>
-            <h1 className="mt-2 text-2xl font-extrabold text-[#242424]">{t('checkout.thankYou')}</h1>
-            <p className="mt-1 text-xs text-[#777777]">
+            <h1 className="mt-2 text-2xl font-extrabold text-[#2C1A10]">{t('checkout.thankYou')}</h1>
+            <p className="mt-1 text-xs text-[#6F5442]">
               {t('checkout.placedWith', {
                 id: confirmedOrder.id,
                 restaurants: confirmedOrder.restaurantNames.join(', '),
@@ -92,23 +92,23 @@ export function CheckoutPage() {
             </p>
           </div>
 
-          <div className="space-y-1.5 rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-4 text-left text-xs">
+          <div className="space-y-1.5 rounded-2xl border border-[#F0E3DA] bg-[#FBF3E8] p-4 text-left text-xs">
             <div className="flex justify-between">
-              <span className="text-[#777777]">
+              <span className="text-[#6F5442]">
                 {confirmedOrder.paymentMethod}
                 {confirmedOrder.paymentStatus === 'UNVERIFIED_DEMO' ? ` · ${t('payment.unverifiedDemo')}` : ''}
               </span>
-              <span className="font-mono font-extrabold text-[#242424]">{formatInr(confirmedOrder.total)}</span>
+              <span className="font-mono font-extrabold text-[#2C1A10]">{formatInr(confirmedOrder.total)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#777777]">{t('checkout.estimatedArrival')}</span>
-              <span className="font-bold text-[#FF6B2C]">
+              <span className="text-[#6F5442]">{t('checkout.estimatedArrival')}</span>
+              <span className="font-bold text-[#D96B1B]">
                 ~{confirmedOrder.estimatedEtaMinutes} {t('common.mins')}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="shrink-0 text-[#777777]">{t('checkout.deliveringTo')}</span>
-              <span className="text-right font-medium text-[#242424]">{confirmedOrder.deliveryAddress}</span>
+              <span className="shrink-0 text-[#6F5442]">{t('checkout.deliveringTo')}</span>
+              <span className="text-right font-medium text-[#2C1A10]">{confirmedOrder.deliveryAddress}</span>
             </div>
           </div>
 
@@ -219,15 +219,15 @@ export function CheckoutPage() {
       <button
         type="button"
         onClick={() => navigate('/cart')}
-        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF6B2C] hover:underline"
+        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D96B1B] hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         {t('checkout.backToCart')}
       </button>
 
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('checkout.title')}</h1>
-        <p className="text-xs text-[#777777]">{t('checkout.subtitle')}</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#2C1A10]">{t('checkout.title')}</h1>
+        <p className="text-xs text-[#6F5442]">{t('checkout.subtitle')}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -236,8 +236,8 @@ export function CheckoutPage() {
           <Card className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#FF6B2C]" />
-                <h2 className="text-base font-extrabold text-[#242424]">{t('checkout.deliveryAddress')}</h2>
+                <MapPin className="h-4 w-4 text-[#D96B1B]" />
+                <h2 className="text-base font-extrabold text-[#2C1A10]">{t('checkout.deliveryAddress')}</h2>
               </div>
               <Button
                 variant="secondary"
@@ -260,20 +260,20 @@ export function CheckoutPage() {
                     onClick={() => setSelectedAddressId(addr.id)}
                     className={`flex flex-col items-start gap-1.5 rounded-2xl border p-3.5 text-left transition ${
                       selected
-                        ? 'border-[#FF6B2C] bg-[#FFF1E8]'
-                        : 'border-[#F0E3DA] bg-[#FFFDFC] hover:border-[#FFD2B8]'
+                        ? 'border-[#D96B1B] bg-[#FCE7CF]'
+                        : 'border-[#F0E3DA] bg-[#FBF3E8] hover:border-[#FFD2B8]'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#242424]">
-                        <Icon className="h-3.5 w-3.5 text-[#FF6B2C]" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2C1A10]">
+                        <Icon className="h-3.5 w-3.5 text-[#D96B1B]" />
                         {translateAddressLabel(uiLanguage, addr.label)}
                       </span>
                       {addr.isDefault && <Badge tone="accent">{t('common.default')}</Badge>}
                     </div>
-                    <p className="text-xs leading-relaxed text-[#242424]">{addr.fullAddress}</p>
-                    {addr.landmark && <p className="text-[11px] text-[#777777]">{addr.landmark}</p>}
-                    {addr.contactNumber && <p className="text-[11px] text-[#777777]">📞 {addr.contactNumber}</p>}
+                    <p className="text-xs leading-relaxed text-[#2C1A10]">{addr.fullAddress}</p>
+                    {addr.landmark && <p className="text-[11px] text-[#6F5442]">{addr.landmark}</p>}
+                    {addr.contactNumber && <p className="text-[11px] text-[#6F5442]">📞 {addr.contactNumber}</p>}
                   </button>
                 );
               })}
@@ -282,7 +282,7 @@ export function CheckoutPage() {
 
           {/* Payment Method */}
           <Card className="space-y-4">
-            <h2 className="text-base font-extrabold text-[#242424]">{t('checkout.paymentMethodDemo')}</h2>
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('checkout.paymentMethodDemo')}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {paymentOptions.map((opt) => {
                 const active = paymentMethod === opt.id;
@@ -293,20 +293,20 @@ export function CheckoutPage() {
                     onClick={() => setPaymentMethod(opt.id)}
                     className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition ${
                       active
-                        ? 'border-[#FF6B2C] bg-[#FFF1E8]'
-                        : 'border-[#F0E3DA] bg-[#FFFDFC] hover:border-[#FFD2B8]'
+                        ? 'border-[#D96B1B] bg-[#FCE7CF]'
+                        : 'border-[#F0E3DA] bg-[#FBF3E8] hover:border-[#FFD2B8]'
                     }`}
                   >
                     <span
                       className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                        active ? 'bg-[#FF6B2C] text-white' : 'bg-white text-[#777777]'
+                        active ? 'bg-[#D96B1B] text-white' : 'bg-white text-[#6F5442]'
                       }`}
                     >
                       {opt.icon}
                     </span>
                     <div>
-                      <div className="text-xs font-extrabold text-[#242424]">{opt.label}</div>
-                      <div className="mt-0.5 text-[11px] text-[#777777]">{opt.subtitle}</div>
+                      <div className="text-xs font-extrabold text-[#2C1A10]">{opt.label}</div>
+                      <div className="mt-0.5 text-[11px] text-[#6F5442]">{opt.subtitle}</div>
                     </div>
                   </button>
                 );
@@ -314,14 +314,14 @@ export function CheckoutPage() {
             </div>
 
             {paymentMethod === 'UPI' && (
-              <div className="space-y-2.5 rounded-2xl border border-[#FDE2AD] bg-[#FFF7E6] p-4 text-xs text-[#242424]">
+              <div className="space-y-2.5 rounded-2xl border border-[#FDE2AD] bg-[#FFF7E6] p-4 text-xs text-[#2C1A10]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     Demo UPI ID: <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold">twiggy.demo@upi</code>
                   </span>
                   <Badge tone="warning">{t('payment.unverifiedDemo')}</Badge>
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#D97706] bg-white px-3 py-2.5 font-semibold hover:bg-[#FFFDFC]">
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#D97706] bg-white px-3 py-2.5 font-semibold hover:bg-[#FBF3E8]">
                   <ImagePlus className="h-4 w-4 text-[#D97706]" />
                   <span className="truncate">
                     {upiProofName
@@ -357,40 +357,40 @@ export function CheckoutPage() {
         {/* Right: Order Summary & Confirm */}
         <div className="lg:col-span-5">
           <Card className="sticky top-20 space-y-4">
-            <h2 className="text-base font-extrabold text-[#242424]">{t('checkout.orderSummary')}</h2>
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('checkout.orderSummary')}</h2>
 
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1 text-xs">
               {cart.items.map((item) => (
                 <div key={item.dishId} className="flex items-start justify-between gap-2 border-b border-[#F5ECE4] pb-2">
                   <div>
-                    <div className="font-bold text-[#242424]">
+                    <div className="font-bold text-[#2C1A10]">
                       {item.quantity}× {item.name}
                     </div>
-                    <div className="text-[11px] text-[#777777]">{item.restaurantName}</div>
+                    <div className="text-[11px] text-[#6F5442]">{item.restaurantName}</div>
                   </div>
-                  <span className="font-mono font-bold text-[#242424]">{formatInr(item.lineTotal)}</span>
+                  <span className="font-mono font-bold text-[#2C1A10]">{formatInr(item.lineTotal)}</span>
                 </div>
               ))}
             </div>
 
             <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.itemSubtotal')}</span>
                 <span className="font-mono">{formatInr(cart.subtotal)}</span>
               </div>
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.deliveryFee', { km: cart.maxDistanceKm.toFixed(1) })}</span>
                 <span className="font-mono">{formatInr(cart.deliveryFee)}</span>
               </div>
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.taxesGst')}</span>
                 <span className="font-mono">{formatInr(cart.gst)}</span>
               </div>
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.discount')}</span>
                 <span className="font-mono text-[#22A06B]">-₹0</span>
               </div>
-              <div className="flex justify-between border-t border-[#F3E8E0] pt-2.5 text-base font-extrabold text-[#242424]">
+              <div className="flex justify-between border-t border-[#F3E8E0] pt-2.5 text-base font-extrabold text-[#2C1A10]">
                 <span>{t('checkout.finalAmount')}</span>
                 <span className="font-mono">{formatInr(cart.total)}</span>
               </div>
@@ -402,7 +402,7 @@ export function CheckoutPage() {
                   type="checkbox"
                   checked={highValueAck}
                   onChange={(e) => setHighValueAck(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#FF6B2C]"
+                  className="mt-0.5 h-4 w-4 accent-[#D96B1B]"
                 />
                 <span>
                   {t('checkout.highValueAck', {
@@ -449,8 +449,8 @@ export function CheckoutPage() {
                 onClick={() => setNewLabel(lbl)}
                 className={`rounded-xl border px-4 py-2 font-bold transition ${
                   newLabel === lbl
-                    ? 'border-[#FF6B2C] bg-[#FFF1E8] text-[#FF6B2C]'
-                    : 'border-[#E8D5C7] bg-white text-[#242424]'
+                    ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#D96B1B]'
+                    : 'border-[#E8D5C7] bg-white text-[#2C1A10]'
                 }`}
               >
                 {translateAddressLabel(uiLanguage, lbl)}
@@ -459,41 +459,41 @@ export function CheckoutPage() {
           </div>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-[#242424]">{t('checkout.fullAddress')}</span>
+            <span className="mb-1 block font-bold text-[#2C1A10]">{t('checkout.fullAddress')}</span>
             <textarea
               required
               rows={2}
               value={newFullAddress}
               onChange={(e) => setNewFullAddress(e.target.value)}
-              className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#FF6B2C]"
+              className="w-full rounded-xl border border-[#E8D5C7] p-3 text-sm outline-none focus:border-[#D96B1B]"
             />
           </label>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block font-bold text-[#242424]">{t('checkout.landmark')}</span>
+              <span className="mb-1 block font-bold text-[#2C1A10]">{t('checkout.landmark')}</span>
               <input
                 value={newLandmark}
                 onChange={(e) => setNewLandmark(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block font-bold text-[#242424]">{t('checkout.contactNumber')}</span>
+              <span className="mb-1 block font-bold text-[#2C1A10]">{t('checkout.contactNumber')}</span>
               <input
                 value={newContact}
                 onChange={(e) => setNewContact(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#FF6B2C]"
+                className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
               />
             </label>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 font-semibold text-[#242424]">
+          <label className="flex cursor-pointer items-center gap-2 font-semibold text-[#2C1A10]">
             <input
               type="checkbox"
               checked={syncToProfile}
               onChange={(e) => setSyncToProfile(e.target.checked)}
-              className="h-4 w-4 accent-[#FF6B2C]"
+              className="h-4 w-4 accent-[#D96B1B]"
             />
             {t('checkout.setDefaultAddr')}
           </label>

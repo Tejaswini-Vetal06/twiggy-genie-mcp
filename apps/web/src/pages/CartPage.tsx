@@ -70,8 +70,8 @@ export function CartPage() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#242424]">{t('cart.title')}</h1>
-          <p className="text-xs text-[#777777]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#2C1A10]">{t('cart.title')}</h1>
+          <p className="text-xs text-[#6F5442]">
             {t('cart.subtitle', { count: cart.itemCount, eta: cart.estimatedEtaMinutes })}
           </p>
         </div>
@@ -98,8 +98,8 @@ export function CartPage() {
       </div>
 
       {cart.restaurantIds.length > 1 && (
-        <div className="flex items-center gap-2 rounded-2xl border border-[#FFD2B8] bg-[#FFF1E8] px-4 py-3 text-xs font-semibold text-[#242424]">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF6B2C]" />
+        <div className="flex items-center gap-2 rounded-2xl border border-[#FFD2B8] bg-[#FCE7CF] px-4 py-3 text-xs font-semibold text-[#2C1A10]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#D96B1B]" />
           <span>{t('cart.mixedWarning', { count: cart.restaurantIds.length })}</span>
         </div>
       )}
@@ -136,18 +136,18 @@ export function CartPage() {
                     </div>
                     <Link
                       to={`/dishes/${item.dishId}?restaurant=${encodeURIComponent(item.restaurantId)}`}
-                      className="mt-1 block truncate text-sm font-extrabold text-[#242424] hover:text-[#FF6B2C]"
+                      className="mt-1 block truncate text-sm font-extrabold text-[#2C1A10] hover:text-[#D96B1B]"
                     >
                       {item.name}
                     </Link>
                     <Link
                       to={`/restaurants/${item.restaurantId}`}
-                      className="text-xs font-semibold text-[#777777] hover:text-[#FF6B2C]"
+                      className="text-xs font-semibold text-[#6F5442] hover:text-[#D96B1B]"
                     >
                       {item.restaurantName} · ~{item.etaMinutes}m
                     </Link>
                     {item.notes && (
-                      <p className="mt-1 rounded-lg bg-[#FFFDFC] px-2 py-1 text-[11px] text-[#777777]">
+                      <p className="mt-1 rounded-lg bg-[#FBF3E8] px-2 py-1 text-[11px] text-[#6F5442]">
                         {item.notes}
                       </p>
                     )}
@@ -157,19 +157,19 @@ export function CartPage() {
                     type="button"
                     aria-label={`${t('common.remove')} ${item.name}`}
                     onClick={() => void removeItem(item.dishId)}
-                    className="rounded-lg p-1.5 text-[#777777] transition hover:bg-[#FDEEEE] hover:text-[#E5484D]"
+                    className="rounded-lg p-1.5 text-[#6F5442] transition hover:bg-[#FDEEEE] hover:text-[#E5484D]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between border-t border-[#F5ECE4] pt-2.5">
-                  <div className="inline-flex items-center gap-1 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] p-0.5">
+                  <div className="inline-flex items-center gap-1 rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] p-0.5">
                     <button
                       type="button"
                       aria-label={`Decrease quantity of ${item.name}`}
                       onClick={() => void updateQty(item.dishId, item.quantity - 1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#242424] hover:bg-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#2C1A10] hover:bg-white"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -178,15 +178,15 @@ export function CartPage() {
                       type="button"
                       aria-label={`Increase quantity of ${item.name}`}
                       onClick={() => void updateQty(item.dishId, item.quantity + 1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#242424] hover:bg-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#2C1A10] hover:bg-white"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
                   <div className="text-right">
-                    <div className="text-sm font-extrabold text-[#242424]">{formatInr(item.lineTotal)}</div>
-                    <div className="text-[10.5px] text-[#777777]">
+                    <div className="text-sm font-extrabold text-[#2C1A10]">{formatInr(item.lineTotal)}</div>
+                    <div className="text-[10.5px] text-[#6F5442]">
                       {formatInr(item.unitPrice)} {t('common.each')}
                     </div>
                   </div>
@@ -198,8 +198,8 @@ export function CartPage() {
 
         <div className="space-y-4 lg:col-span-5">
           <Card className="space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#242424]">
-              <Tag className="h-3.5 w-3.5 text-[#FF6B2C]" />
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#2C1A10]">
+              <Tag className="h-3.5 w-3.5 text-[#D96B1B]" />
               {t('cart.couponTitle')}
             </div>
             <form onSubmit={handleApplyCoupon} className="flex gap-2">
@@ -207,7 +207,7 @@ export function CartPage() {
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
                 placeholder={t('cart.couponPlaceholder')}
-                className="h-10 flex-1 rounded-xl border border-[#E8D5C7] bg-[#FFFDFC] px-3 text-xs font-semibold uppercase outline-none focus:border-[#FF6B2C]"
+                className="h-10 flex-1 rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3 text-xs font-semibold uppercase outline-none focus:border-[#D96B1B]"
               />
               <Button type="submit" variant="secondary" size="sm" className="h-10 px-4">
                 {t('common.apply')}
@@ -221,11 +221,11 @@ export function CartPage() {
           </Card>
 
           <Card className="space-y-4">
-            <h2 className="text-base font-extrabold text-[#242424]">{t('cart.billSummary')}</h2>
+            <h2 className="text-base font-extrabold text-[#2C1A10]">{t('cart.billSummary')}</h2>
 
-            <div className="rounded-xl border border-[#F0E3DA] bg-[#FFFDFC] p-3">
+            <div className="rounded-xl border border-[#F0E3DA] bg-[#FBF3E8] p-3">
               <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-bold text-[#777777]">{t('cart.budgetUsage')}</span>
+                <span className="font-bold text-[#6F5442]">{t('cart.budgetUsage')}</span>
                 <span
                   className={`font-mono font-extrabold ${
                     cart.exceedsUserBudget ? 'text-[#E5484D]' : 'text-[#22A06B]'
@@ -256,23 +256,23 @@ export function CartPage() {
             )}
 
             <div className="space-y-2 text-xs">
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.itemSubtotal')}</span>
-                <span className="font-mono font-semibold text-[#242424]">{formatInr(cart.subtotal)}</span>
+                <span className="font-mono font-semibold text-[#2C1A10]">{formatInr(cart.subtotal)}</span>
               </div>
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.deliveryFee', { km: cart.maxDistanceKm.toFixed(1) })}</span>
-                <span className="font-mono font-semibold text-[#242424]">{formatInr(cart.deliveryFee)}</span>
+                <span className="font-mono font-semibold text-[#2C1A10]">{formatInr(cart.deliveryFee)}</span>
               </div>
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.taxesGst')}</span>
-                <span className="font-mono font-semibold text-[#242424]">{formatInr(cart.gst)}</span>
+                <span className="font-mono font-semibold text-[#2C1A10]">{formatInr(cart.gst)}</span>
               </div>
-              <div className="flex justify-between text-[#777777]">
+              <div className="flex justify-between text-[#6F5442]">
                 <span>{t('cart.discount')}</span>
                 <span className="font-mono font-semibold text-[#22A06B]">-₹0</span>
               </div>
-              <div className="flex justify-between border-t border-[#F3E8E0] pt-3 text-base font-extrabold text-[#242424]">
+              <div className="flex justify-between border-t border-[#F3E8E0] pt-3 text-base font-extrabold text-[#2C1A10]">
                 <span>{t('cart.totalAmount')}</span>
                 <span className="font-mono">{formatInr(cart.total)}</span>
               </div>
@@ -283,8 +283,8 @@ export function CartPage() {
                 <ShieldCheck className="h-4 w-4" />
                 {t('cart.dietVerified')}
               </span>
-              <span className="inline-flex items-center gap-1 font-semibold text-[#777777]">
-                <Clock className="h-3.5 w-3.5 text-[#FF6B2C]" />~{cart.estimatedEtaMinutes} {t('common.min')} ETA
+              <span className="inline-flex items-center gap-1 font-semibold text-[#6F5442]">
+                <Clock className="h-3.5 w-3.5 text-[#D96B1B]" />~{cart.estimatedEtaMinutes} {t('common.min')} ETA
               </span>
             </div>
 
