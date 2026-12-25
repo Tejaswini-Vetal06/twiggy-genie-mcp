@@ -7,5 +7,6 @@ data/*.zip
 .env
 .env.local
 evals/latest-report.json
+docs/Twiggy_Genie_Walkthrough.pdf
 *.log
 .DS_Store
