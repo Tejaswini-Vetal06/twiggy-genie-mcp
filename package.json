@@ -19,7 +19,7 @@
     "test": "node --import tsx --test tests/guardrails.test.ts tests/integration.test.ts",
     "eval": "tsx evals/run_eval.ts",
     "verify:grader": "tsx scripts/verify_grader.ts",
-    "typecheck": "tsc -p packages/shared/tsconfig.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit"
+    "typecheck": "npm run build --workspace=@twiggy/shared && tsc -p apps/server/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

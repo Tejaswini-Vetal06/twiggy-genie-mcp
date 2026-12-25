@@ -24,6 +24,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build @twiggy/shared declarations first
+        run: npm run build --workspace=@twiggy/shared
+
       - name: Typecheck all workspaces
         run: npm run typecheck
 

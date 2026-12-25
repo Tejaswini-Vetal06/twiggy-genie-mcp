@@ -7,6 +7,7 @@ import {
   computeCartHash,
   generateOpaqueId,
   normalizeAllergen,
+  type CartItemView,
   type CartSummary,
   type OrderPreview,
   type OrderView,
@@ -72,7 +73,7 @@ const PAYMENT_ACTIONS: QuickActionButton[] = [
 
 function cartSignature(cart: CartSummary, address: string): string {
   return computeCartHash(
-    cart.items.map((i) => ({
+    cart.items.map((i: CartItemView) => ({
       dishId: i.dishId,
       quantity: i.quantity,
       unitPrice: i.unitPrice,
@@ -1163,7 +1164,9 @@ async function runDeterministicPlanner(
     const cartRes = await call('view_cart', {});
     const cartData = (cartRes.data.cart as CartSummary | undefined) ?? getCart(db, user);
     if (cartData && cartData.items.length > 0) {
-      const target = cartData.items.find((i) => normInput.includes(i.name.toLowerCase().split(' ')[0])) ?? cartData.items[0];
+      const target =
+        cartData.items.find((i: CartItemView) => normInput.includes(i.name.toLowerCase().split(' ')[0])) ??
+        cartData.items[0];
       const maxSpice =
         /\b(less spicy|mild|not spicy|kam teekha|light)\b/.test(normInput)
           ? Math.max(1, target.spiceLevel - 1)
