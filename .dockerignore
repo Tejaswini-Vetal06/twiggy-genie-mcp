@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.env
+.env.local
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.zip
+evals/latest-report.json
+*.log
+.DS_Store

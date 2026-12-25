@@ -67,18 +67,18 @@ function estimateCost(model: string, inputTokens: number, outputTokens: number):
   return Number(((inputTokens * rate.in + outputTokens * rate.out) / 1_000_000).toFixed(6));
 }
 
-function sanitizeJsonSchemaForGemini(schema: Record<string, unknown>): Record<string, unknown> {
+function sanitizeJsonSchemaForToolCalling(schema: Record<string, unknown>): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(schema)) {
     if (k === '$schema' || k === 'additionalProperties' || k === 'default') continue;
     if (k === 'properties' && v && typeof v === 'object') {
       const props: Record<string, unknown> = {};
       for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
-        if (pv && typeof pv === 'object') props[pk] = sanitizeJsonSchemaForGemini(pv as Record<string, unknown>);
+        if (pv && typeof pv === 'object') props[pk] = sanitizeJsonSchemaForToolCalling(pv as Record<string, unknown>);
       }
       copy.properties = props;
     } else if (k === 'items' && v && typeof v === 'object') {
-      copy.items = sanitizeJsonSchemaForGemini(v as Record<string, unknown>);
+      copy.items = sanitizeJsonSchemaForToolCalling(v as Record<string, unknown>);
     } else {
       copy[k] = v;
     }
@@ -147,7 +147,7 @@ async function callGemini(
         functionDeclarations: tools.map((t) => ({
           name: t.name,
           description: t.description,
-          parameters: sanitizeJsonSchemaForGemini(t.inputSchema),
+          parameters: sanitizeJsonSchemaForToolCalling(t.inputSchema),
         })),
       },
     ];
@@ -230,12 +230,16 @@ async function callOpenAiCompatible(
     model,
     messages: apiMessages,
     temperature: 0.2,
-    max_tokens: 1024,
+    max_tokens: 2048,
   };
   if (tools.length > 0) {
     body.tools = tools.map((t) => ({
       type: 'function',
-      function: { name: t.name, description: t.description, parameters: t.inputSchema },
+      function: {
+        name: t.name,
+        description: t.description,
+        parameters: sanitizeJsonSchemaForToolCalling(t.inputSchema),
+      },
     }));
     body.tool_choice = 'auto';
   }

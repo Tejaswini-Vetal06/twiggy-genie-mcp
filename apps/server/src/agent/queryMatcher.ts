@@ -37,76 +37,347 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(parota|parotta|parantha)\b/gi, 'paratha'],
   [/\b(chhole|chola)\b/gi, 'chole'],
   [/\b(prawn|prawns|shrimp|jhinga)\b/gi, 'prawn'],
-  [/\b(teekha|tikha|teeka|mirchi|spicy|hot|chatpata|tangy|zesty)\b/gi, 'spicy'],
-  [/\b(creamy|rich|butter|makhani)\b/gi, 'creamy'],
-  [/\b(crispy|crunchy|tadka)\b/gi, 'crispy'],
-  [/\b(comfort|homestyle|simple)\b/gi, 'comfort'],
-  [/\b(halka|halki|light|mild|kam\s*teekha)\b/gi, 'light'],
-  [/\b(meetha|mithai|sweet|sweets|dessert|desserts)\b/gi, 'dessert'],
-  [/\b(sasta|cheap|budget|affordable)\b/gi, 'budget'],
-  [/\b(jaldi|fast|quick|urgent)\b/gi, 'quick'],
-  [/\b(nashta|breakfast|tiffin)\b/gi, 'breakfast'],
-  [/\b(khana|meal|lunch|dinner|filling)\b/gi, 'meal'],
-  // Hindi & Marathi (Devanagari)
+  [/\b(mangwao|mangao|mangwa\s*do|mangwana|lagao|laga\s*do|dilao|dila\s*do|bhej\s*do|bhejo|de\s*do|dedo|order\s*karo|order\s*kar|pack\s*karo|jodo|daalo)\b/gi, ' add '],
+  [/\b(chahiye|chahie|hona|chahunga|chahungi|khana\s*hai|khaana\s*hai|khaoonga|khaunga)\b/gi, ' want '],
+  [/\b(rupaye|rupaiya|rupees|rupee|rs\.?)\b/gi, ' rs '],
+  [/\b(teekha|tikha|teeka|mirchi|spicy|hot|chatpata|tangy|zesty|jhanjhanit)\b/gi, ' spicy '],
+  [/\b(creamy|rich|butter|makhani)\b/gi, ' creamy '],
+  [/\b(crispy|crunchy|tadka|khamang|kurkurit)\b/gi, ' crispy '],
+  [/\b(comfort|homestyle|simple|sadha|saadha)\b/gi, ' comfort '],
+  [/\b(halka|halki|light|mild|kam\s*teekha)\b/gi, ' light '],
+  [/\b(meetha|mithai|sweet|sweets|dessert|desserts|goad|god)\b/gi, ' dessert '],
+  [/\b(sasta|cheap|budget|affordable)\b/gi, ' budget '],
+  [/\b(jaldi|fast|quick|urgent|turant|lavkar)\b/gi, ' quick '],
+  [/\b(nashta|breakfast|tiffin)\b/gi, ' breakfast '],
+  [/\b(khana|khaana|jevana|jevan|meal|lunch|dinner|filling)\b/gi, ' meal '],
+  [/\b(kahan\s*hai|kidhar\s*hai|status\s*batao|track\s*karo)\b/gi, ' track order '],
+  [/\b(cancel\s*karo|radd\s*karo|band\s*karo)\b/gi, ' cancel order '],
+  [/\b(do\s*kar\s*do|double\s*kar\s*do)\b/gi, ' make it 2 '],
+  //Hindi & Marathi (Devanagari) - digits, dishes, cities, actions
+  [/०/gu, '0'], [/१/gu, '1'], [/२/gu, '2'], [/३/gu, '3'], [/४/gu, '4'],
+  [/५/gu, '5'], [/६/gu, '6'], [/७/gu, '7'], [/८/gu, '8'], [/९/gu, '9'],
+  [/೦/gu, '0'], [/೧/gu, '1'], [/೨/gu, '2'], [/೩/gu, '3'], [/೪/gu, '4'],
+  [/೫/gu, '5'], [/೬/gu, '6'], [/೭/gu, '7'], [/೮/gu, '8'], [/೯/gu, '9'],
+  [/౦/gu, '0'], [/౧/gu, '1'], [/౨/gu, '2'], [/౩/gu, '3'], [/౪/gu, '4'],
+  [/౫/gu, '5'], [/౬/gu, '6'], [/౭/gu, '7'], [/౮/gu, '8'], [/౯/gu, '9'],
+  [/௦/gu, '0'], [/௧/gu, '1'], [/௨/gu, '2'], [/௩/gu, '3'], [/௪/gu, '4'],
+  [/௫/gu, '5'], [/௬/gu, '6'], [/௭/gu, '7'], [/௮/gu, '8'], [/௯/gu, '9'],
+  [/पनीर\s*बटर\s*मसाला/gu, ' paneer butter masala '],
+  [/कढ़ाई\s*पनीर|कढाई\s*पनीर/gu, ' kadai paneer '],
+  [/चिली\s*पनीर|चिल्ली\s*पनीर/gu, ' chilli paneer '],
+  [/बटर\s*चिकन/gu, ' butter chicken '],
+  [/दाल\s*मखनी/gu, ' dal makhani '],
+  [/आलू\s*पराठा/gu, ' aloo paratha '],
+  [/छोले\s*भटूरे/gu, ' chole bhature '],
+  [/इडली\s*सांभर/gu, ' idli sambar '],
+  [/मेदू\s*वड़ा/gu, ' medu vada '],
+  [/वेज\s*हक्का\s*नूडल्स|हक्का\s*नूडल्स|नूडल्स/gu, ' veg hakka noodles '],
+  [/वेज\s*मंचूरियन|मंचूरियन/gu, ' veg manchurian '],
+  [/फ्राइड\s*राइस/gu, ' fried rice '],
   [/पनीर\s*बिरयानी|पनीर\s*बिर्याणी/gu, ' paneer biryani '],
   [/चिकन\s*बिरयानी|चिकन\s*बिर्याणी/gu, ' chicken biryani '],
+  [/वेज\s*बिरयानी|वेज\s*बिर्याणी/gu, ' veg biryani '],
+  [/मसाला\s*डोसा|मसाला\s*दोसा/gu, ' masala dosa '],
+  [/गुलाब\s*जामुन|गुलाबजाम/gu, ' gulab jamun '],
+  [/रसमलाई/gu, ' rasmalai '],
+  [/पाव\s*भाजी/gu, ' pav bhaji '],
+  [/वडा\s*पाव|वड़ा\s*पाव/gu, ' vada pav '],
+  [/पानी\s*पूरी|पानीपुरी/gu, ' pani puri '],
+  [/भेल\s*पूरी|भेलपुरी/gu, ' bhel puri '],
+  [/फ्रूट\s*कस्टर्ड/gu, ' fruit custard '],
+  [/चॉकलेट\s*ब्राउनी|ब्राउनी/gu, ' chocolate brownie '],
+  [/चिक्की/gu, ' peanut chikki '],
+  [/खिचड़ी|खिचडी/gu, ' millet khichdi '],
   [/बिरयानी|बिर्याणी/gu, ' biryani '],
   [/पनीर/gu, ' paneer '],
   [/चिकन/gu, ' chicken '],
+  [/मटन/gu, ' mutton '],
+  [/मछली|फिश/gu, ' fish '],
+  [/अंडा|अंडे/gu, ' egg '],
   [/जैन/gu, ' jain '],
-  [/तीखा|तीखे|तिखट/gu, ' spicy '],
-  [/हल्का|हल्की|हलकं|हलके/gu, ' light '],
-  [/वेज|शाकाहारी|व्हेज/gu, ' veg '],
+  [/कम\s*तीखा|कमी\s*तिखट/gu, ' less spicy '],
+  [/तीखा|तीखे|तिखट|झणझणीत/gu, ' spicy '],
+  [/हल्का|हल्की|हलकं|हलके|साधं/gu, ' light '],
+  [/नॉन\s*वेज|नॉनव्हेज/gu, ' nonveg '],
+  [/वेज|शाकाहारी|व्हेज|सात्विक/gu, ' veg '],
   [/मीठा|मिठाई|गोड|डेजर्ट|आइसक्रीम|आइस्क्रीम|आईस्क्रीम/gu, ' dessert '],
-  [/डोसा/gu, ' dosa '],
+  [/डोसा|दोसा/gu, ' dosa '],
   [/इडली/gu, ' idli '],
+  [/सलाद|सॅलड/gu, ' salad '],
+  [/थाली/gu, ' veg thali '],
+  [/साउथ\s*इंडियन|दक्षिण\s*भारतीय/gu, ' south indian '],
+  [/नॉर्थ\s*इंडियन|उत्तर\s*भारतीय/gu, ' north indian '],
+  [/चाइनीज|चायनीज/gu, ' chinese '],
   [/लंच|दुपारचं\s*जेवण|जेवण|खाना/gu, ' lunch '],
   [/डिनर|रात्रीचं\s*जेवण/gu, ' dinner '],
-  [/के\s*अंदर|च्या\s*आत/gu, ' under '],
-  [/कुछ\s*अच्छा|काहीतरी\s*छान/gu, ' something nice '],
+  [/रुपये|रुपए|रु\.|रुपया/gu, ' rs '],
+  [/के\s*अंदर|च्या\s*आत|पेक्षा\s*कमी|से\s*कम/gu, ' under '],
+  [/कुछ\s*अच्छा|काहीतरी\s*छान|काहीही\s*चांगलं/gu, ' something nice '],
+  [/बेंगलुरु|बंगलौर|बंगळूर/gu, ' bengaluru '],
+  [/मुंबई/gu, ' mumbai '],
+  [/पुणे|पुण्यातील/gu, ' pune '],
+  [/नई\s*दिल्ली|दिल्ली/gu, ' delhi '],
+  [/हैदराबाद/gu, ' hyderabad '],
+  [/चेन्नई/gu, ' chennai '],
+  [/मेरा\s*कार्ट|माझे\s*कार्ट|कार्ट\s*दिखाओ|कार्ट\s*दाखवा/gu, ' view cart '],
+  [/बिल\s*दिखाओ|बिल\s*दाखवा|चेकआउट|प्रिव्यू|प्रीव्ह्यू/gu, ' preview cart '],
+  [/ट्रैक\s*करो|ऑर्डर\s*कहाँ|ऑर्डर\s*कुठे|स्टेटस\s*बताओ/gu, ' track order '],
+  [/रद्द\s*करो|कैंसल\s*करो|रद्द\s*करा/gu, ' cancel order '],
+  [/हटाओ|निकालो|काढा/gu, ' remove '],
+  [/बदलो|बदला/gu, ' swap '],
+  [/कार्ट/gu, ' cart '],
+  [/मेन्यू|मेनू/gu, ' menu '],
+  [/रेस्टोरेंट|रेस्टॉरंट|हॉटेल|हॉटेल्स/gu, ' restaurant '],
+  [/खोजो|शोधा|शोध|बताओ|सुचवा/gu, ' search '],
+  [/दिखाओ|दाखवा/gu, ' show '],
+  [/डालो|जोड़ो|घाला|टाका|भेजो|पाठवा|लगाओ|ऑर्डर\s*करो|ऑर्डर\s*करा|मंगवाओ/gu, ' add '],
+  [/चाहिए|पाहिजे|हवे|हवा|हवं|द्या|दे\s*दो/gu, ' want '],
+  [/मुझे|मला|हमको|आम्हाला|मेरा|मेरी|माझे/gu, ' '],
+  [/एक(?=\s|$|[.,!?])/gu, ' 1 '],
+  [/दो(?=\s|$|[.,!?])|दोन(?=\s|$|[.,!?])/gu, ' 2 '],
+  [/तीन(?=\s|$|[.,!?])/gu, ' 3 '],
   // Kannada
+  [/ಪನೀರ್\s*ಬಟರ್\s*ಮಸಾಲಾ/gu, ' paneer butter masala '],
+  [/ಬಟರ್\s*ಚಿಕನ್/gu, ' butter chicken '],
+  [/ಇಡ್ಲಿ\s*ಸಾಂಬಾರ್/gu, ' idli sambar '],
   [/ಪನೀರ್\s*ಬಿರಿಯಾನಿ/gu, ' paneer biryani '],
+  [/ಚಿಕನ್\s*ಬಿರಿಯಾನಿ/gu, ' chicken biryani '],
+  [/ಮಸಾಲೆ\s*ದೋಸೆ/gu, ' masala dosa '],
+  [/ಗುಲಾಬ್\s*ಜಾಮೂನ್/gu, ' gulab jamun '],
+  [/ರಸಮಲೈ/gu, ' rasmalai '],
+  [/ಬ್ರೌನಿ/gu, ' chocolate brownie '],
   [/ಬಿರಿಯಾನಿ/gu, ' biryani '],
   [/ಪನೀರ್/gu, ' paneer '],
+  [/ಚಿಕನ್/gu, ' chicken '],
   [/ಜೈನ್/gu, ' jain '],
-  [/ಖಾರವಾದ|ಖಾರ/gu, ' spicy '],
+  [/ಕಡಿಮೆ\s*ಖಾರ/gu, ' less spicy '],
+  [/ಖಾರವಾದ|ಖಾರ|ಮಸಾಲೆಯುಕ್ತ/gu, ' spicy '],
   [/ಹಗುರವಾದ|ಹಗುರ/gu, ' light '],
-  [/ವೆಜ್/gu, ' veg '],
+  [/ವೆಜ್|ಸಸ್ಯಾಹಾರಿ/gu, ' veg '],
   [/ಸಿಹಿ|ಐಸ್\s*ಕ್ರೀಮ್/gu, ' dessert '],
   [/ದೋಸೆ/gu, ' dosa '],
   [/ಇಡ್ಲಿ/gu, ' idli '],
-  [/ಊಟ/gu, ' lunch '],
-  [/ಒಳಗೆ/gu, ' under '],
+  [/ಊಟ|ಭೋಜನ/gu, ' lunch '],
+  [/ಒಳಗೆ|ಕಡಿಮೆ/gu, ' under '],
+  [/ರೂಪಾಯಿ/gu, ' rs '],
+  [/ಬೆಂಗಳೂರು/gu, ' bengaluru '],
+  [/ಮುಂಬೈ/gu, ' mumbai '],
+  [/ಪುಣೆ/gu, ' pune '],
+  [/ದೆಹಲಿ/gu, ' delhi '],
+  [/ಹೈದರಾಬಾದ್/gu, ' hyderabad '],
+  [/ಚೆನ್ನೈ/gu, ' chennai '],
+  [/ಕಾರ್ಟ್\s*ತೋರಿಸಿ/gu, ' view cart '],
+  [/ಆರ್ಡರ್\s*ಎಲ್ಲಿದೆ|ಟ್ರ್ಯಾಕ್/gu, ' track order '],
+  [/ರದ್ದು\s*ಮಾಡಿ/gu, ' cancel order '],
+  [/ತೆಗೆಯಿರಿ/gu, ' remove '],
+  [/ಕಾರ್ಟ್/gu, ' cart '],
+  [/ಮೆನು/gu, ' menu '],
+  [/ರೆಸ್ಟೋರೆಂಟ್/gu, ' restaurant '],
+  [/ಪ್ರಿವ್ಯೂ/gu, ' preview '],
+  [/ಹುಡುಕಿ/gu, ' search '],
+  [/ತೋರಿಸಿ/gu, ' show '],
+  [/ಸೇರಿಸಿ|ಹಾಕಿ|ಕಳುಹಿಸಿ|ಆರ್ಡರ್/gu, ' add '],
+  [/ಬೇಕು|ಬೇಕಾಗಿದೆ|ಕೊಡಿ/gu, ' want '],
+  [/ನನಗೆ/gu, ' '],
+  [/ಒಂದು/gu, ' 1 '],
+  [/ಎರಡು/gu, ' 2 '],
   // Telugu
+  [/పనీర్\s*బటర్\s*మసాలా/gu, ' paneer butter masala '],
+  [/బటర్\s*చికెన్/gu, ' butter chicken '],
+  [/ఇడ్లీ\s*సాంబార్/gu, ' idli sambar '],
   [/పనీర్\s*బిర్యానీ/gu, ' paneer biryani '],
+  [/చికెన్\s*బిర్యానీ/gu, ' chicken biryani '],
+  [/మసాలా\s*దోస/gu, ' masala dosa '],
+  [/గులాబ్\s*జామూన్/gu, ' gulab jamun '],
+  [/రసమలై/gu, ' rasmalai '],
+  [/బ్రౌనీ/gu, ' chocolate brownie '],
   [/బిర్యానీ/gu, ' biryani '],
   [/పనీర్/gu, ' paneer '],
+  [/చికెన్/gu, ' chicken '],
   [/జైన్/gu, ' jain '],
-  [/కారం/gu, ' spicy '],
+  [/తక్కువ\s*కారం/gu, ' less spicy '],
+  [/కారం|స్పైసీ/gu, ' spicy '],
   [/తేలికపాటి|తేలిక/gu, ' light '],
-  [/వెజ్/gu, ' veg '],
+  [/వెజ్|శాకాహారి/gu, ' veg '],
   [/స్వీట్|ఐస్\s*క్రీమ్/gu, ' dessert '],
   [/దోస/gu, ' dosa '],
   [/ఇడ్లీ/gu, ' idli '],
   [/లంచ్|భోజనం/gu, ' lunch '],
-  [/లోపు/gu, ' under '],
+  [/లోపు|తక్కువ/gu, ' under '],
+  [/రూపాయలు/gu, ' rs '],
+  [/బెంగళూరు/gu, ' bengaluru '],
+  [/ముంబై/gu, ' mumbai '],
+  [/పుణె/gu, ' pune '],
+  [/ఢిల్లీ/gu, ' delhi '],
+  [/హైదరాబాద్/gu, ' hyderabad '],
+  [/చెన్నై/gu, ' chennai '],
+  [/కార్ట్\s*చూపించు/gu, ' view cart '],
+  [/ఆర్డర్\s*ఎక్కడ|ట్రాక్/gu, ' track order '],
+  [/రద్దు\s*చేయండి/gu, ' cancel order '],
+  [/తీసేయండి/gu, ' remove '],
+  [/కార్ట్/gu, ' cart '],
+  [/మెనూ/gu, ' menu '],
+  [/రెస్టారెంట్లు|రెస్టారెంట్/gu, ' restaurant '],
+  [/ప్రివ్యూ/gu, ' preview '],
+  [/వెతకండి/gu, ' search '],
+  [/చూపించు|చూపించండి/gu, ' show '],
+  [/వేయండి|చేర్చండి|పంపండి|ఆర్డర్/gu, ' add '],
+  [/కావాలి|ఇవ్వండి/gu, ' want '],
+  [/నాకు/gu, ' '],
+  [/ఒకటి|ఒక/gu, ' 1 '],
+  [/రెండు/gu, ' 2 '],
   // Tamil
+  [/பன்னீர்\s*பட்டர்\s*மசாலா/gu, ' paneer butter masala '],
+  [/பட்டர்\s*சிக்கன்/gu, ' butter chicken '],
+  [/இட்லி\s*சாம்பார்/gu, ' idli sambar '],
   [/பன்னீர்\s*பிரியாணி/gu, ' paneer biryani '],
+  [/சிக்கன்\s*பிரியாணி/gu, ' chicken biryani '],
+  [/மசாலா\s*தோசை/gu, ' masala dosa '],
+  [/குலாப்\s*ஜாமுன்/gu, ' gulab jamun '],
+  [/ரசமலாய்/gu, ' rasmalai '],
+  [/பிரவுனி/gu, ' chocolate brownie '],
   [/பிரியாணி/gu, ' biryani '],
   [/பன்னீர்/gu, ' paneer '],
+  [/சிக்கன்/gu, ' chicken '],
   [/ஜைன்/gu, ' jain '],
+  [/குறைந்த\s*காரம்/gu, ' less spicy '],
   [/காரமான|காரம்/gu, ' spicy '],
   [/லேசான/gu, ' light '],
-  [/வெஜ்/gu, ' veg '],
+  [/வெஜ்|சைவம்/gu, ' veg '],
   [/இனிப்பு|ஐஸ்கிரீம்/gu, ' dessert '],
   [/தோசை/gu, ' dosa '],
   [/இட்லி/gu, ' idli '],
   [/மதிய\s*உணவு|உணவு/gu, ' lunch '],
-  [/குள்/gu, ' under '],
+  [/குள்|கீழ்/gu, ' under '],
+  [/ரூபாய்/gu, ' rs '],
+  [/பெங்களூரு/gu, ' bengaluru '],
+  [/மும்பை/gu, ' mumbai '],
+  [/புனே/gu, ' pune '],
+  [/டெல்லி/gu, ' delhi '],
+  [/ஹைதராபாத்/gu, ' hyderabad '],
+  [/சென்னை/gu, ' chennai '],
+  [/கார்ட்\s*காட்டு/gu, ' view cart '],
+  [/ஆர்டர்\s*எங்கே|ட்ராக்/gu, ' track order '],
+  [/ரத்து\s*செய்/gu, ' cancel order '],
+  [/நீக்கு/gu, ' remove '],
+  [/கார்ட்/gu, ' cart '],
+  [/மெனு/gu, ' menu '],
+  [/ரெஸ்டாரண்ட்/gu, ' restaurant '],
+  [/பிரிவியூ/gu, ' preview '],
+  [/தேடு/gu, ' search '],
+  [/காட்டு|காண்பி/gu, ' show '],
+  [/சேர்க்கவும்|சேர்|அனுப்புங்க|ஆர்டர்/gu, ' add '],
+  [/வேண்டும்|கொடுங்க|தாங்க/gu, ' want '],
+  [/எனக்கு/gu, ' '],
+  [/ஒன்று|ஒரு|ஒன்னு/gu, ' 1 '],
+  [/இரண்டு|ரெண்டு/gu, ' 2 '],
+  // Urdu (Perso-Arabic + digits)
+  [/پنیر\s*بٹر\s*مصالحہ/gu, ' paneer butter masala '],
+  [/مسالہ\s*ڈوسہ|مصالحہ\s*ڈوسہ/gu, ' masala dosa '],
+  [/گلاب\s*جامن/gu, ' gulab jamun '],
+  [/پنیر\s*بریانی/gu, ' paneer biryani '],
+  [/چکن\s*بریانی/gu, ' chicken biryani '],
+  [/بریانی/gu, ' biryani '],
+  [/پنییر|پنیر/gu, ' paneer '],
+  [/چکن/gu, ' chicken '],
+  [/ڈوسہ/gu, ' dosa '],
+  [/اڈلی/gu, ' idli '],
+  [/ویج|سبزی/gu, ' veg '],
+  [/جین/gu, ' jain '],
+  [/کم\s*مصالحہ|کم\s*تیز|ہلکا/gu, ' less spicy '],
+  [/تیز|مصالحے\s*دار|چٹپٹا/gu, ' spicy '],
+  [/میٹھا|مٹھائی|آئس\s*کریم/gu, ' dessert '],
+  [/کھانا|لنچ/gu, ' lunch '],
+  [/ڈنر/gu, ' dinner '],
+  [/کے\s*اندر|سے\s*کم/gu, ' under '],
+  [/روپے/gu, ' rs '],
+  [/ممبئی/gu, ' mumbai '],
+  [/بنگلورو/gu, ' bengaluru '],
+  [/دہلی|نئی\s*دہلی/gu, ' delhi '],
+  [/حیدرآباد/gu, ' hyderabad '],
+  [/پونے/gu, ' pune '],
+  [/چنئی/gu, ' chennai '],
+  [/کارٹ\s*دکھائیں/gu, ' view cart '],
+  [/آرڈر\s*کہاں/gu, ' track order '],
+  [/منسوخ|کینسل/gu, ' cancel order '],
+  [/ہٹائیں/gu, ' remove '],
+  [/کارٹ/gu, ' cart '],
+  [/مینو/gu, ' menu '],
+  [/ریسٹورنٹ/gu, ' restaurant '],
+  [/پریویو/gu, ' preview '],
+  [/دکھائیں|تلاش/gu, ' search '],
+  [/شامل\s*کریں|بھیجیں|آرڈر\s*کریں/gu, ' add '],
+  [/چاہیے/gu, ' want '],
+  [/مجھے|میرا/gu, ' '],
+  [/ایک(?=\s|$)/gu, ' 1 '],
+  [/دو(?=\s|$)/gu, ' 2 '],
+  // Bengali (Bangla)
+  [/পনির\s*বাটার\s*মশালা/gu, ' paneer butter masala '],
+  [/বাটার\s*চিকেন/gu, ' butter chicken '],
+  [/মশলা\s*ধোসা|মসালা\s*দোসা/gu, ' masala dosa '],
+  [/গোলাপ\s*জামুন/gu, ' gulab jamun '],
+  [/রসমালাই/gu, ' rasmalai '],
+  [/পনির\s*বিরিয়ানি/gu, ' paneer biryani '],
+  [/চিকেন\s*বিরিয়ানি/gu, ' chicken biryani '],
+  [/বিরিয়ানি/gu, ' biryani '],
+  [/পনির/gu, ' paneer '],
+  [/চিকেন/gu, ' chicken '],
+  [/ধোসা|দোসা/gu, ' dosa '],
+  [/ইডলি/gu, ' idli '],
+  [/ভেজ|নিরামিষ/gu, ' veg '],
+  [/জৈন/gu, ' jain '],
+  [/কম\s*ঝাল|হালকা/gu, ' less spicy '],
+  [/ঝাল/gu, ' spicy '],
+  [/মিষ্টি|আইসক্রিম/gu, ' dessert '],
+  [/লাঞ্চ|খাবার|দুপুরের\s*খাবার/gu, ' lunch '],
+  [/ডিনার|রাতের\s*খাবার/gu, ' dinner '],
+  [/এর\s*মধ্যে|মধ্যে|কম/gu, ' under '],
+  [/টাকা/gu, ' rs '],
+  [/বেঙ্গালুরু|ব্যাঙ্গালোর/gu, ' bengaluru '],
+  [/মুম্বাই/gu, ' mumbai '],
+  [/পুনে/gu, ' pune '],
+  [/দিল্লি/gu, ' delhi '],
+  [/হায়দ্রাবাদ/gu, ' hyderabad '],
+  [/চেন্নাই/gu, ' chennai '],
+  [/কার্ট\s*দেখাও/gu, ' view cart '],
+  [/অর্ডার\s*কোথায়/gu, ' track order '],
+  [/বাতিল/gu, ' cancel order '],
+  [/সরাও|বাদ\s*দাও/gu, ' remove '],
+  [/কার্ট/gu, ' cart '],
+  [/মেনু/gu, ' menu '],
+  [/রেস্টুরেন্ট/gu, ' restaurant '],
+  [/প্রিভিউ/gu, ' preview '],
+  [/খোঁজো|দেখাও/gu, ' search '],
+  [/যোগ\s*করো|অর্ডার\s*করো|দাও/gu, ' add '],
+  [/চাই|লাগবে/gu, ' want '],
+  [/আমার|আমাকে/gu, ' '],
+  [/একটা|একটি|এক(?=\s|$)/gu, ' 1 '],
+  [/দুটো|দুই(?=\s|$)/gu, ' 2 '],
+  // Romanized Indian languages (Marathi, Kannada, Telugu, Tamil, Bengali)
+  [/\b(pahije|paahije|hava|have|havi)\b/gi, ' want '],
+  [/\b(dya|ghya|dakhva|dakhwa|pathva)\b/gi, ' show '],
+  [/\b(changla|changli|changlya)\b/gi, ' good '],
+  [/\b(tikhat|jhanjhanit)\b/gi, ' spicy '],
+  [/\b(beku|kodi|kaavali|kavali|ivvandi|venum|vendum|kudunga|dao|chaichi|chai)\b/gi, ' want '],
+  [/\b(ellide|ekkada|enga|engay|kothay)\b/gi, ' track order '],
+  [/\b(ondu|oka|okati|oru|onnu|ekta|ektu)\b/gi, ' 1 '],
+  [/\b(eradu|rendu|duto)\b/gi, ' 2 '],
+  [/\b(oota|bhojanam|saapadu|khabar)\b/gi, ' lunch '],
+  [/\b(mishti|sweetu|goad)\b/gi, ' dessert '],
+  [/\b(khaara|kaaram|jhal)\b/gi, ' spicy '],
+  [/\b(madhe|madhle|madhye|moddhe|ke\s*andar|chya\s*aat|lopu|olage)\b/gi, ' under '],
+  [/\b(taka|rupaye|rupaya|rupees|rupee)\b/gi, ' rs '],
 ];
 
 export function normalizeUserText(raw: string): string {
-  let out = raw.toLowerCase();
+  let out = raw
+    .toLowerCase()
+    .replace(/[૦-૯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0ae6))
+    .replace(/[০-৯]/gu, (ch) => String(ch.charCodeAt(0) - 0x09e6))
+    .replace(/[੦-੯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0a66))
+    .replace(/[൦-൯]/gu, (ch) => String(ch.charCodeAt(0) - 0x0d66))
+    .replace(/[۰-۹]/gu, (ch) => String(ch.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/gu, (ch) => String(ch.charCodeAt(0) - 0x0660));
   for (const [re, rep] of MULTILINGUAL_REPLACEMENTS) {
     out = out.replace(re, rep);
   }
@@ -120,6 +391,14 @@ export interface ParsedFoodIntent {
   isDessert: boolean;
   isMealOrLight: boolean;
   isBrowseRequest: boolean;
+  isAddToCartRequest: boolean;
+  isSearchRestaurantsRequest: boolean;
+  isGetMenuRequest: boolean;
+  isPureRefinement: boolean;
+  unsupportedItemRequested?: string;
+  cityHint?: string;
+  restaurantIdHint?: string;
+  dishIdHint?: string;
   specificDishTokens: string[];
   cuisine?: string;
   requestedLabel: string;
@@ -208,6 +487,17 @@ const KNOWN_DISH_PHRASES: Array<{ phrase: string; tokens: string[]; label: strin
   { phrase: 'chole', tokens: ['chole'], label: 'chole bhature' },
 ];
 
+export function extractCityHint(normText: string): string | undefined {
+  const m = normText.match(/\b(bengaluru|bangalore|mumbai|bombay|delhi|new delhi|hyderabad|pune|chennai|madras)\b/i);
+  if (!m) return undefined;
+  const key = m[1].toLowerCase();
+  if (key === 'bangalore') return 'Bengaluru';
+  if (key === 'bombay') return 'Mumbai';
+  if (key === 'new delhi' || key === 'delhi') return 'Delhi';
+  if (key === 'madras') return 'Chennai';
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}
+
 export function extractQuantity(text: string): number {
   const wordMap: Record<string, number> = {
     one: 1, ek: 1,
@@ -218,7 +508,7 @@ export function extractQuantity(text: string): number {
     six: 6,
     ten: 10, das: 10,
   };
-  const beforeItem = text.match(/\b(\d{1,2})\s+(?:x\s+)?(?:plate|plates|order|orders|bowl|bowls|paneer|chicken|veg|biryani|dosa|idli|vada|rice|thali|dessert|brownie|rasmalai|gulab|paratha|noodles|salad|roll)/i);
+  const beforeItem = text.match(/\b(\d{1,2})\s+(?:x\s+)?(?:plate|plates|order|orders|bowl|bowls|paneer|chicken|veg|biryani|dosa|masala|idli|vada|rice|thali|dessert|brownie|rasmalai|gulab|paratha|noodles|salad|roll|custard|chikki|pav|puri|chaat|khichdi|upma|dal|chole)/i);
   if (beforeItem) return Math.max(1, Math.min(50, Number(beforeItem[1])));
   const forMatch = text.match(/\bfor\s+(two|three|four|five|six|ten|\d{1,2})\b/i);
   if (forMatch) {
@@ -230,13 +520,55 @@ export function extractQuantity(text: string): number {
     const val = wordMap[makeMatch[1].toLowerCase()] ?? Number(makeMatch[1]);
     if (Number.isFinite(val) && val > 0) return Math.min(50, val);
   }
-  const leadingNum = text.match(/(?:^|\b(?:order|get|want|need|buy|give)\s+)(\d{1,2})\b/i);
+  const leadingNum = text.match(/(?:^|\b(?:order|get|want|need|buy|give|add|add_cart|add_to_cart)\s+)(\d{1,2})\b/i);
   if (leadingNum) return Math.max(1, Math.min(50, Number(leadingNum[1])));
   return 1;
 }
 
+const NON_FOOD_STOPWORDS = new Set([
+  'i', 'me', 'my', 'mine', 'we', 'our', 'you', 'your', 'it', 'its', 'this', 'that', 'these', 'those',
+  'want', 'need', 'would', 'like', 'love', 'craving', 'feeling', 'feel', 'order', 'add', 'buy', 'get', 'give',
+  'show', 'list', 'find', 'search', 'suggest', 'recommend', 'pick', 'choose', 'select', 'put', 'send', 'deliver',
+  'looking', 'ask', 'asking', 'check', 'view', 'open', 'make', 'set', 'change', 'swap', 'replace', 'keep', 'remove',
+  'please', 'pls', 'plz', 'thanks', 'thank', 'hey', 'hi', 'hello', 'namaste', 'bro', 'yaar', 'genie', 'twiggy',
+  'am', 'is', 'are', 'was', 'be', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'can', 'could', 'will',
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'for', 'from', 'in', 'on', 'at', 'by', 'with', 'without', 'into',
+  'some', 'something', 'anything', 'nothing', 'everything', 'any', 'all', 'more', 'most', 'less', 'else', 'another',
+  'good', 'nice', 'best', 'top', 'great', 'tasty', 'yummy', 'delicious', 'popular', 'trending', 'special', 'fresh',
+  'available', 'open', 'near', 'nearby', 'here', 'there', 'now', 'today', 'tonight', 'urgent', 'quick', 'fast',
+  'food', 'foods', 'dish', 'dishes', 'item', 'items', 'option', 'options', 'choice', 'choices', 'menu', 'restaurant',
+  'restaurants', 'cart', 'preview', 'checkout', 'bill', 'budget', 'cheap', 'affordable', 'under', 'below', 'max',
+  'within', 'above', 'over', 'less', 'than', 'min', 'mins', 'minute', 'minutes', 'arrives', 'arrive', 'arriving',
+  'eta', 'time', 'rs', 'inr', 'rupees', 'price', 'people', 'person', 'two', 'three', 'four', 'five', 'six', 'ten',
+  'one', 'ek', 'do', 'teen', 'char', 'paanch', 'das', 'karo', 'kardo', 'chahiye', 'dikhao', 'daalo', 'jodo',
+  'bhej', 'bhejo', 'hai', 'ka', 'ki', 'ke', 'se', 'me', 'mei', 'ko', 'kuch', 'accha', 'acha', 'bhi', 'nahi',
+  'no', 'not', 'only', 'just', 'free', 'allergy', 'allergic', 'avoid', 'avoids', 'peanut', 'peanuts', 'groundnut',
+  'dairy', 'milk', 'lactose', 'gluten', 'wheat', 'soy', 'soya', 'egg', 'eggs', 'shellfish', 'nut', 'nuts',
+  'veg', 'vegetarian', 'jain', 'nonveg', 'spicy', 'light', 'mild', 'hot', 'creamy', 'crispy', 'comfort',
+  'bengaluru', 'bangalore', 'mumbai', 'bombay', 'delhi', 'hyderabad', 'pune', 'chennai', 'madras',
+  'ok', 'okay', 'yes', 'yeah', 'yep', 'haan', 'sure', 'help', 'idk', 'whatever', 'they', 'surprise', 'hungry', 'bhook',
+  'mujhe', 'mera', 'meri', 'mere', 'aaj', 'abhi', 'kya', 'kaun', 'koi', 'wala', 'wali', 'wale', 'batao', 'bata', 'bataiye', 'sujhao',
+  'de', 'dedo', 'pe', 'par', 'tak', 'kitna', 'kitne', 'kahan', 'liye', 'saath', 'track', 'cancel', 'swap', 'make',
+  'actually', 'basically', 'honestly', 'really', 'simply', 'maybe', 'probably', 'very', 'too', 'much', 'rather', 'cold', 'warm',
+  'hone', 'hona', 'honi', 'mein', 'andar', 'achha', 'bina', 'toh', 'nako', 'naahi', 'nahin', 'hain', 'hogi', 'hoga',
+  'kar', 'karna', 'karni', 'karne', 'mann', 'khaane', 'khane', 'moongphali', 'shengdane', 'illa', 'ledu', 'illai',
+]);
+
+function extractResidualFoodTokens(normText: string): string[] {
+  return normText
+    .replace(/\b[rd]\d{3,4}\b/gi, ' ')
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter((tok) => tok.length >= 3 && !NON_FOOD_STOPWORDS.has(tok))
+    .slice(0, 4);
+}
+
 export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodIntent {
   const norm = normalizeUserText(rawMessage);
+  const cityHint = extractCityHint(norm);
+  const restaurantIdHint = rawMessage.match(/\b(R\d{3})\b/i)?.[1]?.toUpperCase();
+  const dishIdHint = rawMessage.match(/\b(D\d{4})\b/i)?.[1]?.toUpperCase();
+
   const isDrinks = /\b(drink|drinks|beverage|beverages|juice|lassi|chai|tea|coffee|shake|milkshake|soda|cooler|lemonade|buttermilk|mojito)\b/.test(norm);
   const isIceCream = /\bice cream\b/.test(norm);
   const isDessert = isIceCream || /\b(dessert|cake|brownie|custard|gulab jamun|rasmalai|chikki)\b/.test(norm);
@@ -244,24 +576,33 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     /\b(meal|meals|lunch|dinner|breakfast|light|healthy|filling|savory|snack|snacks|quick)\b/.test(norm) &&
     !isDessert &&
     !isDrinks;
-  const isBrowseRequest =
-    isIceCream ||
-    isDrinks ||
-    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu|ask for|give me some|looking for)\b/.test(norm) ||
-    (!/\b(order|buy)\s+\d{1,2}\b/.test(norm) && !/\bfor\s+(two|three|four|five|ten|\d{1,2})\b/.test(norm) && !/\bunder\s+\d+\s+.*in\s+\d+\s+min/.test(norm));
+
+  const isSearchRestaurantsRequest =
+    /\b(search[_\s]+restaurants?|find restaurants?|list restaurants?|show restaurants?|suggest restaurants?|recommend restaurants?|which restaurants?)\b/.test(norm) ||
+    (/\brestaurants?\b/.test(norm) && (Boolean(cityHint) || /\b(search|find|show|list|near|all|suggest|recommend|good)\b/.test(norm)));
+
+  const isGetMenuRequest =
+    /\b(get[_\s]+menu|show\s+menu|view\s+menu|open\s+menu)\b/.test(norm) ||
+    (/\bmenu\b/.test(norm) && (Boolean(restaurantIdHint) || /\bmenu\s+(?:of|for|from)\b/.test(norm)));
 
   const maxPriceMatch =
     norm.match(/(?:under|below|max|within|less than|<=?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i) ??
-    norm.match(/(?:₹|rs\.?|inr)\s*(\d{2,5})\s*(?:under|max|within|ke andar)/i);
+    norm.match(/(?:₹|rs\.?|inr)?\s*(\d{2,5})\s*(?:rs\.?|inr)?\s*(?:under|below|max|within|ke andar)/i);
   const maxPrice = maxPriceMatch ? Number(maxPriceMatch[1]) : undefined;
   const maxEtaMatch = norm.match(/(?:in|within|under|arrives in)\s*(\d{1,3})\s*(?:min|mins|minutes)/i);
   const maxEta = maxEtaMatch ? Number(maxEtaMatch[1]) : undefined;
 
-  const minSpice = /\bspicy\b/.test(norm) ? 3 : undefined;
-  const maxSpice = /\b(light|not spicy)\b/.test(norm) ? 2 : undefined;
+  const minSpice = /\bspicy\b/.test(norm) && !/\b(less spicy|not spicy|not too spicy)\b/.test(norm) ? 3 : undefined;
+  const maxSpice = /\b(light|not spicy|not too spicy|less spicy|mild)\b/.test(norm) ? 2 : undefined;
   const vegOnly = /\b(veg|vegetarian)\b/.test(norm);
   const jainOnly = /\bjain\b/.test(norm) || userDiet === 'jain';
-  const restNameMatch = rawMessage.match(/\bfrom\s+([a-z][a-z\s]{2,25}\d+)\b/i);
+  const unsupportedGlobalMatch = norm.match(
+    /\b(pizza|pizzas|burger|burgers|pasta|sushi|taco|tacos|momos|sandwich|shawarma|ramen|cheesecake)\b/i,
+  );
+  const unsupportedWord = unsupportedGlobalMatch?.[1]?.toLowerCase();
+  const restNameMatch =
+    rawMessage.match(/\b(?:from|of)\s+([a-z][a-z\s'&-]{2,35}\d+)\b/i) ??
+    norm.match(/\b(?:menu\s+(?:of|for)|restaurant\s+)([a-z][a-z\s'&-]{2,35}\d*)\b/i);
   const restaurantNameHint = restNameMatch?.[1]?.trim();
 
   let cuisine: string | undefined;
@@ -281,13 +622,88 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     }
   }
 
-  const specificDishTokens = matchedPhrase?.tokens ?? [];
+  const residualTokens =
+    !matchedPhrase &&
+    !dishIdHint &&
+    !restaurantIdHint &&
+    !restaurantNameHint &&
+    !isSearchRestaurantsRequest &&
+    !isGetMenuRequest &&
+    !isDrinks &&
+    !isDessert &&
+    !isMealOrLight &&
+    !cuisine
+      ? extractResidualFoodTokens(norm)
+      : [];
+
+  const specificDishTokens = matchedPhrase?.tokens ?? residualTokens;
+  const unsupportedItemRequested =
+    unsupportedWord && matchedPhrase
+      ? `${matchedPhrase.label} ${unsupportedWord}`.trim()
+      : unsupportedWord && residualTokens.includes(unsupportedWord)
+        ? unsupportedWord
+        : undefined;
+  const isPureRefinement = Boolean(
+    (maxPrice !== undefined ||
+      maxEta !== undefined ||
+      minSpice !== undefined ||
+      maxSpice !== undefined ||
+      vegOnly ||
+      /\bjain\b/.test(norm) ||
+      cityHint) &&
+      !matchedPhrase &&
+      residualTokens.length === 0 &&
+      !isDessert &&
+      !isDrinks &&
+      !isMealOrLight &&
+      !cuisine &&
+      !isSearchRestaurantsRequest &&
+      !isGetMenuRequest &&
+      !dishIdHint &&
+      !restaurantIdHint &&
+      !restaurantNameHint,
+  );
+  const hasExplicitAddVerb =
+    /\b(add[_\s]+to[_\s]+cart|add[_\s]+cart|add|put\s+in\s+cart|jodo|daalo|ghala)\b/.test(norm) &&
+    !/^\s*(add more|more items|add more items)\s*$/.test(norm);
+  const hasWantWithQtyAndDish =
+    /\bwant\b/.test(norm) &&
+    /\b\d{1,2}\b/.test(norm) &&
+    (Boolean(matchedPhrase || dishIdHint) || specificDishTokens.length > 0) &&
+    !/\b(show|list|options|suggest|search)\b/.test(norm);
+  const hasExplicitDirectQtyOrder =
+    /\b(order|buy)\s+\d{1,2}\b/.test(norm) ||
+    /\bfor\s+(two|three|four|five|ten|\d{1,2})\b/.test(norm) ||
+    /\bunder\s+\d+\s+.*in\s+\d+\s+min/.test(norm) ||
+    ((Boolean(matchedPhrase || dishIdHint) || specificDishTokens.length > 0) &&
+      /\b(order|buy|add|add_cart|add_to_cart|want)\s+(?:\d{1,2}|a|an)\b/.test(norm)) ||
+    hasWantWithQtyAndDish ||
+    (hasExplicitAddVerb && (Boolean(matchedPhrase || dishIdHint || restaurantIdHint) || specificDishTokens.length > 0));
+
+  const isAddToCartRequest =
+    !isSearchRestaurantsRequest &&
+    !isGetMenuRequest &&
+    !isIceCream &&
+    !isDrinks &&
+    (hasExplicitAddVerb || hasWantWithQtyAndDish) &&
+    (Boolean(matchedPhrase || dishIdHint) || specificDishTokens.length > 0 || /\b\d{1,2}\b/.test(norm));
+
+  const isBrowseRequest =
+    isIceCream ||
+    isDrinks ||
+    isSearchRestaurantsRequest ||
+    isGetMenuRequest ||
+    /\b(show|list|options|available|suggest|recommend|choices|what.*have|menu|ask for|give me some|looking for)\b/.test(norm) ||
+    !hasExplicitDirectQtyOrder;
+
   const requestedLabel = isDrinks
     ? 'drinks / beverages'
     : isIceCream
       ? 'ice cream / desserts'
       : matchedPhrase?.label ??
+        (residualTokens.length > 0 ? residualTokens.join(' ') : undefined) ??
         restaurantNameHint ??
+        restaurantIdHint ??
         cuisine ??
         (isMealOrLight ? 'light / savory meal' : minSpice ? 'spicy dishes' : 'matching dishes');
 
@@ -295,11 +711,18 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     isDrinks ||
       isDessert ||
       isMealOrLight ||
+      isSearchRestaurantsRequest ||
+      isGetMenuRequest ||
+      isAddToCartRequest ||
       cuisine ||
       matchedPhrase ||
+      residualTokens.length > 0 ||
+      dishIdHint ||
+      restaurantIdHint ||
       restaurantNameHint ||
       minSpice ||
       maxSpice ||
+      cityHint ||
       /\b(creamy|crispy|comfort)\b/.test(norm) ||
       vegOnly ||
       /\bjain\b/.test(norm) ||
@@ -307,10 +730,15 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
       maxEta,
   );
 
+  const cleanedNorm = norm
+    .replace(/^(?:show me|suggest|give me|find me|i want to)\s+/i, '')
+    .replace(/[.!?,]/g, '')
+    .trim();
+
   const isTrulyVague =
     !hasFoodSignal &&
-    (/^(hi|hello|hey|namaste|something nice|anything good|food|hungry|bhook lagi|surprise me|order food|kuch bhi|kuch accha|idk|help|order more|more)$/.test(
-      norm.replace(/[.!?,]/g, '').trim(),
+    (/^(hi|hello|hey|namaste|something nice|something good|anything good|food|hungry|bhook lagi|surprise me|order food|kuch bhi|kuch accha|idk|help|order more|order more items|add more|add more items|more items|more food|more)$/.test(
+      cleanedNorm,
     ) ||
       norm.split(/\s+/).filter(Boolean).length <= 2);
 
@@ -321,6 +749,14 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     isDessert,
     isMealOrLight,
     isBrowseRequest,
+    isAddToCartRequest,
+    isSearchRestaurantsRequest,
+    isGetMenuRequest,
+    isPureRefinement,
+    unsupportedItemRequested,
+    cityHint,
+    restaurantIdHint,
+    dishIdHint,
     specificDishTokens,
     cuisine,
     requestedLabel,
@@ -354,7 +790,10 @@ export function findMatchingDishesInDb(
 ): MatchedDishResult[] {
   const excludedIds = new Set((options.excludeDishIds ?? []).map((id) => id.toUpperCase()));
   const excludedNames = new Set((options.excludeDishNames ?? []).map((n) => n.toLowerCase().trim()));
-  const targetCity = options.city ?? user.city;
+  const targetCity =
+    options.city ??
+    intent.cityHint ??
+    (intent.dishIdHint || intent.restaurantIdHint ? 'all' : user.city);
   const effectiveDiet: Diet = intent.jainOnly
     ? 'jain'
     : intent.vegOnly && (user.diet === 'nonveg' || user.diet === 'eggetarian')
@@ -411,6 +850,16 @@ export function findMatchingDishesInDb(
     }
 
     let score = 0;
+
+    // 0. Exact Dish ID or Restaurant ID hint
+    if (intent.dishIdHint) {
+      if (row.id.toUpperCase() === intent.dishIdHint) score += 150;
+      else continue;
+    }
+    if (intent.restaurantIdHint) {
+      if (row.restaurant_id.toUpperCase() === intent.restaurantIdHint) score += 100;
+      else continue;
+    }
 
     // 1. Restaurant hint explicitly requested ("from Spice House 7")
     if (intent.restaurantNameHint) {

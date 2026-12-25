@@ -16,13 +16,21 @@ const TOKEN_KEY = 'twiggy_token';
 const SESSION_KEY = 'twiggy_chat_session';
 
 export function getStoredToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY);
+  return sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY);
 }
 
-export function setStoredToken(token: string | null): void {
-  localStorage.removeItem(TOKEN_KEY);
-  if (token) sessionStorage.setItem(TOKEN_KEY, token);
-  else sessionStorage.removeItem(TOKEN_KEY);
+export function setStoredToken(token: string | null, remember = false): void {
+  if (!token) {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    return;
+  }
+  sessionStorage.setItem(TOKEN_KEY, token);
+  if (remember) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
 }
 
 export function getStoredSessionId(): string | null {
@@ -83,6 +91,7 @@ export const api = {
   }) => apiFetch<{ token: string; user: UserProfile }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) }),
   login: (email: string, password: string) =>
     apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  logout: () => apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', body: '{}' }),
   demoProfile: (payload: { diet: Diet; allergens: string[]; city: string; budget: number; name?: string }) =>
     apiFetch<{ token: string; user: UserProfile }>('/api/eval/token', { method: 'POST', body: JSON.stringify(payload) }),
   updateProfile: (patch: Partial<Pick<UserProfile, 'name' | 'address' | 'city' | 'diet' | 'allergens' | 'budget'>>) =>
@@ -101,31 +110,55 @@ export const api = {
     });
     return apiFetch<{ restaurants: RestaurantItem[]; injectionAlerts: string[] }>(`/api/restaurants?${qs.toString()}`);
   },
-  menu: (restaurantId: string) =>
-    apiFetch<{ restaurant: RestaurantItem; dishes: DishItem[]; safeDishesCount: number; totalDishes: number }>(
-      `/api/restaurants/${encodeURIComponent(restaurantId)}/menu`,
-    ),
+  menu: (restaurantId: string, params: Record<string, string | number | boolean | undefined> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<{ restaurant: RestaurantItem; dishes: DishItem[]; safeDishesCount: number; totalDishes: number }>(
+      `/api/restaurants/${encodeURIComponent(restaurantId)}/menu${suffix}`,
+    );
+  },
   cart: () => apiFetch<{ cart: CartSummary }>('/api/cart'),
-  addToCart: (dishId: string, quantity = 1, mode: 'add' | 'set' = 'add', allowMixedRestaurants = false) =>
+  addToCart: (
+    dishId: string,
+    quantity = 1,
+    mode: 'add' | 'set' = 'add',
+    allowMixedRestaurants = false,
+    notes?: string,
+  ) =>
     apiFetch<{ cart: CartSummary }>('/api/cart/items', {
       method: 'POST',
-      body: JSON.stringify({ dish_id: dishId, quantity, mode, allow_mixed_restaurants: allowMixedRestaurants }),
+      body: JSON.stringify({
+        dish_id: dishId,
+        quantity,
+        mode,
+        allow_mixed_restaurants: allowMixedRestaurants,
+        ...(notes ? { notes } : {}),
+      }),
     }),
-  updateCartQty: (dishId: string, quantity: number) =>
+  updateCartQty: (dishId: string, quantity: number, notes?: string) =>
     apiFetch<{ cart: CartSummary }>(`/api/cart/items/${encodeURIComponent(dishId)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ quantity }),
+      body: JSON.stringify({ quantity, ...(notes !== undefined ? { notes } : {}) }),
     }),
   removeCartItem: (dishId: string) =>
     apiFetch<{ cart: CartSummary }>(`/api/cart/items/${encodeURIComponent(dishId)}`, { method: 'DELETE' }),
   clearCart: () => apiFetch<{ cart: CartSummary }>('/api/cart', { method: 'DELETE' }),
-  previewOrder: () =>
-    apiFetch<{ preview: OrderPreview; confirmation_id: string }>('/api/orders/preview', { method: 'POST', body: '{}' }),
+  previewOrder: (deliveryAddress?: string, userExplicitAddress = false) =>
+    apiFetch<{ preview: OrderPreview; confirmation_id: string }>('/api/orders/preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(deliveryAddress ? { delivery_address: deliveryAddress, user_explicit_address: userExplicitAddress } : {}),
+      }),
+    }),
   placeOrder: (
     confirmationId: string,
     highValueConfirmed = false,
     paymentMethod: 'COD' | 'UPI' | 'CARD' | 'PLUXEE' = 'COD',
     paymentProofName?: string,
+    deliveryAddress?: string,
   ) =>
     apiFetch<{ order: OrderView }>('/api/orders', {
       method: 'POST',
@@ -134,9 +167,11 @@ export const api = {
         high_value_confirmed: highValueConfirmed,
         payment_method: paymentMethod,
         payment_proof_name: paymentProofName,
+        ...(deliveryAddress ? { delivery_address: deliveryAddress } : {}),
       }),
     }),
   orders: () => apiFetch<{ orders: OrderView[] }>('/api/orders'),
+  order: (orderId: string) => apiFetch<{ order: OrderView }>(`/api/orders/${encodeURIComponent(orderId)}`),
   cancelOrder: (orderId: string, reason = 'Cancelled from UI') =>
     apiFetch<{ order: OrderView }>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
       method: 'POST',
@@ -199,6 +234,7 @@ export async function streamGenieChat(
   sessionId: string | null,
   callbacks: ChatStreamCallbacks,
   language = 'en',
+  aiLanguage = 'auto',
 ): Promise<void> {
   const token = getStoredToken();
   const res = await fetch('/api/chat', {
@@ -208,7 +244,13 @@ export async function streamGenieChat(
       Accept: 'text/event-stream',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ message, sessionId: sessionId ?? undefined, language, stream: true }),
+    body: JSON.stringify({
+      message,
+      sessionId: sessionId ?? undefined,
+      language,
+      aiLanguage,
+      stream: true,
+    }),
   });
 
   if (!res.ok || !res.body) {

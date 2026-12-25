@@ -29,6 +29,26 @@ function bezierPoint(t: number) {
   };
 }
 
+function simulatedRiderCoords(restaurantName: string, t: number): { lat: string; lng: string; zone: string } {
+  let hash = 0;
+  for (let i = 0; i < restaurantName.length; i++) {
+    hash = (hash * 31 + restaurantName.charCodeAt(i)) % 10000;
+  }
+  const baseLat = 12.92 + (hash % 50) * 0.0012;
+  const baseLng = 77.56 + ((Math.floor(hash / 50) % 50) * 0.0012);
+  const lat = (baseLat + t * 0.018).toFixed(4);
+  const lng = (baseLng + t * 0.022).toFixed(4);
+  const zone =
+    t <= 0.12
+      ? 'Near kitchen pickup zone'
+      : t <= 0.3
+        ? 'Waiting at kitchen counter'
+        : t < 0.95
+          ? 'In transit along delivery corridor'
+          : 'Arrived at your doorstep';
+  return { lat, lng, zone };
+}
+
 export function RiderMap({
   status,
   restaurantName,
@@ -44,6 +64,7 @@ export function RiderMap({
   const rider = bezierPoint(t);
   const isCancelled = status === 'CANCELLED';
   const isDelivered = status === 'DELIVERED';
+  const simPos = simulatedRiderCoords(restaurantName, t);
 
   return (
     <div
@@ -148,6 +169,13 @@ export function RiderMap({
                 ? 'Rider waiting at kitchen'
                 : 'Assigning rider'}
       </div>
+
+      {/* Bottom-right simulated rider location pill */}
+      {!isCancelled && (
+        <div className="absolute bottom-2 right-2.5 max-w-[88%] truncate rounded-full border border-[#E6DDD0] bg-white/95 px-2.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#5E5247] shadow-2xs backdrop-blur-xs">
+          Rider loc (sim): {simPos.lat}°N, {simPos.lng}°E · {simPos.zone}
+        </div>
+      )}
     </div>
   );
 }

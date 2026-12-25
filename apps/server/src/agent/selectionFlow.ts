@@ -349,12 +349,14 @@ export function formatPreviewAskPlaceReply(preview: OrderPreview, lead = ''): st
 
 export function isDoneAddingReply(text: string): boolean {
   const cleaned = text.trim().toLowerCase().replace(/[.!?,।]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return /^(no|nope|nah|nahi|na|bas|bass|that'?s all|thats all|that is all|nothing else|done|checkout|check out|place order|proceed|bill|preview|finish|no thanks|nahi bas|बस|नहीं|नको|ಬೇಡ|వద్దు|வேண்டாம்)$/iu.test(
+  return /^(no|nope|nah|nahi|na|bas|bass|that'?s all|thats all|that is all|nothing else|done|checkout|check out|place order|proceed|bill|preview|preview cart|preview order|finish|no thanks|nahi bas|बस|नहीं|नको|पुरे|ಬೇಡ|ಸಾಕು|వద్దు|చాలు|வேண்டாம்|போதும்)$/iu.test(
     cleaned,
   );
 }
 
 export function isAddMoreReply(text: string): boolean {
   const cleaned = text.trim().toLowerCase().replace(/[.!?,।]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return /^(add more|more|more items|order more|yes|yeah|haan|aur|aur kuch|show more|yes add more)$/iu.test(cleaned);
+  return /^(add more|more|more items|order more|yes|yeah|haan|haanji|aur|aur kuch|show more|yes add more|हाँ|और|अजून|ಇನ್ನಷ್ಟು|మరిన్ని|மேலும்)$/iu.test(
+    cleaned,
+  );
 }
