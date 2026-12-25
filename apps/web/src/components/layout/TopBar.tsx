@@ -5,7 +5,6 @@ import {
   CloudRain,
   Globe,
   MapPin,
-  Search,
   ShoppingCart,
   Sun,
   Wifi,
@@ -29,7 +28,6 @@ export function TopBar() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [search, setSearch] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [switchingCity, setSwitchingCity] = useState(false);
 
@@ -54,12 +52,6 @@ export function TopBar() {
     } finally {
       setSwitchingCity(false);
     }
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = search.trim();
-    navigate(q ? `/restaurants?query=${encodeURIComponent(q)}` : '/restaurants');
   };
 
   const initials = (user?.name ?? 'TG')
@@ -138,16 +130,8 @@ export function TopBar() {
         </button>
       )}
 
-      {/* Global Search Bar */}
-      <form onSubmit={handleSearchSubmit} className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8F7360]" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('topbar.searchPlaceholder')}
-          className="h-10 w-full rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] pl-9 pr-3 text-xs font-medium text-[#2C1A10] outline-none transition placeholder:text-[#8F7360] focus:border-[#D96B1B] focus:bg-[#FFFBF5] sm:text-sm"
-        />
-      </form>
+      {/* Balanced flexible spacer between location/weather controls and quick actions */}
+      <div className="min-w-0 flex-1" />
 
       {/* Quick Actions */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
