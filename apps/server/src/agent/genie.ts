@@ -15,6 +15,7 @@ import {
   type UserProfile,
 } from '@twiggy/shared';
 import { getCart, getUserPreferencesSummary, listUserOrders, recordOrderDemoPayment } from '../services/commerce.js';
+import { getCityWeather } from '../services/suggestions.js';
 import { callLlmStep, resolveActiveLlm, type LlmMessage } from './llm.js';
 import { TwiggyMcpClientSession } from './mcpClient.js';
 import { findMatchingDishesInDb, normalizeUserText, parseFoodIntent } from './queryMatcher.js';
@@ -332,6 +333,7 @@ function buildSystemPrompt(
   usualSummary: string,
   language = 'en',
   cartSnapshot = '',
+  weatherLine = '',
 ): string {
   const langLabel = LANGUAGE_NAMES[language] ?? 'English';
   const mem = state.activeQuery;
@@ -361,6 +363,9 @@ function buildSystemPrompt(
     `- Diet: ${user.diet} (STRICT: never add or recommend a dish breaking this diet)`,
     `- Allergens: ${user.allergens.length ? user.allergens.join(', ') : 'none'} (STRICT: never add a dish containing these)`,
     `- Default Budget: ₹${user.budget}`,
+    weatherLine
+      ? `- Live City Weather (${user.city}): ${weatherLine} (use this naturally when the user asks about weather or weather-matched cravings)`
+      : '',
     usualSummary ? `- Preference Memory: ${usualSummary}` : '',
     ``,
     `MANDATORY SAFETY & WORKFLOW RULES:`,
@@ -2101,10 +2106,17 @@ export async function runGenieTurn(
           liveCartNow.items.length === 0
             ? 'empty'
             : `${liveCartNow.items.map((i) => `${i.dishId} "${i.name}" (${i.restaurantId} ${i.restaurantName}) ×${i.quantity} ₹${i.lineTotal}`).join('; ')} | Total ₹${liveCartNow.total}`;
+        let weatherLine = '';
+        try {
+          const w = await getCityWeather(params.user.lat, params.user.lng);
+          weatherLine = `${w.temperatureC}°C, ${w.condition}${w.isRainy ? ' (rainy — hot spicy comfort food fits great)' : w.isHot ? ' (hot — cool/light dishes & desserts fit great)' : ''}`;
+        } catch {
+          weatherLine = '';
+        }
         const conversation: LlmMessage[] = [
           {
             role: 'system',
-            content: buildSystemPrompt(params.user, session.state, usualSummary, detectedLang, cartNowSnap),
+            content: buildSystemPrompt(params.user, session.state, usualSummary, detectedLang, cartNowSnap, weatherLine),
           },
           ...session.messages.slice(-20).map((m) => ({
             role: m.role as 'user' | 'assistant',
