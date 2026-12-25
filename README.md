@@ -14,7 +14,7 @@
 
 **"Craving? Just Ask Twiggy!"** — A full-stack AI food delivery platform built for **India AI Open (Round 2 · AI Engineer — Build)** exposing its commerce backend over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
 
-[Quick Start](#quick-start) · [Demo Logins](#demo-logins) · [Grading Contract](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Guardrails](#guardrails) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Deploy](#deploy)
+[Quick Start](#quick-start) · [Demo Logins](#demo-logins) · [Grading Contract](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Guardrails](#guardrails) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Walkthrough PDF](docs/Twiggy_Genie_Walkthrough.pdf) · [Deploy](#deploy)
 
 </div>
 
