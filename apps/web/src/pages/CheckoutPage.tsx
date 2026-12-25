@@ -116,7 +116,7 @@ export function CheckoutPage() {
             <Button variant="primary" size="lg" onClick={() => navigate(`/orders/${confirmedOrder.id}`)}>
               {t('checkout.trackLiveOrder')}
             </Button>
-            <Button variant="outline" size="lg" onClick={() => navigate('/home')}>
+            <Button variant="outline" size="lg" onClick={() => navigate('/assistant')}>
               {t('checkout.backToHome')}
             </Button>
           </div>

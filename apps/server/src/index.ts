@@ -97,7 +97,6 @@ export function createTwiggyApp(options?: {
           '/onboarding',
           '/login',
           '/signup',
-          '/home',
           '/assistant',
           '/restaurants',
           '/dishes',

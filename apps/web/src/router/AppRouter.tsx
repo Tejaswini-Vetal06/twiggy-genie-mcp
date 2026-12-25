@@ -8,9 +8,6 @@ const SplashPage = lazy(() => import('../pages/SplashPage').then((m) => ({ defau
 const OnboardingPage = lazy(() => import('../pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const SignupPage = lazy(() => import('../pages/SignupPage').then((m) => ({ default: m.SignupPage })));
-const HomeDashboardPage = lazy(() =>
-  import('../pages/HomeDashboardPage').then((m) => ({ default: m.HomeDashboardPage })),
-);
 const AssistantPage = lazy(() => import('../pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
 const RestaurantsPage = lazy(() => import('../pages/RestaurantsPage').then((m) => ({ default: m.RestaurantsPage })));
 const RestaurantDetailPage = lazy(() =>
@@ -55,7 +52,7 @@ export function AppRouter() {
           {/* Protected Authenticated Routes */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
-              <Route path="/home" element={<HomeDashboardPage />} />
+              <Route path="/home" element={<Navigate to="/assistant" replace />} />
               <Route path="/assistant" element={<AssistantPage />} />
               <Route path="/restaurants" element={<RestaurantsPage />} />
               <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />

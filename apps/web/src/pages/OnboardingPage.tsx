@@ -42,7 +42,7 @@ export function OnboardingPage() {
 
   const finish = () => {
     completeOnboarding();
-    navigate(user ? '/home' : '/login', { replace: true });
+    navigate(user ? '/assistant' : '/login', { replace: true });
   };
 
   const next = () => {

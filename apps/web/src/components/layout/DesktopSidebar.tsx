@@ -1,7 +1,6 @@
 import {
   Compass,
   Heart,
-  Home,
   LogOut,
   Package,
   Settings,
@@ -40,7 +39,6 @@ export function DesktopSidebar() {
     { to: '/favourites', label: t('nav.favourites'), icon: Heart, badge: favCount },
     { to: '/profile', label: t('nav.profile'), icon: User },
     { to: '/settings', label: t('nav.settings'), icon: Settings },
-    { to: '/home', label: t('nav.home'), icon: Home },
   ];
 
   const handleLogout = async () => {
