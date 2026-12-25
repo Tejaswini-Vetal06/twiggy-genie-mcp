@@ -195,8 +195,11 @@ export function updateUserProfile(
       : cityChanged
         ? nextCityInfo.lng
         : current.lng;
+  const trimmedAddress = patch.address?.trim();
   const nextAddress =
-    patch.address?.trim() || (cityChanged ? nextCityInfo.defaultAddress : current.address);
+    cityChanged && (!trimmedAddress || trimmedAddress === current.address)
+      ? nextCityInfo.defaultAddress
+      : trimmedAddress || (cityChanged ? nextCityInfo.defaultAddress : current.address);
   const nextDiet = patch.diet ? normalizeDiet(patch.diet) : current.diet;
   const nextAllergens = patch.allergens !== undefined ? normalizeAllergens(patch.allergens) : current.allergens;
   const nextBudget =

@@ -372,6 +372,7 @@ function buildSystemPrompt(
     `6. Always show a clear cart preview after preview_order and ask before proceeding to payment.`,
     `7. Handling "no": "no <dish>" removes ONLY that dish; plain "no" cancels only pending confirmation and keeps cart intact.`,
     `8. STRICT QUERY ADHERENCE: Respect exact categories/cuisines requested (e.g. "icecream" -> Desserts only) and keep conversational constraints across follow-ups ("Under 300", "Actually less spicy").`,
+    `9. MULTI-TURN CART EDITS (English & Hinglish/Regional): When the cart has items and the user asks to change quantity — e.g. "make it two", "do plate kar do", "do kar do", "double kar do", "teen plate", or "remove <dish>" — IMMEDIATELY call add_to_cart with the cart item's exact dish_id and mode="set" (quantity=N, or quantity=0 to remove) instead of asking unnecessary clarifying questions. Always show the updated cart.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -1002,7 +1003,10 @@ async function runDeterministicPlanner(
     const liveCart = getCart(db, user);
     const liveHash = cartSignature(liveCart, user.address);
     const chosenPayment = parsePaymentChoice(userMessage);
-    const isYes = CONFIRMATION_AFFIRMATIVE_RE.test(lower);
+    const isCartQuantityEdit =
+      /\b(make it|change to|set quantity|do kar do|double kar do|do plate|teen plate|plates?\s+kar\s+do|\d+\s+plates?)\b/i.test(lower) ||
+      /\bmake it \d+\b/i.test(normInput);
+    const isYes = !isCartQuantityEdit && CONFIRMATION_AFFIRMATIVE_RE.test(lower);
     const isCheckoutFollowup = /\b(checkout|place order|confirm|order now|proceed|pay)\b/i.test(lower);
     const isHighValueConfirm =
       HIGH_VALUE_AFFIRMATIVE_RE.test(lower) ||
@@ -2092,7 +2096,11 @@ export async function runGenieTurn(
           ? `Usual dish: ${prefs.usualDish.name} from ${prefs.usualDish.restaurantName} (${prefs.usualDish.count}x)`
           : '';
 
-        const cartNowSnap = formatCartSnapshot(getCart(db, params.user));
+        const liveCartNow = getCart(db, params.user);
+        const cartNowSnap =
+          liveCartNow.items.length === 0
+            ? 'empty'
+            : `${liveCartNow.items.map((i) => `${i.dishId} "${i.name}" (${i.restaurantId} ${i.restaurantName}) ×${i.quantity} ₹${i.lineTotal}`).join('; ')} | Total ₹${liveCartNow.total}`;
         const conversation: LlmMessage[] = [
           {
             role: 'system',
@@ -2106,8 +2114,13 @@ export async function runGenieTurn(
 
         let previewCalledThisTurn = false;
         const hadPendingBeforeTurn = Boolean(session.state.pendingPreview);
+        const isCartQuantityEditTurn =
+          /\b(make it|change to|set quantity|do kar do|double kar do|do plate|teen plate|plates?\s+kar\s+do|\d+\s+plates?)\b/i.test(
+            params.message,
+          );
         const userExplicitlySaidYes =
           hadPendingBeforeTurn &&
+          !isCartQuantityEditTurn &&
           CONFIRMATION_AFFIRMATIVE_RE.test(params.message) &&
           !NEGATIVE_RE.test(params.message);
 

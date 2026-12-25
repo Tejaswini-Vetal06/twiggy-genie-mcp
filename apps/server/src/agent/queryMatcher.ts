@@ -741,6 +741,9 @@ export function parseFoodIntent(rawMessage: string, userDiet: Diet): ParsedFoodI
     (/^(hi|hello|hey|namaste|something nice|something good|anything good|food|hungry|bhook lagi|surprise me|order food|kuch bhi|kuch accha|idk|help|order more|order more items|add more|add more items|more items|more food|more)$/.test(
       cleanedNorm,
     ) ||
+      /\b(hungry|bhookh?|suggest something|something nice|something good|anything good|surprise me|what should i eat|what to eat|kuch bhi|kuch accha|kya khaun|kya khau)\b/.test(
+        cleanedNorm,
+      ) ||
       norm.split(/\s+/).filter(Boolean).length <= 2);
 
   return {

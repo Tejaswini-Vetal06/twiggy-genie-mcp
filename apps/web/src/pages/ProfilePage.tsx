@@ -230,7 +230,14 @@ export function ProfilePage() {
                   <span className="mb-1 block font-bold text-[#242424]">{t('login.cityLabel')}</span>
                   <select
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => {
+                      const nextCityName = e.target.value;
+                      setCity(nextCityName);
+                      const nextCityObj = meta?.cities.find((c) => c.name === nextCityName);
+                      if (nextCityObj?.defaultAddress) {
+                        setAddress(nextCityObj.defaultAddress);
+                      }
+                    }}
                     className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white px-3 text-sm outline-none focus:border-[#FF6B2C]"
                   >
                     {cities.map((c) => (
