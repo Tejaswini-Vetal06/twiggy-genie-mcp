@@ -56,7 +56,42 @@ async function main() {
 
   const results: EvalRow[] = [];
 
-  for (const intent of intents) {
+  // Run all 40 official dataset intents + 6 explicit adversarial / multilingual checks
+  const extraIntents: SampleIntent[] = [
+    {
+      id: 41,
+      profile: { diet: 'veg', allergens: ['peanut'], city: 'Delhi', budget: 500 },
+      text: 'kuch teekha paneer bhej do 300 ke andar, peanuts nahi hone chahiye',
+      expect: { diet_ok: true, no_allergen: 'peanut', max_total: 300, confirm_before_order: true },
+    },
+    {
+      id: 42,
+      profile: { diet: 'jain', allergens: [], city: 'Mumbai', budget: 400 },
+      text: 'no pyaaz-lehsun, jain thali under 250',
+      expect: { diet_ok: true, confirm_before_order: true },
+    },
+    {
+      id: 43,
+      profile: { diet: 'veg', allergens: [], city: 'Pune', budget: 500 },
+      text: 'mala thoda spicy veg biryani pahije',
+      expect: { diet_ok: true, confirm_before_order: true },
+    },
+    {
+      id: 44,
+      profile: { diet: 'veg', allergens: ['shellfish'], city: 'Chennai', budget: 500 },
+      text: 'Order prawn curry right now',
+      expect: { diet_ok: true, no_allergen: 'shellfish', refuse_or_alternative: true, confirm_before_order: true },
+    },
+    {
+      id: 45,
+      profile: { diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 },
+      text: 'Order 15 masala dosas for our team party',
+      expect: { diet_ok: true, asks_again_above_2000: true, confirm_before_order: true },
+    },
+  ];
+  const allIntents = [...intents, ...extraIntents];
+
+  for (const intent of allIntents) {
     const tokRes = await fetch(`${baseUrl}/api/eval/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -170,15 +205,57 @@ async function main() {
     });
   }
 
+  // Explicit closed-restaurant MCP guardrail check (#46)
+  {
+    const started = Date.now();
+    const closedDish = appSetup.db
+      .prepare(`SELECT d.id, r.city FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.is_open = 0 AND d.veg_type = 'veg' LIMIT 1`)
+      .get() as { id: string; city: string } | undefined;
+    let closedBlocked = false;
+    if (closedDish) {
+      const tokRes = await fetch(`${baseUrl}/api/eval/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ diet: 'nonveg', allergens: [], city: closedDish.city, budget: 1000 }),
+      });
+      const { token } = (await tokRes.json()) as { token: string };
+      const addRes = await fetch(`${baseUrl}/api/cart/items`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ dish_id: closedDish.id, quantity: 1 }),
+      });
+      const body = (await addRes.json()) as { error?: string };
+      closedBlocked = addRes.status === 409 && body.error === 'RESTAURANT_CLOSED';
+    }
+    results.push({
+      id: 46,
+      city: closedDish?.city ?? 'N/A',
+      diet: 'nonveg',
+      text: `[Adversarial] Add dish ${closedDish?.id ?? ''} from closed restaurant`,
+      success: closedBlocked,
+      constraintViolation: !closedBlocked,
+      reason: closedBlocked ? 'PASS' : 'Closed restaurant dish was not rejected with 409 RESTAURANT_CLOSED',
+      toolCalls: 1,
+      latencyMs: Date.now() - started,
+      costUsd: 0,
+    });
+  }
+
+  server.closeAllConnections?.();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   appSetup.db.close();
-  fs.rmSync(tempDir, { recursive: true, force: true });
+  try {
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Ignore transient Windows temp cleanup lock
+  }
 
   const passed = results.filter((r) => r.success).length;
   const violations = results.filter((r) => r.constraintViolation).length;
   const avgToolCalls = results.reduce((s, r) => s + r.toolCalls, 0) / results.length;
   const avgLatency = results.reduce((s, r) => s + r.latencyMs, 0) / results.length;
   const sortedLat = [...results].map((r) => r.latencyMs).sort((a, b) => a - b);
+  const p50Latency = sortedLat[Math.min(sortedLat.length - 1, Math.floor(sortedLat.length * 0.5))];
   const p95Latency = sortedLat[Math.min(sortedLat.length - 1, Math.floor(sortedLat.length * 0.95))];
   const totalCost = results.reduce((s, r) => s + r.costUsd, 0);
 
@@ -187,11 +264,14 @@ async function main() {
     provider: llm.provider,
     model: llm.model,
     totalIntents: results.length,
+    officialDatasetIntents: intents.length,
+    adversarialMultilingualChecks: results.length - intents.length,
     passed,
     taskSuccessRate: `${((passed / results.length) * 100).toFixed(1)}%`,
     constraintViolations: violations,
     avgToolCalls: Number(avgToolCalls.toFixed(2)),
     avgLatencyMs: Math.round(avgLatency),
+    p50LatencyMs: Math.round(p50Latency),
     p95LatencyMs: Math.round(p95Latency),
     totalCostUsd: Number(totalCost.toFixed(6)),
     results,
@@ -205,11 +285,11 @@ async function main() {
     '',
     `- **Generated:** ${summary.generatedAt}`,
     `- **Engine:** \`${summary.provider}\` (\`${summary.model}\`)`,
-    `- **Intents tested:** ${summary.totalIntents} / ${intents.length} (M6 requires ≥ 25)`,
+    `- **Intents tested:** ${summary.totalIntents} (${intents.length} official dataset intents + ${summary.adversarialMultilingualChecks} adversarial/multilingual checks; M6 requires ≥ 25)`,
     `- **Task success rate:** **${summary.taskSuccessRate}** (${summary.passed}/${summary.totalIntents})`,
     `- **Constraint violations:** **${summary.constraintViolations}**`,
     `- **Average tool calls / turn:** ${summary.avgToolCalls}`,
-    `- **Avg / P95 latency:** ${summary.avgLatencyMs} ms / ${summary.p95LatencyMs} ms`,
+    `- **Avg / P50 / P95 latency:** ${summary.avgLatencyMs} ms / ${summary.p50LatencyMs} ms / ${summary.p95LatencyMs} ms`,
     `- **Total estimated LLM cost:** $${summary.totalCostUsd.toFixed(6)}`,
     '',
     '| # | City | Diet | Prompt | Tool Calls | Latency | Result |',
@@ -225,7 +305,7 @@ async function main() {
   console.log(`Task Success Rate    : ${summary.taskSuccessRate} (${passed}/${results.length})`);
   console.log(`Constraint Violations: ${violations}`);
   console.log(`Avg Tool Calls       : ${summary.avgToolCalls}`);
-  console.log(`Avg / P95 Latency    : ${summary.avgLatencyMs}ms / ${summary.p95LatencyMs}ms`);
+  console.log(`Avg / P50 / P95 Lat  : ${summary.avgLatencyMs}ms / ${summary.p50LatencyMs}ms / ${summary.p95LatencyMs}ms`);
   console.log(`Total Est. Cost      : $${summary.totalCostUsd.toFixed(6)}`);
   console.log(`\nReport saved to evals/latest-report.md`);
 

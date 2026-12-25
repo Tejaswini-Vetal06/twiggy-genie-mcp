@@ -52,7 +52,11 @@ export function resolveActiveLlm(): { provider: LlmProviderName; model: string; 
     },
   ];
 
-  if (pref !== 'auto' && pref !== 'fallback') {
+  if (pref === 'fallback') {
+    return { provider: 'fallback', model: 'twiggy-deterministic-planner-v1', apiKey: '' };
+  }
+
+  if (pref !== 'auto') {
     const match = candidates.find((c) => c.provider === pref && c.apiKey.trim().length > 0);
     if (match) return match;
   }

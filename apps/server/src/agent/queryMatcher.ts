@@ -52,7 +52,8 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(khana|khaana|jevana|jevan|meal|lunch|dinner|filling)\b/gi, ' meal '],
   [/\b(kahan\s*hai|kidhar\s*hai|status\s*batao|track\s*karo)\b/gi, ' track order '],
   [/\b(cancel\s*karo|radd\s*karo|band\s*karo)\b/gi, ' cancel order '],
-  [/\b(do\s*kar\s*do|double\s*kar\s*do)\b/gi, ' make it 2 '],
+  [/\b(do\s*kar\s*do|double\s*kar\s*do|do\s*plate\s*kar\s*do)\b/gi, ' make it 2 '],
+  [/\b(no|without|bina)\s+(?:pyaaz|pyaz|onion)[\s-]*(?:and\s+)?(?:lehsun|lahsun|garlic)\b|\b(?:pyaaz|pyaz)[\s-]*(?:lehsun|lahsun)\s+(?:nahi|nako)\b/gi, ' jain '],
   //Hindi & Marathi (Devanagari) - digits, dishes, cities, actions
   [/०/gu, '0'], [/१/gu, '1'], [/२/gu, '2'], [/३/gu, '3'], [/४/gu, '4'],
   [/५/gu, '5'], [/६/gu, '6'], [/७/gu, '7'], [/८/gu, '8'], [/९/gu, '9'],

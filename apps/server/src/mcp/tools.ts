@@ -166,12 +166,19 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
           .describe('Cuisine filter (South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Desserts, Seafood).'),
         veg_only: z.boolean().optional().describe('If true, only include restaurants with matching vegetarian dishes.'),
         jain_only: z.boolean().optional().describe('If true, only include restaurants with Jain-friendly vegetarian dishes.'),
+        diet: z
+          .enum(['veg', 'jain', 'eggetarian', 'nonveg'])
+          .optional()
+          .describe('Optional stricter diet filter (can tighten but never loosen user profile diet).'),
         max_price: z.number().positive().optional().describe('Maximum dish price in INR.'),
         min_rating: z.number().min(0).max(5).optional().describe('Minimum restaurant rating (0 to 5).'),
         max_eta_minutes: z.number().positive().optional().describe('Maximum delivery ETA in minutes (prep time + travel time).'),
+        max_eta: z.number().positive().optional().describe('Alias for max_eta_minutes.'),
         min_spice: z.number().min(0).max(5).optional().describe('Minimum spice level (0 to 5).'),
+        spice_level: z.number().min(0).max(5).optional().describe('Alias for minimum spice level (0 to 5).'),
         max_spice: z.number().min(0).max(5).optional().describe('Maximum spice level (0 to 5).'),
         exclude_allergens: z.array(z.string()).optional().describe('Extra allergens to exclude on top of the user profile.'),
+        open_now: z.boolean().optional().describe('If true (default), exclude closed restaurants. Set false to include closed.'),
         include_closed: z.boolean().optional().describe('Include currently closed restaurants (default false).'),
         sort_by: z.enum(['rating', 'eta', 'price', 'distance']).optional().describe('Sort ordering.'),
         limit: z.number().int().min(1).max(50).optional().describe('Max results to return (default 15).'),
@@ -216,15 +223,15 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
           query: args.query,
           city: args.city,
           cuisine: args.cuisine,
-          vegOnly: args.veg_only,
-          jainOnly: args.jain_only,
+          vegOnly: args.veg_only || args.diet === 'veg' || args.diet === 'jain',
+          jainOnly: args.jain_only || args.diet === 'jain',
           maxPrice: args.max_price,
           minRating: args.min_rating,
-          maxEtaMinutes: args.max_eta_minutes,
-          minSpice: args.min_spice,
+          maxEtaMinutes: args.max_eta_minutes ?? args.max_eta,
+          minSpice: args.min_spice ?? args.spice_level,
           maxSpice: args.max_spice,
           excludeAllergens: args.exclude_allergens,
-          includeClosed: args.include_closed,
+          includeClosed: args.include_closed ?? (args.open_now === false ? true : undefined),
           sortBy: args.sort_by,
           limit: args.limit,
         });
@@ -392,6 +399,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
       description:
         'Add or update a dish in the authenticated user cart. Strictly enforces closed-restaurant blocking, diet restrictions (veg/jain/eggetarian/nonveg), and allergen exclusions in server code.',
       inputSchema: {
+        restaurant_id: z.string().optional().describe('Optional Restaurant ID (e.g. "R001") verified against the dish.'),
         dish_id: z.string().min(1).describe('Dish ID (e.g. "D0001").'),
         quantity: z
           .number()
@@ -402,6 +410,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
           .describe('Quantity to add (or set when mode="set"). Use quantity=0 with mode="set" to remove.'),
         mode: z.enum(['add', 'set']).optional().describe('Default "add" increments existing quantity; "set" replaces it.'),
         notes: z.string().max(200).optional().describe('Optional kitchen instructions.'),
+        special_instructions: z.string().max(200).optional().describe('Alias for notes (kitchen instructions).'),
         allow_mixed_restaurants: z
           .boolean()
           .optional()
@@ -416,9 +425,21 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
     },
     async (args) => {
       try {
+        if (args.restaurant_id) {
+          const dishRow = db
+            .prepare(`SELECT restaurant_id FROM dishes WHERE id = ?`)
+            .get(args.dish_id.trim().toUpperCase()) as { restaurant_id: string } | undefined;
+          if (dishRow && dishRow.restaurant_id.toUpperCase() !== args.restaurant_id.trim().toUpperCase()) {
+            throw new CommerceError(
+              'RESTAURANT_DISH_MISMATCH',
+              `Dish ${args.dish_id} belongs to ${dishRow.restaurant_id}, not ${args.restaurant_id}.`,
+              400,
+            );
+          }
+        }
         const cart = addToCart(db, user, args.dish_id, args.quantity, {
           mode: args.mode ?? 'add',
-          notes: args.notes,
+          notes: args.special_instructions ?? args.notes,
           allowMixedRestaurants: args.allow_mixed_restaurants,
         });
         return okResult(
@@ -476,6 +497,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
         summary: z.string(),
         confirmation_id: z.string(),
         expires_at: z.string(),
+        requires_reconfirmation: z.boolean(),
         preview: orderPreviewOutputSchema,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -491,6 +513,7 @@ export function createTwiggyMcpServer(db: DatabaseSync, user: UserProfile): McpS
           {
             confirmation_id: preview.confirmationId,
             expires_at: preview.expiresAt,
+            requires_reconfirmation: preview.requiresHighValueReconfirmation,
             preview,
           },
         );
