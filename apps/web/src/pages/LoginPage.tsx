@@ -49,7 +49,7 @@ export function LoginPage() {
     try {
       const user = await login(email.trim(), password, rememberMe);
       showToast(`${t('login.welcomeBack')} ${user.name}!`, 'success');
-      navigate('/home', { replace: true });
+      navigate('/assistant', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed.');
     } finally {
@@ -70,7 +70,7 @@ export function LoginPage() {
         budget: demoBudget,
       });
       showToast(`${user.name} (${translateDiet(uiLanguage, user.diet)})`, 'success');
-      navigate('/home', { replace: true });
+      navigate('/assistant', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start demo session.');
     } finally {

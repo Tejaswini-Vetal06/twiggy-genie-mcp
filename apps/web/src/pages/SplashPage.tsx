@@ -26,13 +26,11 @@ export function SplashPage() {
     if (!authChecked) return;
     const timer = window.setTimeout(() => {
       if (user) {
-        navigate('/home', { replace: true });
-      } else if (!hasSeenOnboarding) {
-        navigate('/onboarding', { replace: true });
+        navigate('/assistant', { replace: true });
       } else {
         navigate('/login', { replace: true });
       }
-    }, 850);
+    }, 500);
     return () => window.clearTimeout(timer);
   }, [authChecked, user, hasSeenOnboarding, navigate]);
 

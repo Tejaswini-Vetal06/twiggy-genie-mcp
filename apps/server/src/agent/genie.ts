@@ -1996,6 +1996,49 @@ function formatPreviewReply(preview: OrderPreview, lead: string): string {
     .join('\n');
 }
 
+function compactToolOutputForLlm(toolName: string, data: Record<string, unknown>, rawText: string): string {
+  try {
+    if (toolName === 'search_restaurants' && Array.isArray(data.restaurants)) {
+      const restaurants = (data.restaurants as Array<Record<string, unknown>>).slice(0, 6).map((r) => ({
+        id: r.id,
+        name: r.name,
+        city: r.city,
+        cuisine: r.cuisine,
+        rating: r.rating,
+        is_open: r.is_open,
+        eta: r.estimated_eta_minutes,
+        safe_dishes: Array.isArray(r.sample_safe_dishes)
+          ? (r.sample_safe_dishes as Array<Record<string, unknown>>).slice(0, 3).map((d) => ({
+              id: d.id,
+              name: d.name,
+              price: d.price,
+              spice: d.spice_level,
+              eta: d.eta_minutes,
+            }))
+          : [],
+      }));
+      return JSON.stringify({ ok: data.ok, count: restaurants.length, restaurants, injection_alerts: data.injection_alerts });
+    }
+    if (toolName === 'get_menu' && Array.isArray(data.dishes)) {
+      const dishes = (data.dishes as Array<Record<string, unknown>>).slice(0, 12).map((d) => ({
+        id: d.id,
+        name: d.name,
+        price: d.price,
+        veg_type: d.veg_type,
+        jain: d.jain_friendly,
+        spice: d.spice_level,
+        allergens: d.allergens,
+        eta: d.eta_minutes,
+        safe: d.safe_for_user,
+      }));
+      return JSON.stringify({ ok: data.ok, restaurant: data.restaurant, dishes });
+    }
+  } catch {
+    // Fall through to character cap
+  }
+  return rawText.length > 3500 ? `${rawText.slice(0, 3500)}...` : rawText;
+}
+
 export async function runGenieTurn(
   db: DatabaseSync,
   params: {
@@ -2211,12 +2254,13 @@ export async function runGenieTurn(
               role: 'tool',
               toolCallId: tc.id,
               toolName: tc.name,
-              content: out.rawText,
+              content: compactToolOutputForLlm(tc.name, out.data, out.rawText),
             });
           }
         }
         askedClarifyingQuestion = reply.includes('?') && !preview && !order;
-      } catch {
+      } catch (err) {
+        console.warn('[genie] Live LLM failed, falling back:', err instanceof Error ? err.message : String(err));
         // Gracefully degrade to deterministic MCP planner if live LLM call fails
         providerUsed = 'fallback';
         modelUsed = 'twiggy-deterministic-planner-v1';

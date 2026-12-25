@@ -72,7 +72,7 @@ export function SignupPage() {
         setPhone(mobile.trim());
       }
       showToast(`${created.name}!`, 'success');
-      navigate('/home', { replace: true });
+      navigate('/assistant', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signup failed.');
     } finally {
