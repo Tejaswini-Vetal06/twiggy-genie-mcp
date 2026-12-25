@@ -4,17 +4,17 @@
 ### Order Food from Any AI Assistant over MCP — Safely, Across 6 Indian Cities
 
 [![CI](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml)
-[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-FF6B2C?style=flat-square)](ARCHITECTURE.md#1-zero-backdoor-for-the-genie-agent)
-[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=flat-square)](#dataset--6-city-coverage)
-[![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=flat-square)](#testing--15-hidden-test-trap-drills)
-[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=flat-square)](#evaluation-results-m6)
-[![Languages](https://img.shields.io/badge/Languages-7%20Modes%20%2B%20Voice-FF6B2C?style=flat-square)](#multilingual-voice--bonus-features)
-[![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual-voice--bonus-features)
+[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-FF6B2C?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
+[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=flat-square)](#dataset)
+[![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=flat-square)](#testing)
+[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=flat-square)](#evals)
+[![Languages](https://img.shields.io/badge/Languages-7%20Modes%20%2B%20Voice-FF6B2C?style=flat-square)](#multilingual)
+[![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 **"Craving? Just Ask Twiggy!"** — A full-stack AI food delivery platform built for **India AI Open (Round 2 · AI Engineer — Build)** exposing its commerce backend over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
 
-[Quick Start](#-quick-start-local) · [Grading Contract](#-automated-grading-contract) · [Connect Claude / Cursor](#-connect-claude-desktop-cursor-or-mcp-inspector) · [Guardrails](#-code-level-guardrails-m5) · [Evals (46/46)](#-evaluation-results-m6) · [Architecture](ARCHITECTURE.md) · [Deploy](#-deploy-single-container--render--railway--flyio)
+[Quick Start](#quick-start) · [Demo Logins](#demo-logins) · [Grading Contract](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Guardrails](#guardrails) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Deploy](#deploy)
 
 </div>
 
@@ -44,6 +44,7 @@
 
 ---
 
+<a id="quick-start"></a>
 ## 🚀 Quick Start (Local)
 
 ```bash
@@ -63,7 +64,19 @@ npm run build
 npm start
 ```
 
-Open **http://localhost:3000** → Sign Up or Log In → **Ask Twiggy AI** with live cart, active guardrails, and city weather.
+Open **http://localhost:3000** → Sign Up, Log In, or click one of the **2 Live Demo Accounts** → **Ask Twiggy AI** with live cart, active guardrails, and city weather.
+
+<a id="demo-logins"></a>
+### 👤 2 Pre-Seeded Live Demo Logins (Auto-Created on Startup)
+
+Both accounts are seeded automatically into SQLite on server startup (and available as **1-click Demo Login buttons** on `/login`) so you can immediately test **per-user isolation**, **diet rules**, and **allergen blocking**:
+
+| Demo Account | Email | Password | Profile Guardrails |
+|---|---|---|---|
+| **Demo 1 — Aarav Mehta** | `demo.veg@twiggy.app` | `TwiggyDemo@123` | **Hyderabad** · `veg` · Blocked Allergen: `peanut` · Budget: `₹500` |
+| **Demo 2 — Priya Shah** | `demo.jain@twiggy.app` | `TwiggyDemo@123` | **Mumbai** · `jain` · Blocked Allergen: `dairy` · Budget: `₹400` |
+
+> Each demo account has its own isolated cart, orders, favourites, and MCP bearer tokens. You can also obtain a bearer token via `POST /api/auth/login` using either account above, or mint a fresh isolated profile via `POST /api/eval/token`.
 
 <details>
 <summary><strong>🔧 Click to inspect all Environment Variables (<code>.env.example</code>)</strong></summary>
@@ -85,6 +98,7 @@ Open **http://localhost:3000** → Sign Up or Log In → **Ask Twiggy AI** with 
 
 ---
 
+<a id="grading-contract"></a>
 ## 🎯 Automated Grading Contract
 
 ### 1. Mint a Fresh Isolated Test Bearer Token (`POST /api/eval/token`)
@@ -114,6 +128,7 @@ curl -X POST http://localhost:3000/api/eval/token \
 
 ---
 
+<a id="connect-mcp"></a>
 ## 🔌 Connect Claude Desktop, Cursor, or MCP Inspector
 
 <details open>
@@ -182,6 +197,7 @@ curl -s -X POST http://localhost:3000/mcp \
 
 ---
 
+<a id="guardrails"></a>
 ## 🛡️ Code-Level Guardrails (M5)
 
 <p align="center">
@@ -198,6 +214,7 @@ All 5 safety invariants are enforced in [`packages/shared/src/guardrails.ts`](pa
 
 ---
 
+<a id="dataset"></a>
 ## 🗺️ Dataset & 6-City Coverage
 
 Seeded from `data/raw/twiggy_genie_v1/` (**120 restaurants**, **3,000 dishes**, **40 sample intents**):
@@ -213,6 +230,7 @@ Seeded from `data/raw/twiggy_genie_v1/` (**120 restaurants**, **3,000 dishes**, 
 
 ---
 
+<a id="evals"></a>
 ## 📊 Evaluation Results (M6)
 
 Run all **40 official sample intents** + **6 adversarial & multilingual checks** end-to-end against a real isolated server and real HTTP `/mcp` calls:
@@ -240,6 +258,7 @@ Both verified runs are checked into the repo ([`evals/latest-report.md`](evals/l
 
 ---
 
+<a id="testing"></a>
 ## 🧪 Testing & 15 Hidden-Test Trap Drills
 
 ```bash
@@ -297,6 +316,7 @@ npm run verify:grader
 
 ---
 
+<a id="multilingual"></a>
 ## 🌐 Multilingual, Voice & Bonus Features
 
 <p align="center">
@@ -326,6 +346,7 @@ npm run verify:grader
 
 ---
 
+<a id="deploy"></a>
 ## ☁️ Deploy (Single Container — Render / Railway / Fly.io)
 
 A multi-stage [`Dockerfile`](Dockerfile) builds and serves the web UI, REST API, SSE streams, order simulator, and `/mcp` from one container on `$PORT` (default `3000`):

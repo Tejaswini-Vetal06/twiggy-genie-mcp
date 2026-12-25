@@ -12,6 +12,21 @@ import type { Diet } from '../types';
 
 const DIET_VALUES: Diet[] = ['veg', 'jain', 'eggetarian', 'nonveg'];
 
+const LIVE_DEMO_ACCOUNTS = [
+  {
+    label: 'Aarav Mehta',
+    email: 'demo.veg@twiggy.app',
+    password: 'TwiggyDemo@123',
+    meta: 'Hyderabad · Veg · No Peanut · ₹500',
+  },
+  {
+    label: 'Priya Shah',
+    email: 'demo.jain@twiggy.app',
+    password: 'TwiggyDemo@123',
+    meta: 'Mumbai · Jain · No Dairy · ₹400',
+  },
+] as const;
+
 export function LoginPage() {
   const { meta, login, demoLogin } = useAuth();
   const { uiLanguage, setUiLanguage, t } = useI18n();
@@ -52,6 +67,22 @@ export function LoginPage() {
       navigate('/assistant', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleQuickDemoAccount = async (accEmail: string, accPassword: string) => {
+    setError('');
+    setEmail(accEmail);
+    setPassword(accPassword);
+    setBusy(true);
+    try {
+      const user = await login(accEmail, accPassword, rememberMe);
+      showToast(`${t('login.welcomeBack')} ${user.name}!`, 'success');
+      navigate('/assistant', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Demo login failed.');
     } finally {
       setBusy(false);
     }
@@ -228,6 +259,32 @@ export function LoginPage() {
               <Button type="submit" loading={busy} size="lg" className="w-full">
                 {t('login.loginBtn')}
               </Button>
+
+              {/* 2 Seeded Live Demo Accounts (real /api/auth/login) */}
+              <div className="rounded-2xl border border-[#F0E3DA] bg-[#FFFDFC] p-3">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-extrabold text-[#242424]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-[#FF6B2C]" />
+                    Live Demo Accounts (1-Click Login)
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold text-[#777777]">Pass: TwiggyDemo@123</span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {LIVE_DEMO_ACCOUNTS.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleQuickDemoAccount(acc.email, acc.password)}
+                      className="rounded-xl border border-[#FFD2B8] bg-white px-3 py-2 text-left transition hover:border-[#FF6B2C] hover:bg-[#FFF1E8] disabled:opacity-60"
+                    >
+                      <div className="text-xs font-extrabold text-[#242424]">{acc.label}</div>
+                      <div className="truncate font-mono text-[10px] text-[#FF6B2C]">{acc.email}</div>
+                      <div className="mt-0.5 text-[10px] font-medium text-[#777777]">{acc.meta}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="relative py-1 text-center text-[11px] font-semibold text-[#777777]">
                 <span className="bg-white px-2">{t('common.or')}</span>

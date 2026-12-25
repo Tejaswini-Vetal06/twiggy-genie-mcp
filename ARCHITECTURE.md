@@ -3,12 +3,13 @@
 # 🏗️ Twiggy Genie — System Architecture
 ### Defense-in-Depth MCP Commerce, Code-Level Guardrails, Ask-vs-Act Orchestration & 6-City Multilingual Engine
 
-[System Topology](#-system-topology) · [Zero-Backdoor MCP](#-1-zero-backdoor-for-the-genie-agent) · [Why Guardrails Live in Code](#-2-why-confirmation_id-and-guardrails-live-in-code-not-the-prompt) · [Ask vs. Act Policy](#-3-how-the-agent-decides-when-to-ask-vs-act) · [Multilingual & 6-City Parsing](#-4-how-multilingual--hinglish-intent-parsing-works-across-the-6-cities) · [Data Model](#-5-data-model--persistence) · [Back to README](README.md)
+[System Topology](#system-topology) · [Zero-Backdoor MCP](#zero-backdoor) · [Why Guardrails Live in Code](#code-guardrails) · [Ask vs. Act Policy](#ask-vs-act) · [Multilingual & 6-City Parsing](#multilingual-pipeline) · [Data Model](#data-model) · [Back to README](README.md)
 
 </div>
 
 ---
 
+<a id="system-topology"></a>
 ## 🗺️ System Topology
 
 Twiggy Genie unifies three components inside a clean TypeScript monorepo (`packages/shared`, `apps/server`, `apps/web`) serving **120 restaurants** and **3,000 dishes** across **Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune**:
@@ -66,6 +67,7 @@ flowchart LR
 
 ---
 
+<a id="zero-backdoor"></a>
 ## 🔗 1. Zero Backdoor for the Genie Agent
 
 > [!NOTE]
@@ -79,6 +81,7 @@ On every turn, `TwiggyMcpClientSession` (`apps/server/src/agent/mcpClient.ts`) o
 
 ---
 
+<a id="code-guardrails"></a>
 ## 🛡️ 2. Why `confirmation_id` and Guardrails Live in Code (Not the Prompt)
 
 System prompts are probabilistic and susceptible to indirect prompt injection (such as the 8 poisoned restaurant descriptions in `twiggy_genie_v1`), multi-turn context drift, or tool-argument mistakes. Twiggy Genie therefore enforces every safety invariant **deterministically in server code**, treating the LLM as an untrusted planner that proposes tool calls while the backend acts as the authoritative policy enforcement point.
@@ -149,6 +152,7 @@ sequenceDiagram
 
 ---
 
+<a id="ask-vs-act"></a>
 ## 🧭 3. How the Agent Decides When to Ask vs. Act
 
 Genie runs an explicit **6-stage finite state machine** persisted per session (`chat_sessions.state_json`) and passed to the LLM on every turn:
@@ -182,6 +186,7 @@ stateDiagram-v2
 
 ---
 
+<a id="multilingual-pipeline"></a>
 ## 🌐 4. How Multilingual & Hinglish Intent Parsing Works Across the 6 Cities
 
 Twiggy Genie defaults to **English (`en`)** and supports **Hinglish** plus the regional state language of all 6 dataset cities across UI, AI conversation, and Web Speech STT/TTS:
@@ -227,6 +232,7 @@ flowchart TD
 
 ---
 
+<a id="data-model"></a>
 ## 🗄️ 5. Data Model & Persistence
 
 SQLite (`node:sqlite`, WAL mode, `apps/server/src/db/index.ts`) provides zero-setup local/container persistence with strict foreign keys and atomic transactions:

@@ -1,8 +1,51 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { createUser } from '../auth/service.js';
 import { config } from '../config.js';
 import { getDb, withTransaction } from './index.js';
+
+export const DEMO_ACCOUNTS = [
+  {
+    email: 'demo.veg@twiggy.app',
+    password: 'TwiggyDemo@123',
+    name: 'Aarav Mehta',
+    city: 'Hyderabad',
+    diet: 'veg',
+    allergens: ['peanut'],
+    budget: 500,
+  },
+  {
+    email: 'demo.jain@twiggy.app',
+    password: 'TwiggyDemo@123',
+    name: 'Priya Shah',
+    city: 'Mumbai',
+    diet: 'jain',
+    allergens: ['dairy'],
+    budget: 400,
+  },
+] as const;
+
+export function ensureDemoAccounts(db: DatabaseSync): number {
+  let created = 0;
+  for (const acc of DEMO_ACCOUNTS) {
+    const exists = db.prepare(`SELECT id FROM users WHERE email = ?`).get(acc.email);
+    if (!exists) {
+      createUser(db, {
+        email: acc.email,
+        password: acc.password,
+        name: acc.name,
+        city: acc.city,
+        diet: acc.diet,
+        allergens: [...acc.allergens],
+        budget: acc.budget,
+        isEval: false,
+      });
+      created += 1;
+    }
+  }
+  return created;
+}
 
 interface RawRestaurant {
   id: string;
@@ -36,6 +79,7 @@ export function seedDatabase(db: DatabaseSync, force = false): { restaurants: nu
   const existingDishes = (db.prepare('SELECT COUNT(*) AS count FROM dishes').get() as { count: number }).count;
 
   if (!force && existingRestaurants >= 120 && existingDishes >= 3000) {
+    ensureDemoAccounts(db);
     return { restaurants: existingRestaurants, dishes: existingDishes, skipped: true };
   }
 
@@ -108,6 +152,7 @@ export function seedDatabase(db: DatabaseSync, force = false): { restaurants: nu
     }
   });
 
+  ensureDemoAccounts(db);
   return { restaurants: restaurants.length, dishes: dishes.length, skipped: false };
 }
 
