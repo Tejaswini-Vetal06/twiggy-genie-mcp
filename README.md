@@ -3,6 +3,7 @@
 # 🧞‍♂️ Twiggy Genie — AI Food Ordering over MCP
 ### Order Food from Any AI Assistant, over MCP — Safely, Across 6 Indian Cities
 
+[![Live Demo](https://img.shields.io/badge/Live%20App-twiggy--genie--vfs0.onrender.com-1E7E4E?style=flat-square)](https://twiggy-genie-vfs0.onrender.com)
 [![CI](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml)
 [![PostgreSQL](https://img.shields.io/badge/Database-Neon%20PostgreSQL%2016%2F18-336791?style=flat-square)](ARCHITECTURE.md#data-model)
 [![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-D96B1B?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
@@ -14,6 +15,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 **"Craving? Just Ask Twiggy!"** — **Twiggy Genie: AI Food Ordering over MCP**, built for **India AI Open (Round 2 · AI Engineer — Build)**. Order food naturally across **7 languages** (English, Hinglish, Hindi, Marathi, Kannada, Telugu, Tamil) from **Claude Desktop, Cursor, MCP Inspector**, or **Genie** (Twiggy's own voice & chat assistant) over a per-user authenticated remote **Streamable HTTP MCP server (`/mcp`)** backed by deterministic code-level safety guardrails.
+
+> **🌐 Live Deployed App:** **https://twiggy-genie-vfs0.onrender.com** · **Remote MCP:** `https://twiggy-genie-vfs0.onrender.com/mcp` · **Eval Token:** `POST https://twiggy-genie-vfs0.onrender.com/api/eval/token` *(verified 20/20 MCP grader + 0 MCP Inspector `--strict` warnings)*
 
 [Quick Start](#quick-start) · [Demo Guide](DEMO_GUIDE.md) · [MCP & REST API](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Security & Guardrails](SECURITY.md) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Decisions (ADRs)](docs/DECISIONS.md) · [AI Usage](AI_USAGE.md) · [Deploy](#deploy)
 
@@ -174,15 +177,15 @@ curl -X POST http://localhost:3000/api/eval/token \
 <summary><strong>1️⃣ MCP Inspector (Interactive Tool & Schema Testing)</strong></summary>
 
 ```bash
-# Step 1: Mint a bearer token
-TOKEN=$(curl -s -X POST http://localhost:3000/api/eval/token \
+# Step 1: Mint a bearer token against the live deployed server (or http://localhost:3000 locally)
+TOKEN=$(curl -s -X POST https://twiggy-genie-vfs0.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).token)")
 
 # Step 2: Launch MCP Inspector directly against /mcp
 npx @modelcontextprotocol/inspector \
   --transport http \
-  --server-url "http://localhost:3000/mcp" \
+  --server-url "https://twiggy-genie-vfs0.onrender.com/mcp" \
   --header "Authorization: Bearer $TOKEN"
 ```
 
@@ -197,7 +200,7 @@ Add to Cursor's `.cursor/mcp.json` or Claude Desktop's MCP config (or copy pre-f
 {
   "mcpServers": {
     "twiggy-genie": {
-      "url": "http://localhost:3000/mcp",
+      "url": "https://twiggy-genie-vfs0.onrender.com/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_TWIGGY_TOKEN>"
       }
