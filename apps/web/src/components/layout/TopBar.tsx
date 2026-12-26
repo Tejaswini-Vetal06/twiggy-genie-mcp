@@ -99,7 +99,7 @@ export function TopBar() {
         >
           {cities.map((c) => (
             <option key={c} value={c}>
-              {c} (Default: English)
+              {t('topbar.cityDefault', { city: c })}
             </option>
           ))}
         </select>
@@ -143,18 +143,18 @@ export function TopBar() {
           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-3 py-1.5 text-[11.5px] font-extrabold text-[#925206] transition hover:border-[#F7A623] hover:bg-[#FDE1A9]"
         >
           <Users className="h-3.5 w-3.5 shrink-0 text-[#D9820B]" />
-          <span className="hidden sm:inline">Group Order</span>
+          <span className="hidden sm:inline">{t('topbar.groupOrder')}</span>
         </button>
 
         {/* Refer & Earn Button */}
         <button
           type="button"
           onClick={() => setReferOpen(true)}
-          title="Refer friends and earn ₹100 OFF coupons"
+          title={t('topbar.referEarn')}
           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-3 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:border-[#8CC63F] hover:bg-[#E1F3C6]"
         >
           <Gift className="h-3.5 w-3.5 shrink-0 text-[#5F9920]" />
-          <span className="hidden md:inline">Refer &amp; Earn</span>
+          <span className="hidden md:inline">{t('topbar.referEarn')}</span>
         </button>
 
         {/* MCP Server Connected Badge */}
@@ -164,8 +164,8 @@ export function TopBar() {
           className="hidden min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-3 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:bg-[#E1F3C6] md:inline-flex"
         >
           <Wifi className="h-3.5 w-3.5 shrink-0 text-[#76AD2E]" />
-          <span className="hidden lg:inline">MCP Server: Connected</span>
-          <span className="lg:hidden">MCP Live</span>
+          <span className="hidden lg:inline">{t('topbar.mcpConnected')}</span>
+          <span className="lg:hidden">{t('topbar.mcpLive')}</span>
         </Link>
 
         {/* Global UI + AI Language Switcher */}

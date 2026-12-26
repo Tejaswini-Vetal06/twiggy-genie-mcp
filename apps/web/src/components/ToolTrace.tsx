@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import { useI18n } from '../context/ChatContext';
 import type { ToolTraceEvent } from '../types';
 
 function formatCompactArgs(args?: Record<string, unknown>): string {
@@ -26,6 +27,7 @@ export function ToolTraceList({
   traces: ToolTraceEvent[];
   developerView?: boolean;
 }) {
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
 
@@ -49,7 +51,7 @@ export function ToolTraceList({
           className="inline-flex min-h-[28px] items-center gap-2 font-extrabold tracking-tight text-white"
         >
           <Link2 className="h-3.5 w-3.5 text-[#F7A623]" />
-          <span>MCP Tool-Call Trace</span>
+          <span>{t('trace.title')}</span>
           <span className="rounded-full bg-[#8CC63F]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B7E876]">
             {traces.length}
           </span>
@@ -59,13 +61,13 @@ export function ToolTraceList({
           {hasBlocked && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-2 py-0.5 font-mono text-[9.5px] font-bold text-white">
               <ShieldAlert className="h-3 w-3" />
-              Guardrail blocked
+              {t('trace.guardrailBlocked')}
             </span>
           )}
           {hasInjection && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#8CC63F] px-2 py-0.5 font-mono text-[9.5px] font-extrabold text-[#161616]">
               <ShieldCheck className="h-3 w-3" />
-              Injection stripped
+              {t('trace.injectionStripped')}
             </span>
           )}
           <button
@@ -75,7 +77,7 @@ export function ToolTraceList({
             title="Toggle raw JSON payload"
           >
             <Code2 className="h-3 w-3" />
-            {rawVisible ? 'Hide JSON' : 'JSON'}
+            {rawVisible ? t('trace.hideJson') : t('trace.json')}
           </button>
           <button
             type="button"
@@ -129,14 +131,14 @@ export function ToolTraceList({
                 {rawVisible && (
                   <div className="ml-2 grid min-w-0 grid-cols-1 gap-2 rounded-xl border border-[#E6E8EC] bg-white p-2 xl:grid-cols-2">
                     <div className="min-w-0">
-                      <div className="mb-0.5 text-[9.5px] font-bold uppercase text-[#848C94]">Input JSON</div>
+                      <div className="mb-0.5 text-[9.5px] font-bold uppercase text-[#848C94]">{t('trace.inputJson')}</div>
                       <pre className="max-h-36 overflow-auto rounded-lg bg-[#1A1A1A] p-2 text-[10px] leading-snug text-white">
                         {JSON.stringify(trace.args ?? {}, null, 2)}
                       </pre>
                     </div>
                     {trace.result !== undefined && (
                       <div className="min-w-0">
-                        <div className="mb-0.5 text-[9.5px] font-bold uppercase text-[#848C94]">Output JSON</div>
+                        <div className="mb-0.5 text-[9.5px] font-bold uppercase text-[#848C94]">{t('trace.outputJson')}</div>
                         <pre className="max-h-36 overflow-auto rounded-lg bg-[#1A1A1A] p-2 text-[10px] leading-snug text-[#B7E876]">
                           {JSON.stringify(trace.result, null, 2)}
                         </pre>

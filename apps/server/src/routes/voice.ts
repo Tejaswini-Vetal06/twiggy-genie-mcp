@@ -71,16 +71,15 @@ export function createVoiceRouter(db: TwiggyDb): Router {
       form.append('response_format', 'json');
       form.append('temperature', '0');
 
-      // Let Whisper auto-detect across all 99+ languages (including Hinglish & all Indian regional languages)
-      // when language is 'auto', 'en', or 'hinglish'; only pass an explicit ISO hint when locked to a specific regional script.
-      const isoLang = rawLang !== 'en' && rawLang !== 'auto' && rawLang !== 'hinglish' ? LANG_TO_ISO[rawLang] : undefined;
+      // Lock Whisper to the selected language for English and regional scripts; leave Hinglish as auto-detect for EN+HI code-switching.
+      const isoLang = rawLang !== 'auto' && rawLang !== 'hinglish' ? LANG_TO_ISO[rawLang] : undefined;
       if (isoLang) {
         form.append('language', isoLang);
       }
 
       form.append(
         'prompt',
-        'Twiggy Genie multilingual food ordering conversation in any language (English, Hinglish, Hindi, Marathi, Kannada, Telugu, Tamil, Gujarati, Bengali, Punjabi, Urdu, Malayalam): paneer tikka, biryani, masala dosa, veg, jain, no peanuts, ₹300, add to cart, checkout, confirm order, track order.',
+        'Twiggy Genie multilingual food ordering conversation (English, Hinglish, Hindi, Marathi, Kannada, Telugu, Tamil): paneer tikka, biryani, masala dosa, veg, jain, no peanuts, ₹300, add to cart, checkout, confirm order, track order.',
       );
 
       const endpoint = useGroq

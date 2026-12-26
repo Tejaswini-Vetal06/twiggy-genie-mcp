@@ -47,8 +47,8 @@ import {
   translateAllergen,
   translateDiet,
   translateOrderStatus,
-  type AiResponseLanguage,
 } from '../i18n';
+import type { PrimaryLanguage } from '../i18n/translations';
 import type { OrderStatus } from '../types';
 import { formatInr, getSpiceMeta } from '../utils/format';
 
@@ -111,8 +111,7 @@ export function AssistantPage() {
     developerView,
     setDeveloperView,
     uiLanguage,
-    aiLanguage,
-    setAiLanguage,
+    setUiLanguage,
     pendingVoiceDraft,
     clearPendingVoiceDraft,
     t,
@@ -142,8 +141,7 @@ export function AssistantPage() {
   const [selectedQtyByDish, setSelectedQtyByDish] = useState<Record<string, number>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const activePromptLang = aiLanguage !== 'auto' ? aiLanguage : uiLanguage;
-  const langCfg = LANGUAGES[activePromptLang];
+  const langCfg = LANGUAGES[uiLanguage];
   const latestActiveOrder = orders.find((o) => ACTIVE_ORDER_STATUSES.has(o.status)) ?? null;
   const latestOrderForStepper = latestActiveOrder ?? orders[0] ?? null;
 
@@ -207,8 +205,12 @@ export function AssistantPage() {
       setMobilePanelOpen(false);
       appendAssistantMessage({
         content: res.preview.requiresHighValueReconfirmation
-          ? `Order preview ready! Total is **₹${res.preview.total}** (above ₹2,000), so explicit double confirmation is required. Choose a payment method below to confirm.`
-          : `Order preview ready via MCP! Total is **₹${res.preview.total}** arriving in ~**${res.preview.estimatedEtaMinutes} min** to **${res.preview.deliveryAddress}**. Choose your payment method below or say **"Yes"** to place.`,
+          ? t('assistant.previewReadyHighValue', { total: res.preview.total })
+          : t('assistant.previewReady', {
+              total: res.preview.total,
+              eta: res.preview.estimatedEtaMinutes,
+              address: res.preview.deliveryAddress,
+            }),
         preview: res.preview,
       });
     } catch (err) {
@@ -238,7 +240,7 @@ export function AssistantPage() {
                 className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[#6FA42A] px-3 py-1 text-[11px] font-extrabold text-white shadow-xs transition hover:bg-[#5A891E]"
               >
                 <Navigation className="h-3 w-3" />
-                <span>Live Map: {latestActiveOrder.id}</span>
+                <span>{t('assistant.liveMapOrder', { id: latestActiveOrder.id })}</span>
               </button>
             )}
           </div>
@@ -250,7 +252,7 @@ export function AssistantPage() {
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DDE2E8] bg-white px-3 py-1.5 text-xs font-extrabold text-[#161616] shadow-2xs transition hover:border-[#6FA42A] hover:text-[#6FA42A] md:hidden"
           >
             <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
-            <span>Cart &amp; Guardrails</span>
+            <span>{t('assistant.cartAndGuardrails')}</span>
             {(cart?.itemCount ?? 0) > 0 && (
               <span className="rounded-full bg-[#6FA42A] px-1.5 py-0.5 text-[10px] text-white">
                 {cart?.itemCount}
@@ -273,32 +275,31 @@ export function AssistantPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-extrabold text-[#161616]">Twiggy Genie Agent</span>
+                  <span className="truncate text-sm font-extrabold text-[#161616]">{t('assistant.agentName')}</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10.5px] font-bold text-[#15803D]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
                     {t('common.online')}
                   </span>
                 </div>
                 <p className="truncate text-[11px] font-medium text-[#848C94]">
-                  Your AI food companion across 6 cities (English &amp; Hinglish)
+                  {t('assistant.agentSubtitle')}
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {/* Independent AI Reply Language Switcher */}
+              {/* Shared App & AI Language Switcher (synced with TopBar) */}
               <label
-                title={t('settings.aiLanguageHint')}
+                title={t('topbar.uiLanguage')}
                 className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] px-2.5 py-1 text-xs font-bold text-[#161616]"
               >
                 <MessageSquare className="h-3.5 w-3.5 text-[#6FA42A]" />
                 <select
                   aria-label={t('assistant.aiReplyLang')}
-                  value={aiLanguage}
-                  onChange={(e) => setAiLanguage(e.target.value as AiResponseLanguage)}
+                  value={uiLanguage}
+                  onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
                   className="bg-transparent text-xs font-extrabold text-[#161616] outline-none"
                 >
-                  <option value="auto">{t('assistant.aiAuto')}</option>
                   {LANGUAGE_LIST.map((l) => (
                     <option key={l.code} value={l.code}>
                       {l.label}
@@ -339,9 +340,9 @@ export function AssistantPage() {
                 size="sm"
                 onClick={() => setGroupOpen(true)}
                 leftIcon={<Users className="h-3.5 w-3.5" />}
-                title="Start or join a live Group Order link"
+                title={t('topbar.groupOrder')}
               >
-                <span className="hidden sm:inline">Group Order</span>
+                <span className="hidden sm:inline">{t('topbar.groupOrder')}</span>
               </Button>
 
               <Button
@@ -395,7 +396,7 @@ export function AssistantPage() {
                           }`}
                         />
                         <span>
-                          {suggestions.headline} · Try:{' '}
+                          {suggestions.headline} · {t('assistant.weatherTry')}{' '}
                           <strong className="text-[#6FA42A]">{suggestions.promptSuggestion}</strong>
                         </span>
                       </button>
@@ -632,14 +633,14 @@ export function AssistantPage() {
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[#B6E2CA] bg-[#E4F5EC] px-3 py-2 text-xs font-bold text-[#17663E]">
                     <span className="inline-flex items-center gap-2">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-[#1E7E4E]" />
-                      Hands-Free Talk Mode Active — Genie is ready to talk about your order in any language
+                      {t('voice.handsFreeActive')}
                     </span>
                     <button
                       type="button"
                       onClick={voice.stopAll}
                       className="min-h-[30px] rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#9C2921]"
                     >
-                      End Talk
+                      {t('voice.endTalk')}
                     </button>
                   </div>
                 )}
@@ -662,7 +663,7 @@ export function AssistantPage() {
                 {!voice.listening && voice.transcribing && (
                   <div className="flex items-center gap-2 rounded-xl border border-[#F5CD7D] bg-[#FFF4DF] px-3 py-2 text-xs font-bold text-[#5A891E]">
                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#6FA42A] border-t-transparent" />
-                    <span>Understanding your voice with AI Whisper ({voice.speechLang})...</span>
+                    <span>{t('voice.transcribing', { lang: voice.speechLang })}</span>
                   </div>
                 )}
                 {!voice.listening && voice.speaking && (
@@ -707,14 +708,14 @@ export function AssistantPage() {
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Twiggy Genie... (e.g. make it two, kuch spicy veg under ₹300)"
+                placeholder={langCfg.placeholder}
                 disabled={sending}
                 className="min-h-[40px] min-w-0 flex-1 bg-transparent py-2 text-sm text-[#161616] outline-none placeholder:text-[#848C94]"
               />
               <button
                 type="button"
                 onClick={() => void voice.toggleVoiceChat()}
-                title={voice.voiceChatActive ? 'Stop Hands-Free Talk Mode' : 'Hands-free Talk to Genie in any language'}
+                title={voice.voiceChatActive ? t('voice.handsFreeStopTitle') : t('voice.handsFreeStartTitle')}
                 className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold transition sm:h-11 sm:gap-1.5 sm:px-3 ${
                   voice.voiceChatActive
                     ? 'bg-[#DC2626] text-white shadow-xs hover:bg-[#B91C1C]'
@@ -722,12 +723,12 @@ export function AssistantPage() {
                 }`}
               >
                 {voice.voiceChatActive ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                <span>{voice.voiceChatActive ? 'Stop' : 'Talk'}</span>
+                <span>{voice.voiceChatActive ? t('voice.stopTalk') : t('voice.talk')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => void voice.toggleListening()}
-                title={voice.listening || voice.speaking ? t('common.stop') : `Speak once (${voice.speechLang})`}
+                title={voice.listening || voice.speaking ? t('common.stop') : t('voice.speakOnceTitle', { lang: voice.speechLang })}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
                   voice.listening || voice.speaking
                     ? 'animate-pulse bg-[#DC2626] text-white'
@@ -756,7 +757,7 @@ export function AssistantPage() {
                 />
                 <span>{t('voice.editBeforeSend')}</span>
               </label>
-              <span className="font-mono text-[10px]">STT/TTS: {voice.speechLang}</span>
+              <span className="font-mono text-[10px]">{t('voice.sttTtsLabel', { lang: voice.speechLang })}</span>
             </div>
           </div>
         </div>
@@ -778,7 +779,7 @@ export function AssistantPage() {
       >
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-base font-extrabold tracking-tight text-[#161616] sm:text-lg">
-            Live Cart &amp; Guardrails
+            {t('panel.liveCartGuardrails')}
           </h2>
           <div className="flex items-center gap-2">
             <button
@@ -834,9 +835,9 @@ export function AssistantPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[11.5px] font-extrabold uppercase tracking-wide text-[#15803D]">
-                    DIET: {translateDiet(uiLanguage, user.diet)}
+                    {t('panel.dietLabel', { diet: translateDiet(uiLanguage, user.diet) })}
                   </div>
-                  <div className="text-[10.5px] font-semibold text-[#166534]">Strict enforce in MCP code</div>
+                  <div className="text-[10.5px] font-semibold text-[#166534]">{t('panel.strictEnforce')}</div>
                 </div>
               </div>
 
@@ -857,10 +858,14 @@ export function AssistantPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[11.5px] font-extrabold text-[#161616]">
-                    ALLERGENS:{' '}
-                    {user.allergens.length > 0
-                      ? `No ${user.allergens.map((a) => translateAllergen(uiLanguage, a)).join(', ')}`
-                      : 'None set'}
+                    {t('panel.allergensLabel', {
+                      list:
+                        user.allergens.length > 0
+                          ? t('nav.noAllergenPrefix', {
+                              list: user.allergens.map((a) => translateAllergen(uiLanguage, a)).join(', '),
+                            })
+                          : t('panel.noneSet'),
+                    })}
                   </div>
                   <div
                     className={`text-[10.5px] font-semibold ${
@@ -868,8 +873,8 @@ export function AssistantPage() {
                     }`}
                   >
                     {blockedConflictsCount > 0
-                      ? `${blockedConflictsCount} unsafe item(s) blocked safely`
-                      : '0 conflicts'}
+                      ? t('panel.conflictsBlocked', { count: blockedConflictsCount })
+                      : t('panel.zeroConflicts')}
                   </div>
                 </div>
                 <button
@@ -879,9 +884,9 @@ export function AssistantPage() {
                     setAllergiesOpen(true);
                   }}
                   className="shrink-0 rounded-lg border border-[#D97706]/30 bg-white px-2 py-1 text-[10.5px] font-extrabold text-[#5A891E] transition hover:border-[#6FA42A] hover:bg-[#FFF4DF]"
-                  title="Add or edit custom allergies enforced by Twiggy Genie & MCP"
+                  title={t('assistant.manageAllergiesSub')}
                 >
-                  + Add
+                  {t('panel.addAllergy')}
                 </button>
               </div>
 
@@ -904,7 +909,7 @@ export function AssistantPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[11.5px] font-extrabold text-[#161616]">
-                    BUDGET: {formatInr(user.budget)} limit
+                    {t('panel.budgetLimit', { budget: formatInr(user.budget) })}
                   </div>
                   <div
                     className={`text-[10.5px] font-semibold ${
@@ -916,10 +921,10 @@ export function AssistantPage() {
                     }`}
                   >
                     {cart?.requiresHighValueReconfirmation
-                      ? `Current: ${formatInr(cart.total)} — >₹2,000 re-confirm`
+                      ? t('panel.currentHighValue', { total: formatInr(cart.total) })
                       : cart?.exceedsUserBudget
-                        ? `Current: ${formatInr(cart.total)} — Over budget`
-                        : `Current: ${formatInr(cart?.total ?? 0)} — OK`}
+                        ? t('panel.currentOverBudget', { total: formatInr(cart.total) })
+                        : t('panel.currentOk', { total: formatInr(cart?.total ?? 0) })}
                   </div>
                 </div>
               </div>
@@ -998,11 +1003,11 @@ export function AssistantPage() {
             {cart && cart.items.length > 0 && (
               <div className="space-y-1 text-xs">
                 <div className="flex justify-between text-[#5C636A]">
-                  <span>Packaging &amp; Delivery + GST</span>
+                  <span>{t('panel.packagingDeliveryGst')}</span>
                   <span className="font-mono font-bold text-[#161616]">{formatInr(cart.deliveryFee + cart.gst)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-[#161616]">
-                  <span>Total</span>
+                  <span>{t('panel.total')}</span>
                   <span className="font-mono">{formatInr(cart.total)}</span>
                 </div>
               </div>
@@ -1013,9 +1018,11 @@ export function AssistantPage() {
               <div className="rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] p-2.5">
                 <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#161616]">
                   <span className="truncate">
-                    ETA:{' '}
+                    {t('panel.etaLabel')}{' '}
                     <strong className="text-[#6FA42A]">
-                      {latestActiveOrder ? `${latestActiveOrder.remainingMinutes} mins` : `${cart?.estimatedEtaMinutes ?? 0} mins`}
+                      {latestActiveOrder
+                        ? `${latestActiveOrder.remainingMinutes} ${t('common.mins')}`
+                        : `${cart?.estimatedEtaMinutes ?? 0} ${t('common.mins')}`}
                     </strong>{' '}
                     · {user?.city}
                   </span>
@@ -1026,7 +1033,7 @@ export function AssistantPage() {
                       className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-extrabold text-[#6FA42A] hover:underline"
                     >
                       <Navigation className="h-3 w-3" />
-                      Live Map
+                      {t('panel.liveMap')}
                     </button>
                   )}
                 </div>
@@ -1064,11 +1071,11 @@ export function AssistantPage() {
                           />
                         </div>
                         <span
-                          className={`mt-1 text-[8.5px] font-extrabold leading-tight ${
+                          className={`mt-1 line-clamp-2 text-[8.5px] font-extrabold leading-tight ${
                             current ? 'text-[#6FA42A]' : completed ? 'text-[#15803D]' : 'text-[#848C94]'
                           }`}
                         >
-                          {st.label}
+                          {translateOrderStatus(uiLanguage, st.key)}
                         </span>
                       </div>
                     );
@@ -1086,7 +1093,7 @@ export function AssistantPage() {
                 className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#6FA42A] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition hover:bg-[#5A891E] disabled:opacity-60"
               >
                 <Lock className="h-3.5 w-3.5" />
-                <span>{previewingCart ? 'Generating MCP Preview...' : 'Confirm Order (via MCP)'}</span>
+                <span>{previewingCart ? t('panel.generatingPreview') : t('panel.confirmOrderMcp')}</span>
               </button>
             ) : latestOrderForStepper ? (
               <button
@@ -1096,7 +1103,10 @@ export function AssistantPage() {
               >
                 <Navigation className="h-3.5 w-3.5" />
                 <span>
-                  {translateOrderStatus(uiLanguage, latestOrderForStepper.status)} · Live Map {latestOrderForStepper.id}
+                  {t('panel.statusLiveMap', {
+                    status: translateOrderStatus(uiLanguage, latestOrderForStepper.status),
+                    id: latestOrderForStepper.id,
+                  })}
                 </span>
               </button>
             ) : (
@@ -1105,7 +1115,7 @@ export function AssistantPage() {
                 className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-4 py-2.5 text-xs font-extrabold text-[#161616] transition hover:border-[#6FA42A] hover:text-[#6FA42A]"
               >
                 <ShoppingBag className="h-3.5 w-3.5 text-[#6FA42A]" />
-                <span>Browse Restaurants in {user?.city ?? 'your city'}</span>
+                <span>{t('panel.browseRestaurantsCity', { city: user?.city ?? '' })}</span>
               </Link>
             )}
           </div>
@@ -1184,8 +1194,8 @@ export function AssistantPage() {
       <Modal
         open={allergiesOpen}
         onClose={() => setAllergiesOpen(false)}
-        title="Manage Your Allergies"
-        subtitle="Add any preset or custom allergy — Twiggy Genie & all 8 MCP tools enforce them immediately."
+        title={t('assistant.manageAllergiesTitle')}
+        subtitle={t('assistant.manageAllergiesSub')}
       >
         <div className="space-y-4 text-xs">
           <AllergenSelector
@@ -1221,7 +1231,7 @@ export function AssistantPage() {
                 }
               }}
             >
-              Save Allergies
+              {t('assistant.saveAllergies')}
             </Button>
           </div>
         </div>

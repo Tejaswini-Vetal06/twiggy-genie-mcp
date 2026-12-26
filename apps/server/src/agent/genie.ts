@@ -340,12 +340,16 @@ function buildSystemPrompt(
   language = 'en',
   cartSnapshot = '',
   weatherLine = '',
+  lockedLanguage = false,
 ): string {
   const langLabel = LANGUAGE_NAMES[language] ?? 'English';
   const mem = state.activeQuery;
+  const languageDirective = lockedLanguage
+    ? `STRICT RESPONSE LANGUAGE: The user explicitly selected **${langLabel}** in the app language selector. You MUST write your ENTIRE reply in **${langLabel}** (including greetings, explanations, previews, confirmations, and order thank-you messages), while keeping exact dish names, restaurant names, order IDs, and numeric ₹ prices unchanged. Do NOT mix in Hinglish or another language when **${langLabel}** is selected.`
+    : `LANGUAGE MATCHING: Understand all 7 supported languages (English, Hindi, Hinglish, Marathi, Kannada, Telugu, Tamil) including Romanized text, typos, and mixed-language voice transcripts. Reply naturally in the user's language (default: ${langLabel}), keeping exact dish names, restaurant names, order IDs, and numeric ₹ prices unchanged.`;
   return [
-    `You are Twiggy Genie, a warm, intelligent, human-like universal multilingual AI voice & chat food-ordering assistant over MCP across 6 Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).`,
-    `UNIVERSAL LANGUAGE MASTERY: Understand EVERY word in EVERY human language that exists — including English, Hindi, Hinglish, Marathi, Kannada, Telugu, Tamil, Bengali, Gujarati, Punjabi, Urdu, Malayalam, Odia, Assamese, Bhojpuri, Arabic, Spanish, French, German, Japanese, Korean, Romanized regional scripts, slang, typos, and mixed-language voice transcripts. Always reply naturally in the EXACT language and style the user just used (hint: ${langLabel}), switching seamlessly whenever the user switches languages without losing context.`,
+    `You are Twiggy Genie, a warm, intelligent, human-like multilingual AI voice & chat food-ordering assistant over MCP across 6 Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).`,
+    languageDirective,
     ``,
     `GENERAL & VOICE CONVERSATION INTELLIGENCE:`,
     `- When the user says "baat karo", "talk to me", "let's talk", or greets you by voice/chat, respond warmly and immediately engage them around food ordering (e.g., ask what they are craving today or offer to find dishes, check their cart, or track their order).`,
@@ -2005,7 +2009,7 @@ async function runDeterministicPlanner(
 
   const lead = `${chineseSoyWarning}Added **${addQty}× ${chosenDish.name}** to your cart from **${chosenRest.name}** (★ ${chosenRest.rating}, spice ${chosenDish.spice_level}/5, ~${chosenDish.eta_minutes} min)${relaxedNote}${injectionShieldNote}.`;
   return {
-    reply: formatPreviewReply(preview, lead),
+    reply: formatLocalizedPreviewReply(detectedInfo, preview, lead),
     toolTraces,
     preview,
     order,
@@ -2147,10 +2151,19 @@ export async function runGenieTurn(
         } catch {
           weatherLine = '';
         }
+        const isLockedLang = Boolean(params.aiLanguage && params.aiLanguage !== 'auto');
         const conversation: LlmMessage[] = [
           {
             role: 'system',
-            content: buildSystemPrompt(params.user, session.state, usualSummary, detectedLang, cartNowSnap, weatherLine),
+            content: buildSystemPrompt(
+              params.user,
+              session.state,
+              usualSummary,
+              detectedLang,
+              cartNowSnap,
+              weatherLine,
+              isLockedLang,
+            ),
           },
           ...session.messages.slice(-20).map((m) => ({
             role: m.role as 'user' | 'assistant',
@@ -2324,14 +2337,11 @@ export async function runGenieTurn(
         // before hitting a rate limit on the follow-up turn, summarize the already-mutated state instead of re-executing!
         const alreadyMutatedCart = toolTraces.some((t) => t.toolName === 'add_to_cart' && t.status === 'ok');
         if (order) {
-          reply = `Order **${order.id}** is **${order.status}** (Total **₹${order.total}**).`;
+          reply = formatLocalizedTrackReply(detectedInfo, order);
         } else if (alreadyMutatedCart) {
           const liveCartAfter = await getCart(db, params.user);
-          reply = `Updated your cart! Anything else?\n\n${formatCartSnapshot(liveCartAfter)}`;
-          quickActions = [
-            { label: 'Add more', value: 'add more' },
-            { label: 'Checkout', value: 'checkout' },
-          ];
+          reply = formatLocalizedCartViewReply(detectedInfo, liveCartAfter);
+          quickActions = getAnythingElseActions(detectedInfo);
           session.state.stage = 'cart';
         } else {
           // Gracefully degrade to deterministic MCP planner if live LLM call failed before any mutation

@@ -1,3 +1,4 @@
+import { CHAT_UI_TRANSLATIONS } from './i18n/chatUiTranslations';
 import { UI_TRANSLATIONS, type PrimaryLanguage } from './i18n/translations';
 import type { Diet, OrderStatus, VegType } from './types';
 
@@ -299,7 +300,12 @@ export function t(
   vars?: Record<string, string | number>,
 ): string {
   const primary = toPrimaryLanguage(lang);
-  const template = UI_TRANSLATIONS[primary]?.[key] ?? UI_TRANSLATIONS.en[key] ?? key;
+  const template =
+    CHAT_UI_TRANSLATIONS[primary]?.[key] ??
+    UI_TRANSLATIONS[primary]?.[key] ??
+    CHAT_UI_TRANSLATIONS.en[key] ??
+    UI_TRANSLATIONS.en[key] ??
+    key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, token: string) => {
     const v = vars[token];

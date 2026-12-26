@@ -135,11 +135,11 @@ export function DesktopSidebar() {
                 key={a}
                 className="rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-2 py-0.5 text-[10px] font-extrabold text-[#925206]"
               >
-                No {translateAllergen(uiLanguage, a)}
+                {t('nav.noAllergenPrefix', { list: translateAllergen(uiLanguage, a) })}
               </span>
             ))}
             <span className="rounded-full border border-[#E6E8EC] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#161616]">
-              Budget: {formatInr(user.budget)}
+              {t('sidebar.budgetBadge', { budget: formatInr(user.budget) })}
             </span>
           </div>
         </div>

@@ -118,35 +118,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     Math.floor(Math.random() * ROTATING_HEADINGS.length),
   );
 
-  // 1. Independent UI Language
+  // ONE shared language state across TopBar, Chat dropdown, AI replies, and Voice (persisted across refresh)
   const [uiLanguage, setUiLanguageState] = useState<PrimaryLanguage>(() => {
     if (typeof window === 'undefined') return 'en';
     const saved = (localStorage.getItem('twiggy_ui_lang') ?? localStorage.getItem('twiggy_lang')) as string | null;
     return saved && (PRIMARY_LANGUAGE_CODES as string[]).includes(saved) ? (saved as PrimaryLanguage) : 'en';
   });
-
-  // 2. Independent AI Response Language ('auto' detects from message without changing UI language)
-  const [aiLanguage, setAiLanguageState] = useState<AiResponseLanguage>(() => {
-    if (typeof window === 'undefined') return 'auto';
-    const saved = localStorage.getItem('twiggy_ai_lang');
-    if (saved === 'auto') return 'auto';
-    return saved && (PRIMARY_LANGUAGE_CODES as string[]).includes(saved) ? (saved as PrimaryLanguage) : 'auto';
-  });
-
-  // 3. Independent Voice Input/Output Language
-  const [voiceLanguage, setVoiceLanguageState] = useState<VoicePreferenceLanguage>(() => {
-    if (typeof window === 'undefined') return 'auto';
-    const saved = localStorage.getItem('twiggy_voice_lang');
-    if (saved === 'auto') return 'auto';
-    return saved && (PRIMARY_LANGUAGE_CODES as string[]).includes(saved) ? (saved as PrimaryLanguage) : 'auto';
-  });
+  const uiLanguageRef = useRef<PrimaryLanguage>(uiLanguage);
+  uiLanguageRef.current = uiLanguage;
 
   const setUiLanguage = useCallback((next: PrimaryLanguage) => {
     const normalized = toPrimaryLanguage(next);
     setUiLanguageState(normalized);
-    // Keep AI reply language & voice language in sync immediately when user changes language selector
-    setAiLanguageState(normalized);
-    setVoiceLanguageState(normalized);
+    uiLanguageRef.current = normalized;
     if (typeof window !== 'undefined') {
       localStorage.setItem('twiggy_ui_lang', normalized);
       localStorage.setItem('twiggy_lang', normalized);
@@ -156,7 +140,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
     // If Sound (TTS) is currently ON, immediately speak a short confirmation in the newly selected language
     if (typeof window !== 'undefined' && localStorage.getItem('twiggy_tts_enabled') === '1') {
-      const greeting = translateKey(normalized, 'assistant.welcomeMessage');
+      const greeting = translateKey(normalized, 'assistant.welcome');
       setTimeout(() => {
         speakMessageRef.current(null, greeting, true, normalized);
       }, 60);
@@ -170,19 +154,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [setUiLanguage],
   );
 
-  const setAiLanguage = useCallback((next: AiResponseLanguage) => {
-    setAiLanguageState(next);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('twiggy_ai_lang', next);
-    }
-  }, []);
+  // Changing any language selector updates the single shared language state
+  const setAiLanguage = useCallback(
+    (next: AiResponseLanguage) => {
+      if (next === 'auto') return;
+      setUiLanguage(toPrimaryLanguage(next));
+    },
+    [setUiLanguage],
+  );
 
-  const setVoiceLanguage = useCallback((next: VoicePreferenceLanguage) => {
-    setVoiceLanguageState(next);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('twiggy_voice_lang', next);
-    }
-  }, []);
+  const setVoiceLanguage = useCallback(
+    (next: VoicePreferenceLanguage) => {
+      if (next === 'auto') return;
+      setUiLanguage(toPrimaryLanguage(next));
+    },
+    [setUiLanguage],
+  );
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -190,11 +177,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [uiLanguage]);
 
-  const effectiveVoiceLang: PrimaryLanguage = useMemo(() => {
-    if (voiceLanguage !== 'auto') return voiceLanguage;
-    if (aiLanguage !== 'auto') return aiLanguage;
-    return uiLanguage;
-  }, [voiceLanguage, aiLanguage, uiLanguage]);
+  const aiLanguage: AiResponseLanguage = uiLanguage;
+  const voiceLanguage: VoicePreferenceLanguage = uiLanguage;
+  const effectiveVoiceLang: PrimaryLanguage = uiLanguage;
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => translateKey(uiLanguage, key, vars),
@@ -257,11 +242,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                   {
                     id: `thx_${updated.id}`,
                     role: 'assistant',
-                    content: `${translateKey(uiLanguage, 'tracking.deliveredThanks')} (**${updated.id}**)`,
+                    content: `${translateKey(uiLanguageRef.current, 'tracking.deliveredThanks')} (**${updated.id}**)`,
                     createdAt: new Date().toISOString(),
                     quickActions: [
                       {
-                        label: translateKey(uiLanguage, 'tracking.orderMoreItems'),
+                        label: translateKey(uiLanguageRef.current, 'tracking.orderMoreItems'),
                         value: 'Add more items',
                       },
                     ],
@@ -278,7 +263,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     return () => sources.forEach((es) => es.close());
-  }, [user, trackedOrderIds, uiLanguage]);
+  }, [user, trackedOrderIds]);
 
   const trackOrderId = useCallback((orderId: string) => {
     setTrackedOrderIds((prev) => (prev.includes(orderId) ? prev : [...prev, orderId]));
@@ -313,7 +298,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         { id: botMsgId, role: 'assistant', content: '', createdAt: nowIso, toolTraces: [], streaming: true },
       ]);
 
-      const preferredHint = aiLanguage === 'auto' ? uiLanguage : aiLanguage;
+      const selectedLang = uiLanguageRef.current;
 
       await streamGenieChat(
         text,
@@ -369,7 +354,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               ),
             );
             setCartDirectly(payload.cart);
-            speakMessageRef.current(botMsgId, payload.reply, false);
+            speakMessageRef.current(botMsgId, payload.reply, false, uiLanguageRef.current);
             void refreshOrdersAndSuggestions();
           },
           onError: (errMsg) => {
@@ -382,8 +367,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             );
           },
         },
-        preferredHint,
-        aiLanguage,
+        selectedLang,
+        selectedLang,
       );
 
       setSending(false);

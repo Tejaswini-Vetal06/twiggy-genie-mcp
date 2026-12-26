@@ -39,7 +39,9 @@ export function OrderTrackerCard({
                   : 'animate-pulse-dot bg-[#EA580C]'
             }`}
           />
-          <span className="font-mono text-xs font-extrabold text-white">Order #{order.id}</span>
+          <span className="font-mono text-xs font-extrabold text-white">
+            {t('tracking.orderNumber', { id: order.id })}
+          </span>
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wide ${
               isCancelled
@@ -162,7 +164,7 @@ export function OrderTrackerCard({
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#8CC63F] px-3.5 py-1.5 text-[11px] font-extrabold text-[#161616] transition hover:bg-[#76AD2E] hover:text-white"
             >
               <Navigation className="h-3.5 w-3.5" />
-              Open Live Map Tracker
+              {t('tracking.openLiveMap')}
             </button>
           )}
           {!isCancelled && !isDelivered && onAdvance && (
@@ -188,7 +190,7 @@ export function OrderTrackerCard({
             ) : (
               <span className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] px-3 py-1.5 text-[11px] font-semibold text-[#64748B]">
                 <Lock className="h-3 w-3" />
-                Cancel locked
+                {t('tracking.cancelLocked')}
               </span>
             )
           )}

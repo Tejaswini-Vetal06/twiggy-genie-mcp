@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import { LANGUAGES, type AppLanguage } from '../i18n';
+import { LANGUAGES, t as translateKey, type AppLanguage } from '../i18n';
 
 interface SpeechRecEvent {
   resultIndex?: number;
@@ -401,7 +401,7 @@ export function useVoice(
 
       recorder.start(250);
       setListening(true);
-      setInterimText('Speak now — auto-sends after a short pause or tap Stop');
+      setInterimText(translateKey(langCode, 'voice.speakNowHint'));
       setError(null);
 
       // Smart silence auto-stop: once speech starts, auto-stop after ~1.8s of quiet
