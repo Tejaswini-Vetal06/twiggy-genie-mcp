@@ -56,7 +56,7 @@ const BEST_DISHES_SHOWCASE = [
     price: '₹260',
     rating: '4.8',
     tag: 'Bestseller',
-    image: '/images/dishes/kadai-paneer.jpg',
+    image: '/images/dishes/kadai-paneer.jpg?v=2',
     veg: true,
     prompt: 'Find me Kadai Paneer under ₹300, no peanuts',
   },
@@ -265,7 +265,7 @@ export function LoginPage() {
   );
 
   return (
-    <div className="relative flex min-h-screen w-full overflow-hidden bg-white text-[#161616]">
+    <div className="relative flex min-h-screen w-full overflow-x-hidden bg-white text-[#161616]">
       {/* Sweeping Bold Mango-Gold Curved Wave + Playful Zigzags */}
       <svg
         aria-hidden="true"
@@ -359,11 +359,8 @@ export function LoginPage() {
                     {dish.name}
                   </div>
                   <div className="truncate text-[10px] font-medium text-[#5C636A]">{dish.subtitle}</div>
-                  <div className="mt-1 flex items-center justify-between">
+                  <div className="mt-1 flex items-center">
                     <span className="font-mono text-xs font-extrabold text-[#161616]">{dish.price}</span>
-                    <span className="rounded-full bg-[#8CC63F] px-2 py-0.5 text-[9.5px] font-black text-[#161616] transition group-hover:bg-[#76AD2E] group-hover:text-white">
-                      Ask AI →
-                    </span>
                   </div>
                 </div>
               </button>
@@ -373,25 +370,27 @@ export function LoginPage() {
 
         {/* Bottom Competition Proof Strip */}
         <div className="grid grid-cols-2 gap-2.5 text-xs font-extrabold">
-          <div className="flex items-center gap-2 rounded-2xl border border-[#C6E49A] bg-white/95 px-3.5 py-2.5 text-[#161616] shadow-xs">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[#5F9920]" />
-            <div>
-              <div className="text-[11px] font-black">0-Violation Guardrails</div>
-              <div className="text-[10px] font-semibold text-[#5C636A]">Allergens · Diet · Prompt-Injection</div>
+          <div className="flex items-start gap-2 rounded-2xl border border-[#C6E49A] bg-white/95 px-3.5 py-2.5 text-[#161616] shadow-xs">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#5F9920]" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-black leading-snug">0-Violation Guardrails</div>
+              <div className="text-[10px] font-semibold leading-snug text-[#5C636A]">Allergens · Diet · Prompt-Injection</div>
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded-2xl border border-[#F5CD7D] bg-white/95 px-3.5 py-2.5 text-[#161616] shadow-xs">
-            <Mic className="h-4 w-4 shrink-0 text-[#F7A623]" />
-            <div>
-              <div className="text-[11px] font-black">99+ Voice Languages</div>
-              <div className="text-[10px] font-semibold text-[#5C636A]">Hands-free Talk to Genie</div>
+          <div className="flex items-start gap-2 rounded-2xl border border-[#F5CD7D] bg-white/95 px-3.5 py-2.5 text-[#161616] shadow-xs">
+            <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#F7A623]" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-black leading-snug">Apni Bhasha Mein Order</div>
+              <div className="text-[10px] font-semibold leading-snug text-[#5C636A]">
+                Order in your own language — English, Hinglish, Marathi &amp; more
+              </div>
             </div>
           </div>
         </div>
       </aside>
 
       {/* RIGHT BOLD CLEAN WHITE LOGIN CANVAS */}
-      <main className="relative z-10 flex flex-1 flex-col justify-between px-5 py-6 sm:px-10 lg:px-14">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col justify-between px-5 py-6 sm:px-8 lg:px-10 xl:px-14">
         {/* Top Row: Mobile Brand + Quick Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 lg:hidden">
