@@ -106,7 +106,7 @@ function isTransientPgError(err: unknown): boolean {
     code === 'ETIMEDOUT' ||
     code === 'EPIPE' ||
     code === '57P01' ||
-    /Connection terminated unexpectedly|getaddrinfo ENOTFOUND|timeout expired/i.test(msg)
+    /Connection terminated|connection timeout|getaddrinfo ENOTFOUND|timeout expired/i.test(msg)
   );
 }
 
@@ -246,7 +246,7 @@ export async function getDb(options?: DbConnectOptions): Promise<TwiggyDb> {
     ssl: resolveSslConfig(migrationUrl),
     max: 1,
     idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 15_000,
+    connectionTimeoutMillis: 30_000,
   });
   migrationPool.on('error', (err) => {
     console.warn('[twiggy-pg] Migration pool client error (auto-recovering):', err.message);
@@ -266,7 +266,7 @@ export async function getDb(options?: DbConnectOptions): Promise<TwiggyDb> {
     ssl: resolveSslConfig(runtimeUrl),
     max: isDefault ? 10 : 5,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 15_000,
+    connectionTimeoutMillis: 30_000,
   });
   // Prevent unhandled 'error' crashes when Neon serverless scale-to-zero closes idle sockets (ECONNRESET)
   pool.on('error', (err) => {

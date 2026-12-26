@@ -78,16 +78,16 @@ export function TopBar() {
     .join('');
 
   return (
-    <header className="pt-safe sticky top-0 z-30 flex items-center gap-2 border-b border-[#E6E8EC] bg-white/95 px-3 py-2.5 backdrop-blur-md sm:px-5">
+    <header className="pt-safe sticky top-0 z-30 flex min-w-0 items-center gap-1.5 border-b border-[#E6E8EC] bg-white/95 px-2.5 py-2.5 backdrop-blur-md sm:gap-2 sm:px-5">
       {/* Mobile Logo */}
       <Link to="/assistant" className="flex shrink-0 items-center gap-2 lg:hidden">
-        <GenieLogo size={34} className="rounded-xl shadow-xs" />
+        <GenieLogo size={32} className="rounded-xl shadow-xs sm:h-[34px] sm:w-[34px]" />
       </Link>
 
       {/* 6-City Quick Switcher */}
       <label
         title={user?.address}
-        className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-3 py-1.5 text-xs font-bold text-[#161616] transition hover:border-[#F7A623]"
+        className="flex min-h-[36px] min-w-0 shrink items-center gap-1 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-2 py-1 text-xs font-bold text-[#161616] transition hover:border-[#F7A623] sm:min-h-[38px] sm:gap-1.5 sm:px-3 sm:py-1.5"
       >
         <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F7A623]" />
         <select
@@ -95,7 +95,7 @@ export function TopBar() {
           disabled={switchingCity}
           value={user?.city ?? 'Hyderabad'}
           onChange={(e) => void handleCityChange(e.target.value)}
-          className="max-w-[138px] cursor-pointer bg-transparent text-xs font-extrabold text-[#161616] outline-none sm:max-w-[190px]"
+          className="w-full min-w-0 max-w-[88px] cursor-pointer truncate bg-transparent text-xs font-extrabold text-[#161616] outline-none sm:max-w-[165px]"
         >
           {cities.map((c) => (
             <option key={c} value={c}>
@@ -131,7 +131,7 @@ export function TopBar() {
       <div className="min-w-0 flex-1" />
 
       {/* Quick Actions */}
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:gap-2">
         {/* Group Order Button */}
         <button
           type="button"
@@ -140,10 +140,10 @@ export function TopBar() {
             setGroupOpen(true);
           }}
           title="Start or join a live Group Order with friends"
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-3 py-1.5 text-[11.5px] font-extrabold text-[#925206] transition hover:border-[#F7A623] hover:bg-[#FDE1A9]"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#925206] transition hover:border-[#F7A623] hover:bg-[#FDE1A9] sm:min-h-[38px] sm:px-3"
         >
           <Users className="h-3.5 w-3.5 shrink-0 text-[#D9820B]" />
-          <span className="hidden sm:inline">{t('topbar.groupOrder')}</span>
+          <span className="hidden lg:inline">{t('topbar.groupOrder')}</span>
         </button>
 
         {/* Refer & Earn Button */}
@@ -151,34 +151,34 @@ export function TopBar() {
           type="button"
           onClick={() => setReferOpen(true)}
           title={t('topbar.referEarn')}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-3 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:border-[#8CC63F] hover:bg-[#E1F3C6]"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:border-[#8CC63F] hover:bg-[#E1F3C6] sm:min-h-[38px] sm:px-3"
         >
           <Gift className="h-3.5 w-3.5 shrink-0 text-[#5F9920]" />
-          <span className="hidden md:inline">{t('topbar.referEarn')}</span>
+          <span className="hidden xl:inline">{t('topbar.referEarn')}</span>
         </button>
 
         {/* MCP Server Connected Badge */}
         <Link
           to="/profile"
           title="Remote Streamable HTTP MCP Server connected at /mcp — click to manage MCP tokens"
-          className="hidden min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-3 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:bg-[#E1F3C6] md:inline-flex"
+          className="hidden min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:bg-[#E1F3C6] md:inline-flex lg:px-3"
         >
           <Wifi className="h-3.5 w-3.5 shrink-0 text-[#76AD2E]" />
-          <span className="hidden lg:inline">{t('topbar.mcpConnected')}</span>
-          <span className="lg:hidden">{t('topbar.mcpLive')}</span>
+          <span className="hidden xl:inline">{t('topbar.mcpConnected')}</span>
+          <span className="xl:hidden">{t('topbar.mcpLive')}</span>
         </Link>
 
         {/* Global UI + AI Language Switcher */}
         <label
           title={t('topbar.uiLanguage')}
-          className="inline-flex h-[38px] items-center gap-1 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-2.5 text-xs font-extrabold text-[#161616] transition hover:border-[#8CC63F]"
+          className="inline-flex h-[36px] items-center gap-1 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-2 text-xs font-extrabold text-[#161616] transition hover:border-[#8CC63F] sm:h-[38px] sm:px-2.5"
         >
           <Globe className="h-3.5 w-3.5 shrink-0 text-[#76AD2E]" />
           <select
             aria-label={t('topbar.uiLanguage')}
             value={uiLanguage}
             onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
-            className="bg-transparent text-xs font-extrabold text-[#161616] outline-none"
+            className="max-w-[72px] bg-transparent text-xs font-extrabold text-[#161616] outline-none sm:max-w-none"
           >
             {LANGUAGE_LIST.map((l) => (
               <option key={l.code} value={l.code}>
@@ -192,7 +192,7 @@ export function TopBar() {
         <Link
           to="/assistant"
           aria-label={t('nav.cart')}
-          className="relative flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E6E8EC] bg-white text-[#161616] transition hover:border-[#8CC63F] hover:text-[#5F9920]"
+          className="relative hidden h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E6E8EC] bg-white text-[#161616] transition hover:border-[#8CC63F] hover:text-[#5F9920] sm:flex"
         >
           <ShoppingCart className="h-4 w-4" />
           {cart && cart.itemCount > 0 && (

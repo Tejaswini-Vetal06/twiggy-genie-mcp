@@ -29,7 +29,7 @@ const cartItemOutputSchema = z.object({
   lineTotal: z.number(),
   prepMinutes: z.number(),
   etaMinutes: z.number(),
-  notes: z.string().nullable().optional(),
+  notes: z.string().optional(),
   safeForUser: z.boolean(),
   blockedReasons: z.array(z.string()),
 });
@@ -84,14 +84,30 @@ const orderOutputSchema = z.object({
   ),
   canCancel: z.boolean(),
   highValueConfirmed: z.boolean(),
-  cancelReason: z.string().nullable().optional(),
-  groupCode: z.string().nullable().optional(),
-  paymentMethod: z.enum(['COD', 'UPI', 'CARD', 'PLUXEE']).nullable().optional(),
-  paymentStatus: z.enum(['COD_PENDING', 'UNVERIFIED_DEMO', 'DEMO_PAID']).nullable().optional(),
-  paymentProofName: z.string().nullable().optional(),
+  cancelReason: z.string().optional(),
+  groupCode: z.string().optional(),
+  paymentMethod: z.enum(['COD', 'UPI', 'CARD', 'PLUXEE']).optional(),
+  paymentStatus: z.enum(['COD_PENDING', 'UNVERIFIED_DEMO', 'DEMO_PAID']).optional(),
+  paymentProofName: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+function stripNullOptionals<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripNullOptionals(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== null && v !== undefined) {
+        out[k] = stripNullOptionals(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
 
 const sampleDishOutputSchema = z.object({
   id: z.string(),
@@ -105,14 +121,15 @@ const sampleDishOutputSchema = z.object({
 });
 
 function okResult(summary: string, data: Record<string, unknown>) {
+  const cleaned = stripNullOptionals({ ok: true, summary, ...data });
   return {
     content: [
       {
         type: 'text' as const,
-        text: JSON.stringify({ ok: true, summary, ...data }, null, 2),
+        text: JSON.stringify(cleaned, null, 2),
       },
     ],
-    structuredContent: { ok: true, summary, ...data },
+    structuredContent: cleaned,
   };
 }
 
@@ -212,7 +229,7 @@ export function createTwiggyMcpServer(db: TwiggyDb, user: UserProfile): McpServe
             travel_minutes: z.number(),
             eta_minutes: z.number(),
             safe_dish_count: z.number(),
-            min_safe_price: z.number().nullable(),
+            min_safe_price: z.number().optional(),
             untrusted_description: z.string(),
             injection_neutralized: z.boolean(),
             sample_safe_dishes: z.array(sampleDishOutputSchema),
