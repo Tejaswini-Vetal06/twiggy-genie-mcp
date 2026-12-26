@@ -1,7 +1,7 @@
 <div align="center">
 
-# 🏗️ Twiggy Genie — System Architecture
-### Defense-in-Depth MCP Commerce, Code-Level Guardrails, Ask-vs-Act Orchestration & 6-City Multilingual Engine
+# 🏗️ Twiggy Genie — AI Food Ordering over MCP (System Architecture)
+### Order Food from Any AI Assistant over MCP · Code-Level Guardrails · Ask-vs-Act Orchestration · 99+ Language Voice & 6-City Localization
 
 [System Topology](#system-topology) · [Zero-Backdoor MCP](#zero-backdoor) · [Why Guardrails Live in Code](#code-guardrails) · [Ask vs. Act Policy](#ask-vs-act) · [Multilingual & 6-City Parsing](#multilingual-pipeline) · [Data Model](#data-model) · [Back to README](README.md)
 

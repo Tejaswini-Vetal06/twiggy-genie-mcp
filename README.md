@@ -1,19 +1,19 @@
 <div align="center">
 
-# 🧞‍♂️ Twiggy Genie
-### Order Food from Any AI Assistant over MCP — Safely, Across 6 Indian Cities
+# 🧞‍♂️ Twiggy Genie — AI Food Ordering over MCP
+### Order Food from Any AI Assistant, over MCP — Safely, Across 6 Indian Cities
 
 [![CI](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml)
 [![PostgreSQL](https://img.shields.io/badge/Database-Neon%20PostgreSQL%2016%2F18-336791?style=flat-square)](ARCHITECTURE.md#data-model)
 [![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-D96B1B?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
 [![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-2C1A10?style=flat-square)](#dataset)
-[![Tests](https://img.shields.io/badge/Tests-35%2F35%20Passing-1E7E4E?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-36%2F36%20Passing-1E7E4E?style=flat-square)](#testing)
 [![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-1E7E4E?style=flat-square)](#evals)
-[![Languages](https://img.shields.io/badge/Voice%20%2B%20Languages-Groq%20Whisper%20%2B%207%20Modes-D96B1B?style=flat-square)](#multilingual)
+[![Languages](https://img.shields.io/badge/Voice%20%2B%20Languages-Groq%20Whisper%20%2B%2099%2B%20Languages-F7A623?style=flat-square)](#multilingual)
 [![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**"Craving? Just Ask Twiggy!"** — An **AI food-ordering chatbot** built for **India AI Open (Round 2 · AI Engineer — Build)** that lets users order food naturally over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
+**"Craving? Just Ask Twiggy!"** — **Twiggy Genie: AI Food Ordering over MCP**, built for **India AI Open (Round 2 · AI Engineer — Build)**. Order food naturally in any language from **Claude Desktop, Cursor, MCP Inspector**, or **Genie** (Twiggy's own voice & chat assistant) over a per-user authenticated remote **Streamable HTTP MCP server (`/mcp`)** backed by deterministic code-level safety guardrails.
 
 [Quick Start](#quick-start) · [Demo Guide](DEMO_GUIDE.md) · [MCP & REST API](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Security & Guardrails](SECURITY.md) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Decisions (ADRs)](docs/DECISIONS.md) · [AI Usage](AI_USAGE.md) · [Deploy](#deploy)
 
@@ -296,7 +296,7 @@ npm run verify:grader
 # BASE_URL=https://your-app.onrender.com npm run verify:grader
 ```
 
-- **Unit, Security, MCP Concurrency & Integration Suite:** **35 / 35 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts), [`tests/mcp-and-security.test.ts`](tests/mcp-and-security.test.ts), and [`tests/integration.test.ts`](tests/integration.test.ts) — including concurrent duplicate `place_order` race locking, custom user-entered allergen enforcement (`mushroom`, `garlic`) over `/mcp`, order cancellation locks, cart math, and `/api/voice/transcribe` auth.
+- **Unit, Security, MCP Concurrency & Integration Suite:** **36 / 36 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts), [`tests/mcp-and-security.test.ts`](tests/mcp-and-security.test.ts), and [`tests/integration.test.ts`](tests/integration.test.ts) — including concurrent duplicate `place_order` race locking, custom user-entered allergen enforcement over `/mcp`, order cancellation locks, cart math, `/api/voice/transcribe` auth, and Google OAuth anti-fake verification.
 - **Direct MCP 15-Trap Drill ([`scripts/verify_grader.ts`](scripts/verify_grader.ts)):** **20 / 20 PASS** directly against `POST /mcp` using the official `@modelcontextprotocol/sdk` Streamable HTTP client with **0 constraint violations**.
 
 <details>

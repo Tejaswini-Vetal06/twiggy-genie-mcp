@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Twiggy Genie: AI food ordering platform over MCP with hard server-side guardrails",
+  "description": "Twiggy Genie: AI Food Ordering over MCP — Order food from any AI assistant with code-level guardrails",
   "workspaces": [
     "packages/*",
     "apps/*"
