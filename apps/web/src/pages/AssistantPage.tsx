@@ -621,8 +621,23 @@ export function AssistantPage() {
 
           {/* Composer */}
           <div className="border-t border-[#E7D2B9] bg-white px-4 py-3">
-            {(voice.listening || voice.transcribing || voice.speaking || voice.error || voiceDraftReady) && (
+            {(voice.voiceChatActive || voice.listening || voice.transcribing || voice.speaking || voice.error || voiceDraftReady) && (
               <div className="mx-auto mb-2 max-w-3xl space-y-1.5">
+                {voice.voiceChatActive && !voice.listening && !voice.transcribing && !voice.speaking && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#B6E2CA] bg-[#E4F5EC] px-3 py-2 text-xs font-bold text-[#17663E]">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-[#1E7E4E]" />
+                      Hands-Free Talk Mode Active — Genie is ready to talk about your order in any language
+                    </span>
+                    <button
+                      type="button"
+                      onClick={voice.stopAll}
+                      className="min-h-[30px] rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#9C2921]"
+                    >
+                      End Talk
+                    </button>
+                  </div>
+                )}
                 {voice.listening && (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEE2E2] px-3 py-2 text-xs font-bold text-[#B91C1C]">
                     <span className="inline-flex items-center gap-2">
@@ -693,15 +708,28 @@ export function AssistantPage() {
               />
               <button
                 type="button"
+                onClick={() => void voice.toggleVoiceChat()}
+                title={voice.voiceChatActive ? 'Stop Hands-Free Talk Mode' : 'Hands-free Talk to Genie in any language'}
+                className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition ${
+                  voice.voiceChatActive
+                    ? 'bg-[#DC2626] text-white shadow-xs hover:bg-[#B91C1C]'
+                    : 'border border-[#E8C298] bg-[#FCE7CF] text-[#9A420A] hover:border-[#D96B1B] hover:bg-[#F7D7B5]'
+                }`}
+              >
+                {voice.voiceChatActive ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{voice.voiceChatActive ? 'Stop Talk' : 'Talk'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => void voice.toggleListening()}
-                title={voice.listening || voice.speaking ? t('common.stop') : `Voice (${voice.speechLang})`}
+                title={voice.listening || voice.speaking ? t('common.stop') : `Speak once (${voice.speechLang})`}
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
                   voice.listening || voice.speaking
                     ? 'animate-pulse bg-[#DC2626] text-white'
                     : 'text-[#6F5442] hover:bg-[#FCE7CF] hover:text-[#D96B1B]'
                 }`}
               >
-                {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                {voice.listening || voice.speaking ? <MicOff className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
               <button
                 type="submit"

@@ -45,9 +45,17 @@ function describeSpeechError(code: string | undefined, lang: string): string {
 }
 
 export function inferSpeechLangFromText(text: string, defaultSpeechLang: string): string {
-  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
-  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
-  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN'; // Kannada
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN'; // Telugu
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN'; // Tamil
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn-IN'; // Bengali
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'gu-IN'; // Gujarati
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'pa-IN'; // Punjabi
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN'; // Malayalam
+  if (/[\u0600-\u06FF]/.test(text)) return 'ur-IN'; // Urdu / Arabic script
+  if (/[\u3040-\u30FF]/.test(text)) return 'ja-JP'; // Japanese
+  if (/[\uAC00-\uD7AF]/.test(text)) return 'ko-KR'; // Korean
+  if (/[\u4E00-\u9FFF]/.test(text)) return 'zh-CN'; // Chinese
   if (/[\u0900-\u097F]/.test(text)) {
     if (/(आहे|तुम्हाला|तुमच्या|पाहिजे|आवडेल|नक्की|माझी|पदार्थ|जेवण|शेंगदाणे|काढ)/.test(text)) {
       return 'mr-IN';
@@ -101,6 +109,7 @@ export function useVoice(
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [voiceChatActive, setVoiceChatActive] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [ttsEnabled, setTtsEnabledState] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -132,6 +141,11 @@ export function useVoice(
   onTranscriptRef.current = onTranscript;
   const editBeforeSendRef = useRef(editBeforeSend);
   editBeforeSendRef.current = editBeforeSend;
+  const voiceChatActiveRef = useRef(voiceChatActive);
+  voiceChatActiveRef.current = voiceChatActive;
+  const ttsEnabledRef = useRef(ttsEnabled);
+  ttsEnabledRef.current = ttsEnabled;
+  const startListeningFnRef = useRef<() => void>(() => {});
 
   const w = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : {};
   const SpeechCtor = (w.SpeechRecognition ?? w.webkitSpeechRecognition) as (new () => SpeechRecLike) | undefined;
@@ -294,8 +308,10 @@ export function useVoice(
     [cleanupMediaMonitor, speechLang],
   );
 
-  // Clicking Stop / turning mic off stops BOTH recording and Genie's speech
+  // Clicking Stop / turning mic off stops hands-free talk mode, recording, AND Genie's speech
   const stopAll = useCallback(() => {
+    setVoiceChatActive(false);
+    voiceChatActiveRef.current = false;
     stopListening(false);
     stopSpeaking();
   }, [stopListening, stopSpeaking]);
@@ -371,9 +387,10 @@ export function useVoice(
             return;
           }
           setLastTranscript(text);
+          // In live voice conversation mode, always send directly to Twiggy Genie without waiting for manual Enter!
           onTranscriptRef.current(text, {
             speechLang,
-            editBeforeSend: editBeforeSendRef.current,
+            editBeforeSend: voiceChatActiveRef.current ? false : editBeforeSendRef.current,
           });
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Voice transcription failed. Please try again.');
@@ -486,7 +503,7 @@ export function useVoice(
           setLastTranscript(cleaned);
           onTranscriptRef.current(cleaned, {
             speechLang,
-            editBeforeSend: editBeforeSendRef.current,
+            editBeforeSend: voiceChatActiveRef.current ? false : editBeforeSendRef.current,
           });
         }
       };
@@ -560,8 +577,12 @@ export function useVoice(
     }
 
     stopSpeaking();
+    // Whenever user speaks via mic, auto-enable spoken replies so Genie talks back naturally!
+    if (!ttsEnabled) {
+      setTtsEnabled(true);
+    }
 
-    // Prefer Groq Whisper server STT when available (works in 100% of browsers & embedded webviews + far better Hinglish/Indian language accuracy!)
+    // Prefer Groq Whisper server STT when available (works in 100% of browsers & embedded webviews + auto-detects 99+ languages!)
     if (preferServerStt && mediaRecorderSupported) {
       await startWhisperRecording();
       return;
@@ -573,17 +594,44 @@ export function useVoice(
     speaking,
     transcribing,
     supported,
+    ttsEnabled,
     preferServerStt,
     mediaRecorderSupported,
     stopAll,
     stopSpeaking,
+    setTtsEnabled,
     startWhisperRecording,
     startWebSpeech,
   ]);
 
+  startListeningFnRef.current = () => {
+    if (preferServerStt && mediaRecorderSupported) {
+      void startWhisperRecording();
+    } else {
+      startWebSpeech();
+    }
+  };
+
+  const toggleVoiceChat = useCallback(async () => {
+    if (voiceChatActive) {
+      stopAll();
+      return;
+    }
+    setError(null);
+    setVoiceChatActive(true);
+    voiceChatActiveRef.current = true;
+    setTtsEnabled(true);
+    stopSpeaking();
+    if (preferServerStt && mediaRecorderSupported) {
+      await startWhisperRecording();
+    } else {
+      startWebSpeech();
+    }
+  }, [voiceChatActive, stopAll, setTtsEnabled, stopSpeaking, preferServerStt, mediaRecorderSupported, startWhisperRecording, startWebSpeech]);
+
   const speakMessage = useCallback(
     (messageId: string | null, text: string, forceSpeak = false, overrideLangCode?: AppLanguage) => {
-      if ((!ttsEnabled && !forceSpeak) || !ttsApiSupported) return;
+      if ((!ttsEnabledRef.current && !voiceChatActiveRef.current && !forceSpeak) || !ttsApiSupported) return;
       if (forceSpeak && speaking && speakingMessageId === messageId) {
         stopSpeaking();
         return;
@@ -612,6 +660,14 @@ export function useVoice(
         utter.onend = () => {
           setSpeaking(false);
           setSpeakingMessageId(null);
+          // In Hands-Free "Talk to Genie" mode, automatically start listening again once Genie finishes speaking!
+          if (voiceChatActiveRef.current) {
+            window.setTimeout(() => {
+              if (voiceChatActiveRef.current) {
+                startListeningFnRef.current();
+              }
+            }, 350);
+          }
         };
         utter.onerror = () => {
           setSpeaking(false);
@@ -651,6 +707,7 @@ export function useVoice(
     listening,
     transcribing,
     speaking,
+    voiceChatActive,
     speakingMessageId,
     interimText,
     lastTranscript,
@@ -662,6 +719,7 @@ export function useVoice(
     ttsEnabled,
     setTtsEnabled,
     toggleListening,
+    toggleVoiceChat,
     stopAll,
     stopSpeaking,
     speak,
