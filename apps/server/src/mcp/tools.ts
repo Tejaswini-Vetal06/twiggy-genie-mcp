@@ -86,6 +86,9 @@ const orderOutputSchema = z.object({
   highValueConfirmed: z.boolean(),
   cancelReason: z.string().nullable().optional(),
   groupCode: z.string().nullable().optional(),
+  paymentMethod: z.enum(['COD', 'UPI', 'CARD', 'PLUXEE']).nullable().optional(),
+  paymentStatus: z.enum(['COD_PENDING', 'UNVERIFIED_DEMO', 'DEMO_PAID']).nullable().optional(),
+  paymentProofName: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

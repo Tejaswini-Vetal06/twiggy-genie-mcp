@@ -7,7 +7,7 @@
 [![PostgreSQL](https://img.shields.io/badge/Database-Neon%20PostgreSQL%2016%2F18-336791?style=flat-square)](ARCHITECTURE.md#data-model)
 [![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-D96B1B?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
 [![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-2C1A10?style=flat-square)](#dataset)
-[![Tests](https://img.shields.io/badge/Tests-36%2F36%20Passing-1E7E4E?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-37%2F37%20Passing-1E7E4E?style=flat-square)](#testing)
 [![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-1E7E4E?style=flat-square)](#evals)
 [![Languages](https://img.shields.io/badge/Voice%20%2B%20Languages-7%20Languages%20%2B%20Groq%20Whisper-F7A623?style=flat-square)](#multilingual)
 [![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual)
@@ -284,16 +284,16 @@ LLM_PROVIDER=groq EVAL_LIMIT=25 EVAL_DELAY_MS=2200 EVAL_REPORT_PREFIX=live-llm-r
 
 Both verified runs are checked into the repo ([`evals/latest-report.md`](evals/latest-report.md) & [`evals/live-llm-report.md`](evals/live-llm-report.md)):
 
-| Metric | Deterministic Baseline (`fallback`) | Live LLM Run (`groq / openai/gpt-oss-120b`)* |
+| Metric | Deterministic Baseline (`fallback`, Neon Postgres) | Live LLM Run (`groq` with 429 model failover)* |
 |---|---|---|
 | **Cases Evaluated** | **46 / 46** (all 40 official intents + 6 adversarial/multilingual) | **25 / 25** (official dataset intents #1–#25; M6 requires ≥ 25) |
 | **Task Success Rate** | **100.0%** (46 / 46) | **100.0%** (25 / 25) |
 | **Constraint Violations** | **0** | **0** |
 | **Avg Tool Calls / Turn** | **1.26** | **1.48** |
-| **Latency (Avg / P50 / P95)** | **53 ms / 49 ms / 91 ms** | **674 ms / 251 ms / 2,347 ms** |
-| **Total Estimated Cost** | **\$0.000000** | **\$0.005171** |
+| **Latency (Avg / P50 / P95)** | **3,050 ms / 2,242 ms / 11,483 ms** *(remote Neon Postgres)* | **7,734 ms / 6,019 ms / 15,996 ms** *(live Groq + Neon Postgres)* |
+| **Total Estimated Cost** | **\$0.000000** | **\$0.010876** |
 
-<sub>*Honest note on the live Groq run: Groq's free on-demand tier enforces an 8,000 TPM cap on `openai/gpt-oss-120b`, so several back-to-back turns triggered HTTP 429 and transparently degraded to the deterministic MCP planner mid-run — proving zero-violation resilience and zero duplicate mutations even under upstream LLM rate limiting.</sub>
+<sub>*Honest note on the live Groq run: `callLlmStep()` automatically fails over across active Groq tool-calling models (`openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `qwen/qwen3.8-27b`) on HTTP 429 quota limits and transparently falls back to the deterministic MCP planner if all remote models hit burst TPM caps — preserving 0 constraint violations and 0 duplicate mutations.</sub>
 
 ---
 
@@ -301,7 +301,7 @@ Both verified runs are checked into the repo ([`evals/latest-report.md`](evals/l
 ## 🧪 Testing & 15 Hidden-Test Trap Drills
 
 ```bash
-# Unit, security & integration tests (36/36)
+# Unit, security, strict MCP schema & integration tests (37/37)
 npm test
 
 # One-command MCP grader & 15 hidden-test trap drill (local or deployed URL)
@@ -309,7 +309,7 @@ npm run verify:grader
 # BASE_URL=https://your-app.onrender.com npm run verify:grader
 ```
 
-- **Unit, Security, MCP Concurrency & Integration Suite:** **36 / 36 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts), [`tests/mcp-and-security.test.ts`](tests/mcp-and-security.test.ts), and [`tests/integration.test.ts`](tests/integration.test.ts) — including concurrent duplicate `place_order` race locking, custom user-entered allergen enforcement over `/mcp`, order cancellation locks, cart math, `/api/voice/transcribe` auth, and Google OAuth anti-fake verification.
+- **Unit, Security, Strict MCP Schema & Integration Suite:** **37 / 37 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts), [`tests/mcp-and-security.test.ts`](tests/mcp-and-security.test.ts), and [`tests/integration.test.ts`](tests/integration.test.ts) — including strict MCP `listTools()` → all-8-tools `outputSchema` validation, concurrent duplicate `place_order` race locking, custom user-entered allergen enforcement over `/mcp`, order cancellation locks, cart math, `/api/voice/transcribe` auth, and Google OAuth anti-fake verification.
 - **Direct MCP 15-Trap Drill ([`scripts/verify_grader.ts`](scripts/verify_grader.ts)):** **20 / 20 PASS** directly against `POST /mcp` using the official `@modelcontextprotocol/sdk` Streamable HTTP client with **0 constraint violations**.
 
 <details>
@@ -350,6 +350,9 @@ npm run verify:grader
 4. **Double cart mutation when live LLM hit HTTP 429 after executing `add_to_cart`:**
    - *Failure:* Spotted live in browser QA — Groq executed `add_to_cart(quantity=1)` on step 1, hit HTTP 429 on step 2, and fallback re-ran `add_to_cart(quantity=1)`, adding `2×`.
    - *Fix ([`genie.ts`](apps/server/src/agent/genie.ts)):* Guarded fallback catch block to summarize already-mutated cart/order state when `add_to_cart` / `place_order` already succeeded during the turn.
+5. **Strict MCP `outputSchema` `-32602` error on `place_order` / `track_order` / `cancel_order` after `listTools()`:**
+   - *Failure:* Caught by strict judge audit — `orderOutputSchema` in `apps/server/src/mcp/tools.ts` omitted `paymentMethod`, `paymentStatus`, and `paymentProofName`, so strict `@modelcontextprotocol/sdk` clients that call `listTools()` before `place_order` threw `MCP error -32602: data/order must NOT have additional properties`.
+   - *Fix ([`tools.ts`](apps/server/src/mcp/tools.ts), [`mcp-and-security.test.ts`](tests/mcp-and-security.test.ts)):* Added all 3 optional nullable payment fields to `orderOutputSchema` and added a regression test enforcing strict `listTools()` → all-8-tools `outputSchema` validation on every CI run.
 
 </details>
 

@@ -2186,6 +2186,8 @@ export async function runGenieTurn(
         for (let step = 0; step < 6; step++) {
           emit({ type: 'status', data: step === 0 ? 'Thinking...' : 'Checking results...' });
           const llmRes = await callLlmStep(conversation, tools);
+          providerUsed = llmRes.provider;
+          modelUsed = llmRes.model;
           totalCostUsd += llmRes.estimatedCostUsd;
 
           if (llmRes.toolCalls.length === 0) {

@@ -70,6 +70,47 @@ after(async () => {
   await instance?.stop();
 });
 
+test('Strict MCP outputSchema validation passes across all 8 tools after listTools()', async () => {
+  const { token } = await mintEvalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru', budget: 1500 });
+
+  await withMcpClient(token, async (client) => {
+    // Calling listTools() caches outputSchema on the SDK Client and enforces strict AJV validation on every subsequent callTool()
+    const listed = await client.listTools();
+    assert.equal(listed.tools.length, 8);
+    for (const tool of listed.tools) {
+      assert.ok(tool.inputSchema, `Missing inputSchema on ${tool.name}`);
+      assert.ok(tool.outputSchema, `Missing outputSchema on ${tool.name}`);
+    }
+
+    const search = parseMcpToolResult(await client.callTool({ name: 'search_restaurants', arguments: { city: 'Bengaluru', limit: 3 } }));
+    assert.equal(search.isError, false);
+
+    const menu = parseMcpToolResult(await client.callTool({ name: 'get_menu', arguments: { restaurant_id: 'R001' } }));
+    assert.equal(menu.isError, false);
+
+    const add = parseMcpToolResult(await client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 1 } }));
+    assert.equal(add.isError, false);
+
+    const cart = parseMcpToolResult(await client.callTool({ name: 'view_cart', arguments: {} }));
+    assert.equal(cart.isError, false);
+
+    const prev = parseMcpToolResult(await client.callTool({ name: 'preview_order', arguments: {} }));
+    assert.equal(prev.isError, false);
+    const confirmationId = String(prev.payload.confirmation_id);
+
+    const placed = parseMcpToolResult(await client.callTool({ name: 'place_order', arguments: { confirmation_id: confirmationId } }));
+    assert.equal(placed.isError, false);
+    const orderId = String(placed.payload.order_id);
+    assert.match(orderId, /^ORD_/);
+
+    const tracked = parseMcpToolResult(await client.callTool({ name: 'track_order', arguments: { order_id: orderId } }));
+    assert.equal(tracked.isError, false);
+
+    const cancelled = parseMcpToolResult(await client.callTool({ name: 'cancel_order', arguments: { order_id: orderId, reason: 'Strict schema test' } }));
+    assert.equal(cancelled.isError, false);
+  });
+});
+
 test('Concurrent duplicate place_order race allows strictly ONE order via PostgreSQL FOR UPDATE lock', async () => {
   const { token } = await mintEvalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru', budget: 1500 });
 

@@ -24,9 +24,20 @@ export interface LlmStepResult {
 const MODEL_PRICING_PER_M: Record<string, { in: number; out: number }> = {
   'gemini-2.5-flash': { in: 0.15, out: 0.6 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
+  'openai/gpt-oss-120b': { in: 0.15, out: 0.6 },
+  'openai/gpt-oss-20b': { in: 0.075, out: 0.3 },
+  'qwen/qwen3.8-27b': { in: 0.2, out: 0.6 },
   'llama-3.3-70b-versatile': { in: 0.59, out: 0.79 },
   default: { in: 0.25, out: 1.0 },
 };
+
+const GROQ_FALLBACK_MODELS = ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'llama-3.3-70b-versatile'];
+const rateLimitedUntil = new Map<string, number>();
+
+function isRetryableQuotaError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /\bHTTP\s+(?:429|413|404|503|502)\b|rate_limit|model_not_found|tokens per (?:day|minute)/i.test(msg);
+}
 
 export function resolveActiveLlm(): { provider: LlmProviderName; model: string; apiKey: string; baseUrl?: string } {
   const pref = config.llm.provider;
@@ -99,10 +110,57 @@ export async function callLlmStep(
     throw new Error('NO_LLM_API_KEY');
   }
 
-  if (active.provider === 'gemini') {
-    return callGemini(active.apiKey, active.model, messages, tools);
+  // Build ordered candidate list: primary model -> Groq backup models (independent TPD/TPM quotas) -> other configured providers
+  const attempts: Array<{ provider: LlmProviderName; model: string; apiKey: string; baseUrl?: string }> = [active];
+  if (active.provider === 'groq') {
+    for (const altModel of GROQ_FALLBACK_MODELS) {
+      if (altModel !== active.model) {
+        attempts.push({
+          provider: 'groq',
+          model: altModel,
+          apiKey: active.apiKey,
+          baseUrl: active.baseUrl,
+        });
+      }
+    }
   }
-  return callOpenAiCompatible(active.provider, active.baseUrl!, active.apiKey, active.model, messages, tools);
+  if (config.llm.provider === 'auto') {
+    const extras: Array<{ provider: LlmProviderName; model: string; apiKey: string; baseUrl?: string }> = [
+      { provider: 'gemini', model: config.llm.geminiModel, apiKey: config.llm.geminiApiKey },
+      { provider: 'groq', model: config.llm.groqModel, apiKey: config.llm.groqApiKey, baseUrl: 'https://api.groq.com/openai/v1' },
+      { provider: 'openrouter', model: config.llm.openrouterModel, apiKey: config.llm.openrouterApiKey, baseUrl: 'https://openrouter.ai/api/v1' },
+      { provider: 'openai', model: config.llm.openaiModel, apiKey: config.llm.openaiApiKey, baseUrl: 'https://api.openai.com/v1' },
+    ];
+    for (const ex of extras) {
+      if (ex.apiKey.trim() && !attempts.some((a) => a.provider === ex.provider && a.model === ex.model)) {
+        attempts.push(ex);
+      }
+    }
+  }
+
+  const now = Date.now();
+  const ordered = [
+    ...attempts.filter((a) => (rateLimitedUntil.get(`${a.provider}:${a.model}`) ?? 0) <= now),
+    ...attempts.filter((a) => (rateLimitedUntil.get(`${a.provider}:${a.model}`) ?? 0) > now),
+  ];
+
+  let lastErr: unknown;
+  for (const cand of ordered) {
+    try {
+      if (cand.provider === 'gemini') {
+        return await callGemini(cand.apiKey, cand.model, messages, tools);
+      }
+      return await callOpenAiCompatible(cand.provider, cand.baseUrl!, cand.apiKey, cand.model, messages, tools);
+    } catch (err) {
+      lastErr = err;
+      if (isRetryableQuotaError(err)) {
+        rateLimitedUntil.set(`${cand.provider}:${cand.model}`, Date.now() + 60_000);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('All configured LLM providers failed');
 }
 
 async function callGemini(
