@@ -19,10 +19,22 @@
 
 </div>
 
+### 📸 Live Application Showcase
+
 <p align="center">
-  <img src="docs/images/app-live-demo.jpg" alt="Twiggy Genie Live Web App — Ask Twiggy AI, Live Food Cards, Live Cart & Guardrails, and Per-City Weather" width="100%" />
+  <img src="docs/images/live-login.jpg" alt="Twiggy Genie Login — Mango-Gold & Lime UI, 6 Pure-Veg Showcase, Google Sign-In, Live Demo Accounts & MCP Connect" width="100%" />
 </p>
-<p align="center"><em>Live Twiggy Genie workspace: 6-city switcher + live Open-Meteo weather (top bar), real DB-grounded food recommendation cards in Ask Twiggy AI (center), and always-visible Live Cart &amp; Code-Level Guardrails panel (right).</em></p>
+<p align="center"><em><strong>1. Login &amp; MCP Onboarding:</strong> Bold Mango-Gold &amp; Lime design with 6 pure-veg food showcase visuals, Google Sign-In, 1-click isolated demo accounts, 7-language switcher, and instant Claude/Cursor MCP token setup.</em></p>
+
+<p align="center">
+  <img src="docs/images/live-chat-order-preview.jpg" alt="Twiggy Genie Live AI Chat — Hinglish Order Preview, MCP confirmation_id, Demo Payment Selector, Live Cart & Code-Level Guardrails" width="100%" />
+</p>
+<p align="center"><em><strong>2. Ask Twiggy AI + MCP Order Preview:</strong> Hinglish conversational ordering with real <code>preview_order</code> MCP trace (<code>confirmation_id</code>), demo payment selector, live per-city weather, and always-visible Live Cart &amp; Code-Level Guardrails panel.</em></p>
+
+<p align="center">
+  <img src="docs/images/live-order-tracker.jpg" alt="Twiggy Genie Post-Order Live Delivery Map & 5-Stage SSE Order Tracker" width="100%" />
+</p>
+<p align="center"><em><strong>3. Real-Time Post-Order Map &amp; 5-Stage Tracker:</strong> Confirmed order with live route map, 5-step progress stepper (<code>PLACED → DELIVERED</code>), SSE updates, and safe cancellation controls.</em></p>
 
 ---
 
