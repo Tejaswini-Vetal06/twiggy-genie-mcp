@@ -49,67 +49,13 @@ const LIVE_DEMO_ACCOUNTS = [
   },
 ] as const;
 
-const BEST_DISHES_SHOWCASE = [
-  {
-    name: 'Kadai Paneer',
-    subtitle: 'Rich spiced gravy · Veg',
-    price: '₹260',
-    rating: '4.8',
-    tag: 'Bestseller',
-    image: '/images/dishes/kadai-paneer.jpg?v=2',
-    veg: true,
-    prompt: 'Find me Kadai Paneer under ₹300, no peanuts',
-  },
-  {
-    name: 'Crispy Masala Dosa',
-    subtitle: 'South Indian · ~22 min',
-    price: '₹180',
-    rating: '4.7',
-    tag: 'Fast',
-    image: '/images/dishes/masala-dosa.jpg',
-    veg: true,
-    prompt: 'Find me Masala Dosa under ₹250 arriving fast',
-  },
-  {
-    name: 'Chilli Paneer',
-    subtitle: 'Wok tossed · Spicy Veg',
-    price: '₹240',
-    rating: '4.8',
-    tag: 'Spicy',
-    image: '/images/dishes/chilli-paneer.jpg',
-    veg: true,
-    prompt: 'I want spicy Chilli Paneer under ₹300, no peanuts',
-  },
-  {
-    name: 'Dal Makhani',
-    subtitle: 'Slow-cooked · North Indian',
-    price: '₹250',
-    rating: '4.8',
-    tag: 'Top Rated',
-    image: '/images/dishes/dal-makhani.jpg',
-    veg: true,
-    prompt: 'Show me Dal Makhani under ₹300',
-  },
-  {
-    name: 'Chole Bhature',
-    subtitle: 'Punjabi classic · Veg',
-    price: '₹190',
-    rating: '4.7',
-    tag: 'Popular',
-    image: '/images/dishes/chole-bhature.jpg',
-    veg: true,
-    prompt: 'Find me Chole Bhature under ₹250',
-  },
-  {
-    name: 'Warm Gulab Jamun',
-    subtitle: 'Sweet dessert · Veg',
-    price: '₹120',
-    rating: '4.9',
-    tag: 'Dessert',
-    image: '/images/dishes/gulab-jamun.jpg',
-    veg: true,
-    prompt: 'Show me Gulab Jamun or sweet desserts under ₹200',
-  },
+const VEG_SHOWCASE_IMAGES = [
+  { alt: 'Kadai Paneer', src: '/images/dishes/kadai-paneer.jpg?v=2' },
+  { alt: 'Masala Dosa', src: '/images/dishes/masala-dosa.jpg' },
+  { alt: 'Chilli Paneer', src: '/images/dishes/chilli-paneer.jpg' },
+  { alt: 'Dal Makhani', src: '/images/dishes/dal-makhani.jpg' },
+  { alt: 'Chole Bhature', src: '/images/dishes/chole-bhature.jpg' },
+  { alt: 'Gulab Jamun', src: '/images/dishes/gulab-jamun.jpg' },
 ] as const;
 
 interface HealthSnapshot {
@@ -312,58 +258,22 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Center: Today's Best Dishes Grid (1-Click Order with Twiggy Genie) */}
+        {/* Center: 6 Pure-Veg Decorative Food Photography Showcase (Visual Attraction Only) */}
         <div className="my-auto py-5">
-          <div className="mb-3.5 flex items-end justify-between gap-2">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#161616] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F7A623]">
-                <Sparkles className="h-3 w-3" /> Today&apos;s Best Dishes
-              </span>
-              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-[#161616]">
-                Craving? Tap any dish to ask Twiggy!
-              </h2>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            {BEST_DISHES_SHOWCASE.map((dish) => (
-              <button
-                key={dish.name}
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void handleQuickDemoAccount(
-                    LIVE_DEMO_ACCOUNTS[0].email,
-                    LIVE_DEMO_ACCOUNTS[0].password,
-                    dish.prompt,
-                  )
-                }
-                className="group flex items-center gap-3 rounded-2xl border border-white/80 bg-white/95 p-2.5 text-left shadow-[0_10px_26px_rgba(22,22,22,0.09)] backdrop-blur-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#8CC63F] hover:shadow-[0_14px_30px_rgba(140,198,63,0.22)] disabled:opacity-60"
+          <div className="grid grid-cols-3 gap-4 sm:gap-5">
+            {VEG_SHOWCASE_IMAGES.map((dish, idx) => (
+              <div
+                key={dish.alt}
+                className={`group relative aspect-square overflow-hidden rounded-full border-[6px] border-white bg-white shadow-[0_14px_32px_rgba(22,22,22,0.16)] transition duration-300 hover:scale-[1.04] ${
+                  idx % 2 === 1 ? 'translate-y-3' : ''
+                }`}
               >
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#FFF4DF] shadow-xs">
-                  <img
-                    src={dish.image}
-                    alt={dish.name}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-110"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F9E4] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#3E6816]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#5F9920]" />
-                      {dish.tag}
-                    </span>
-                    <span className="text-[10.5px] font-extrabold text-[#D9820B]">★ {dish.rating}</span>
-                  </div>
-                  <div className="mt-1 truncate text-xs font-black text-[#161616] group-hover:text-[#5F9920]">
-                    {dish.name}
-                  </div>
-                  <div className="truncate text-[10px] font-medium text-[#5C636A]">{dish.subtitle}</div>
-                  <div className="mt-1 flex items-center">
-                    <span className="font-mono text-xs font-extrabold text-[#161616]">{dish.price}</span>
-                  </div>
-                </div>
-              </button>
+                <img
+                  src={dish.src}
+                  alt={dish.alt}
+                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+              </div>
             ))}
           </div>
         </div>
