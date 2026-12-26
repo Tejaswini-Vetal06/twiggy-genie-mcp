@@ -39,7 +39,7 @@ export function PaymentSelectorCard({
   const canPlace = method !== null && (method !== 'UPI' || Boolean(upiProofName));
 
   return (
-    <div className="mt-3 space-y-2.5 rounded-2xl border border-[#E6E8EC] bg-[#F8F9FB] p-3">
+    <div className="mt-3 w-full min-w-0 max-w-full space-y-2.5 rounded-2xl border border-[#E6E8EC] bg-[#F8F9FB] p-3">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-bold text-[#161616]">{t('payment.chooseDemo')}</span>
         <span className="rounded-full bg-[#FFF4DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#925206]">
@@ -47,7 +47,7 @@ export function PaymentSelectorCard({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 xl:grid-cols-4">
         {methods.map((m) => {
           const active = method === m.value;
           return (

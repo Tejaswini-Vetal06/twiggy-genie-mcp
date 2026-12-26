@@ -72,7 +72,10 @@ function renderFormattedLine(line: string): React.ReactNode[] {
     }
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
-        <code key={idx} className="rounded bg-[#FFF4DF] px-1 py-0.5 font-mono text-[11px] text-[#5A891E]">
+        <code
+          key={idx}
+          className="rounded bg-[#FFF4DF] px-1 py-0.5 font-mono text-[11px] text-[#5A891E] [overflow-wrap:anywhere]"
+        >
           {part.slice(1, -1)}
         </code>
       );
@@ -220,7 +223,7 @@ export function AssistantPage() {
     : -1;
 
   return (
-    <div className="mx-auto flex h-full max-w-[1440px] flex-col gap-4 bg-[#F8F9FB] p-3 sm:p-4 md:flex-row">
+    <div className="mx-auto flex h-full w-full min-w-0 max-w-[1440px] flex-col gap-4 bg-[#F8F9FB] p-3 sm:p-4 md:flex-row">
       {/* LEFT / CENTER COLUMN: Ask Twiggy AI */}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
@@ -257,7 +260,7 @@ export function AssistantPage() {
         </div>
 
         {/* Rounded Chat Card Container */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white shadow-xs">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white shadow-xs">
           {/* Twiggy Genie Agent Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E8EC] bg-white px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -362,8 +365,8 @@ export function AssistantPage() {
           </div>
 
           {/* Message Stream */}
-          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
-            <div className="mx-auto max-w-3xl space-y-4">
+          <div ref={scrollContainerRef} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4">
               {messages.length === 0 && (
                 <Card className="border-[#E6E8EC] bg-gradient-to-br from-[#FFF4DF]/45 via-white to-[#F8F9FB] text-center">
                   <div className="mx-auto mb-2 flex justify-center">
@@ -418,7 +421,7 @@ export function AssistantPage() {
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  className={`flex w-full min-w-0 items-start gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'assistant' && (
                     <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6FA42A] shadow-2xs">
@@ -428,9 +431,9 @@ export function AssistantPage() {
 
                   {msg.role === 'user' ? (
                     <>
-                      <div className="max-w-[80%] space-y-1 text-right">
+                      <div className="min-w-0 max-w-[80%] space-y-1 text-right">
                         {/* Soft Peach User Bubble (#FFF4DF) with Dark Slate Text */}
-                        <div className="rounded-2xl rounded-tr-xs border border-[#F5CD7D] bg-[#FFF4DF] px-4 py-2.5 text-left text-sm leading-relaxed text-[#161616] shadow-2xs">
+                        <div className="max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-xs border border-[#F5CD7D] bg-[#FFF4DF] px-4 py-2.5 text-left text-sm leading-relaxed text-[#161616] shadow-2xs">
                           {msg.content}
                         </div>
                         {msg.createdAt && (
@@ -444,17 +447,19 @@ export function AssistantPage() {
                       </div>
                     </>
                   ) : (
-                    <div className="min-w-0 max-w-[92%] flex-1 space-y-1.5">
+                    <div className="min-w-0 max-w-[80%] flex-1 space-y-1.5">
                       {msg.toolTraces && msg.toolTraces.length > 0 && (
                         <ToolTraceList traces={msg.toolTraces} developerView={developerView} />
                       )}
 
                       {/* Soft Slate Assistant Bubble (#F2F4F6) */}
-                      <div className="rounded-2xl rounded-tl-xs border border-[#E6E8EC] bg-[#F2F4F6] px-4 py-3 text-sm leading-relaxed text-[#161616]">
+                      <div className="min-w-0 max-w-full rounded-2xl rounded-tl-xs border border-[#E6E8EC] bg-[#F2F4F6] px-4 py-3 text-sm leading-relaxed text-[#161616]">
                         {msg.content ? (
-                          <div className="space-y-1 whitespace-pre-wrap">
+                          <div className="min-w-0 max-w-full space-y-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
                             {msg.content.split('\n').map((line, i) => (
-                              <div key={i}>{renderFormattedLine(line)}</div>
+                              <div key={i} className="min-w-0 [overflow-wrap:anywhere]">
+                                {renderFormattedLine(line)}
+                              </div>
                             ))}
                           </div>
                         ) : (
@@ -467,14 +472,14 @@ export function AssistantPage() {
 
                         {/* Rich Food Recommendation Cards */}
                         {msg.options && msg.options.length > 0 && !msg.streaming && (
-                          <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+                          <div className="mt-3.5 grid grid-cols-1 gap-2.5 xl:grid-cols-2">
                             {msg.options.map((opt) => {
                               const qty = selectedQtyByDish[opt.dishId] ?? 1;
                               const spice = getSpiceMeta(opt.spiceLevel ?? 0);
                               return (
                                 <div
                                   key={`${opt.index}-${opt.dishId}`}
-                                  className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white transition hover:border-[#F5CD7D]"
+                                  className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white transition hover:border-[#F5CD7D]"
                                 >
                                   <div className="flex gap-2.5 p-2.5">
                                     <FoodImage
@@ -506,7 +511,7 @@ export function AssistantPage() {
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center justify-between gap-2 border-t border-[#E6E8EC] bg-[#F8F9FB] px-2.5 py-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E8EC] bg-[#F8F9FB] px-2.5 py-1.5">
                                     <div className="flex items-center gap-1.5">
                                       <select
                                         aria-label={`Quantity for ${opt.dishName}`}
@@ -620,7 +625,7 @@ export function AssistantPage() {
           </div>
 
           {/* Composer */}
-          <div className="border-t border-[#E6E8EC] bg-white px-4 py-3">
+          <div className="min-w-0 border-t border-[#E6E8EC] bg-white px-3 py-3 sm:px-4">
             {(voice.voiceChatActive || voice.listening || voice.transcribing || voice.speaking || voice.error || voiceDraftReady) && (
               <div className="mx-auto mb-2 max-w-3xl space-y-1.5">
                 {voice.voiceChatActive && !voice.listening && !voice.transcribing && !voice.speaking && (
@@ -697,7 +702,7 @@ export function AssistantPage() {
 
             <form
               onSubmit={handleSubmit}
-              className="mx-auto flex max-w-3xl items-center gap-2 rounded-2xl border border-[#DDE2E8] bg-[#F8F9FB] p-1.5 pl-3.5 focus-within:border-[#6FA42A] focus-within:bg-white"
+              className="mx-auto flex w-full min-w-0 max-w-3xl items-center gap-1.5 rounded-2xl border border-[#DDE2E8] bg-[#F8F9FB] p-1.5 pl-3 focus-within:border-[#6FA42A] focus-within:bg-white sm:gap-2 sm:pl-3.5"
             >
               <input
                 value={input}
@@ -710,20 +715,20 @@ export function AssistantPage() {
                 type="button"
                 onClick={() => void voice.toggleVoiceChat()}
                 title={voice.voiceChatActive ? 'Stop Hands-Free Talk Mode' : 'Hands-free Talk to Genie in any language'}
-                className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition ${
+                className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold transition sm:h-11 sm:gap-1.5 sm:px-3 ${
                   voice.voiceChatActive
                     ? 'bg-[#DC2626] text-white shadow-xs hover:bg-[#B91C1C]'
                     : 'border border-[#F5CD7D] bg-[#FFF4DF] text-[#3E6816] hover:border-[#6FA42A] hover:bg-[#FDE1A9]'
                 }`}
               >
                 {voice.voiceChatActive ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{voice.voiceChatActive ? 'Stop Talk' : 'Talk'}</span>
+                <span>{voice.voiceChatActive ? 'Stop' : 'Talk'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => void voice.toggleListening()}
                 title={voice.listening || voice.speaking ? t('common.stop') : `Speak once (${voice.speechLang})`}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition sm:h-11 sm:w-11 ${
                   voice.listening || voice.speaking
                     ? 'animate-pulse bg-[#DC2626] text-white'
                     : 'text-[#5C636A] hover:bg-[#FFF4DF] hover:text-[#6FA42A]'
@@ -735,7 +740,7 @@ export function AssistantPage() {
                 type="submit"
                 disabled={sending || !input.trim()}
                 aria-label={t('common.send')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#6FA42A] text-white shadow-xs transition hover:bg-[#5A891E] disabled:opacity-45"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#6FA42A] text-white shadow-xs transition hover:bg-[#5A891E] disabled:opacity-45 sm:h-11 sm:w-11"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -769,7 +774,7 @@ export function AssistantPage() {
           mobilePanelOpen
             ? 'pb-safe fixed inset-x-0 bottom-0 z-50 flex max-h-[86dvh] rounded-t-3xl bg-[#F8F9FB] p-3.5 shadow-2xl'
             : 'hidden'
-        } min-h-0 shrink-0 flex-col md:static md:z-auto md:flex md:max-h-none md:w-[304px] md:rounded-none md:bg-transparent md:p-0 md:shadow-none xl:w-[336px]`}
+        } min-h-0 shrink-0 flex-col md:static md:z-auto md:flex md:max-h-none md:w-[280px] md:rounded-none md:bg-transparent md:p-0 md:shadow-none lg:w-[300px] xl:w-[336px]`}
       >
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-base font-extrabold tracking-tight text-[#161616] sm:text-lg">

@@ -27,7 +27,7 @@ export function OrderTrackerCard({
   const latestNote = order.timeline[order.timeline.length - 1]?.note;
 
   return (
-    <div className="mt-3 overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white shadow-sm">
+    <div className="mt-3 w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E8EC] bg-[#1A1A1A] px-3.5 py-2.5 text-white">
         <div className="flex items-center gap-2">
           <span

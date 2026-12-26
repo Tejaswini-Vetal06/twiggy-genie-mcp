@@ -37,7 +37,7 @@ export function ToolTraceList({
 
   return (
     <div
-      className={`mb-2.5 overflow-hidden rounded-2xl border text-xs shadow-2xs ${
+      className={`mb-2.5 w-full min-w-0 max-w-full overflow-hidden rounded-2xl border text-xs shadow-2xs ${
         hasBlocked ? 'border-[#FECACA]' : 'border-[#E6E8EC]'
       }`}
     >
@@ -106,7 +106,7 @@ export function ToolTraceList({
                       <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#8CC63F]" />
                     )}
                   </span>
-                  <div className="min-w-0 flex-1 break-words">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <span className="font-bold text-[#161616]">
                       [MCP Tool] {trace.toolName}({compactArgs})
                     </span>{' '}
@@ -127,15 +127,15 @@ export function ToolTraceList({
                 </div>
 
                 {rawVisible && (
-                  <div className="ml-4 grid gap-2 rounded-xl border border-[#E6E8EC] bg-white p-2 sm:grid-cols-2">
-                    <div>
+                  <div className="ml-2 grid min-w-0 grid-cols-1 gap-2 rounded-xl border border-[#E6E8EC] bg-white p-2 xl:grid-cols-2">
+                    <div className="min-w-0">
                       <div className="mb-0.5 text-[9.5px] font-bold uppercase text-[#848C94]">Input JSON</div>
                       <pre className="max-h-36 overflow-auto rounded-lg bg-[#1A1A1A] p-2 text-[10px] leading-snug text-white">
                         {JSON.stringify(trace.args ?? {}, null, 2)}
                       </pre>
                     </div>
                     {trace.result !== undefined && (
-                      <div>
+                      <div className="min-w-0">
                         <div className="mb-0.5 text-[9.5px] font-bold uppercase text-[#848C94]">Output JSON</div>
                         <pre className="max-h-36 overflow-auto rounded-lg bg-[#1A1A1A] p-2 text-[10px] leading-snug text-[#B7E876]">
                           {JSON.stringify(trace.result, null, 2)}

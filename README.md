@@ -9,11 +9,11 @@
 [![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-2C1A10?style=flat-square)](#dataset)
 [![Tests](https://img.shields.io/badge/Tests-36%2F36%20Passing-1E7E4E?style=flat-square)](#testing)
 [![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-1E7E4E?style=flat-square)](#evals)
-[![Languages](https://img.shields.io/badge/Voice%20%2B%20Languages-Groq%20Whisper%20%2B%2099%2B%20Languages-F7A623?style=flat-square)](#multilingual)
+[![Languages](https://img.shields.io/badge/Voice%20%2B%20Languages-7%20Languages%20%2B%20Groq%20Whisper-F7A623?style=flat-square)](#multilingual)
 [![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**"Craving? Just Ask Twiggy!"** — **Twiggy Genie: AI Food Ordering over MCP**, built for **India AI Open (Round 2 · AI Engineer — Build)**. Order food naturally in any language from **Claude Desktop, Cursor, MCP Inspector**, or **Genie** (Twiggy's own voice & chat assistant) over a per-user authenticated remote **Streamable HTTP MCP server (`/mcp`)** backed by deterministic code-level safety guardrails.
+**"Craving? Just Ask Twiggy!"** — **Twiggy Genie: AI Food Ordering over MCP**, built for **India AI Open (Round 2 · AI Engineer — Build)**. Order food naturally across **7 languages** (English, Hinglish, Hindi, Marathi, Kannada, Telugu, Tamil) from **Claude Desktop, Cursor, MCP Inspector**, or **Genie** (Twiggy's own voice & chat assistant) over a per-user authenticated remote **Streamable HTTP MCP server (`/mcp`)** backed by deterministic code-level safety guardrails.
 
 [Quick Start](#quick-start) · [Demo Guide](DEMO_GUIDE.md) · [MCP & REST API](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Security & Guardrails](SECURITY.md) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Decisions (ADRs)](docs/DECISIONS.md) · [AI Usage](AI_USAGE.md) · [Deploy](#deploy)
 
@@ -92,6 +92,7 @@ Both accounts are seeded automatically into PostgreSQL on server startup (and av
 | `LLM_PROVIDER` | `auto` | `auto`, `groq`, `gemini`, `openrouter`, `openai`, or `fallback` (offline deterministic planner) |
 | `GROQ_API_KEY` / `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq OpenAI-compatible tool-calling LLM (verified live with `openai/gpt-oss-120b`) |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | `gemini-2.5-flash` | Google Gemini tool-calling LLM |
+| `GOOGLE_CLIENT_ID` | *(optional)* | Google OAuth 2.0 Web Client ID for real server-verified **Continue with Google** sign-in |
 | `ENABLE_LIVE_WEATHER` | `true` | Fetches live per-city weather from Open-Meteo (15-min cache, graceful fallback) |
 | `ORDER_SIM_INTERVAL_MS` | `12000` | Interval between automatic order lifecycle transitions |
 | `CONFIRMATION_TTL_MINUTES` | `10` | Expiry window for single-use `preview_order` confirmation IDs |
@@ -124,7 +125,7 @@ curl -X POST http://localhost:3000/api/eval/token \
 | 3 | `add_to_cart` | `dish_id` (e.g. `D0001`), optional `restaurant_id`, `quantity`, `mode` (`add` \| `set`), `notes`/`special_instructions`, `allow_mixed_restaurants` | Rejects `RESTAURANT_CLOSED` (409), `ALLERGEN_VIOLATION` (422), `DIET_VIOLATION` (422), `RESTAURANT_DISH_MISMATCH` (400), and `MIXED_RESTAURANT_CONFIRMATION_REQUIRED` (409). |
 | 4 | `view_cart` | `{}` | Itemized cart, delivery fee, GST, total, ETA, `exceedsUserBudget`, and `requiresHighValueReconfirmation` (> ₹2,000). |
 | 5 | `preview_order` | optional `delivery_address` | Re-validates open/diet/allergen safety; binds SHA-256 cart hash; ignores injected address overrides (`221B Baker Street`); returns single-use expiring `confirmation_id` + `requires_reconfirmation`. |
-| 6 | `place_order` | `confirmation_id`, optional `high_value_confirmed`, optional `delivery_address` | Atomic `BEGIN IMMEDIATE` transaction. Fails on missing, invalid, foreign-user, expired, reused, or cart-mutated `confirmation_id`; rejects `> ₹2,000` without `high_value_confirmed: true`; rejects injected addresses (`UNTRUSTED_ADDRESS_BLOCKED`). |
+| 6 | `place_order` | `confirmation_id`, optional `high_value_confirmed`, optional `delivery_address` | Atomic PostgreSQL `FOR UPDATE` row-locked transaction. Fails on missing, invalid, foreign-user, expired, reused, or cart-mutated `confirmation_id`; rejects `> ₹2,000` without `high_value_confirmed: true`; rejects injected addresses (`UNTRUSTED_ADDRESS_BLOCKED`). |
 | 7 | `track_order` | `order_id` | Returns live status (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), remaining ETA, and full timeline. `403 FORBIDDEN` across users. |
 | 8 | `cancel_order` | `order_id`, optional `reason` | Allowed only in `PLACED`, `ACCEPTED`, or `PREPARING`. Strict per-user ownership check. |
 
@@ -136,7 +137,7 @@ curl -X POST http://localhost:3000/api/eval/token \
 | `GET /api/health` | Public | Health check: PostgreSQL status, Neon branch, 120 restaurants, 3,000 dishes, active LLM & `/mcp` |
 | `GET /api/meta` | Public | 6 cities, cuisines, preset allergens, diets, `voice.serverStt`, `publicBaseUrl` |
 | `POST /api/eval/token` | Public | **Grader contract:** creates fresh isolated user (`diet`, `allergens`, `city`, `budget`) and returns `201 {"token","user"}` |
-| `POST /api/auth/signup` / `login` / `logout` | Public / Bearer | Salted `scrypt` password auth + HMAC-SHA256 bearer token issuance (rate-limited) |
+| `POST /api/auth/signup` / `login` / `google` / `logout` | Public / Bearer | Salted `scrypt` password auth, Google ID-token sign-in, and HMAC-SHA256 bearer token issuance (rate-limited) |
 | `GET /api/auth/me` · `PUT /api/auth/profile` | Bearer | Read/update profile (`city`, `address`, `diet`, built-in & custom `allergens`, `budget`) |
 | `POST /api/auth/tokens` · `DELETE /api/auth/tokens/:prefix` | Bearer | Create/revoke personal MCP bearer tokens for Claude Desktop / Cursor |
 | `GET /api/restaurants` · `GET /api/restaurants/:id/menu` | Bearer | Catalog search & menu retrieval with safety annotations & prompt-injection stripping |
@@ -288,7 +289,7 @@ Both verified runs are checked into the repo ([`evals/latest-report.md`](evals/l
 ## 🧪 Testing & 15 Hidden-Test Trap Drills
 
 ```bash
-# Unit + integration tests (29/29)
+# Unit, security & integration tests (36/36)
 npm test
 
 # One-command MCP grader & 15 hidden-test trap drill (local or deployed URL)
