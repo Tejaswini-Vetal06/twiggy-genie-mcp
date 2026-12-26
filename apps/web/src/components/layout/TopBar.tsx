@@ -3,6 +3,7 @@ import {
   Bell,
   Cloud,
   CloudRain,
+  Gift,
   Globe,
   MapPin,
   ShoppingCart,
@@ -19,6 +20,7 @@ import { LANGUAGE_LIST, translateOrderStatus } from '../../i18n';
 import type { PrimaryLanguage } from '../../i18n/translations';
 import { GenieLogo } from '../GenieLogo';
 import { GroupOrderModal } from '../GroupOrderModal';
+import { ReferAndEarnModal } from '../ReferAndEarnModal';
 
 const DEFAULT_CITIES = ['Mumbai', 'Delhi', 'Bengaluru', 'Pune', 'Chennai', 'Hyderabad'];
 
@@ -32,6 +34,7 @@ export function TopBar() {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [referOpen, setReferOpen] = useState(false);
   const [pendingGroupCode, setPendingGroupCode] = useState<string | null>(null);
   const [switchingCity, setSwitchingCity] = useState(false);
 
@@ -141,6 +144,17 @@ export function TopBar() {
         >
           <Users className="h-3.5 w-3.5 shrink-0 text-[#D9820B]" />
           <span className="hidden sm:inline">Group Order</span>
+        </button>
+
+        {/* Refer & Earn Button */}
+        <button
+          type="button"
+          onClick={() => setReferOpen(true)}
+          title="Refer friends and earn ₹100 OFF coupons"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-3 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:border-[#8CC63F] hover:bg-[#E1F3C6]"
+        >
+          <Gift className="h-3.5 w-3.5 shrink-0 text-[#5F9920]" />
+          <span className="hidden md:inline">Refer &amp; Earn</span>
         </button>
 
         {/* MCP Server Connected Badge */}
@@ -267,6 +281,8 @@ export function TopBar() {
           }}
         />
       )}
+
+      <ReferAndEarnModal open={referOpen} onClose={() => setReferOpen(false)} />
     </header>
   );
 }

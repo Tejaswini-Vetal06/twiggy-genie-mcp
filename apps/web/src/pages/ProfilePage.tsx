@@ -3,6 +3,7 @@ import {
   Briefcase,
   Compass,
   CreditCard,
+  Gift,
   Home,
   LogOut,
   MapPin,
@@ -18,6 +19,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AllergenSelector } from '../components/AllergenSelector';
 import { GroupOrderModal } from '../components/GroupOrderModal';
 import { ConnectAssistantPanel } from '../components/McpConnectModal';
+import { ReferAndEarnModal } from '../components/ReferAndEarnModal';
 import { Badge, Button, Card, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -61,6 +63,7 @@ export function ProfilePage() {
   const [newContact, setNewContact] = useState(phone || '');
 
   const [groupOpen, setGroupOpen] = useState(false);
+  const [referOpen, setReferOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -152,6 +155,14 @@ export function ProfilePage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Gift className="h-3.5 w-3.5" />}
+            onClick={() => setReferOpen(true)}
+          >
+            Refer &amp; Earn ₹100
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -458,6 +469,8 @@ export function ProfilePage() {
           onClose={() => setGroupOpen(false)}
         />
       )}
+
+      <ReferAndEarnModal open={referOpen} onClose={() => setReferOpen(false)} />
     </div>
   );
 }
