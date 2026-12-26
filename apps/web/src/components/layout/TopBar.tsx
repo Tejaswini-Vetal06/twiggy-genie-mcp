@@ -75,7 +75,7 @@ export function TopBar() {
     .join('');
 
   return (
-    <header className="pt-safe sticky top-0 z-30 flex items-center gap-2 border-b border-[#E7D2B9] bg-[#FFFBF5]/95 px-3 py-2.5 backdrop-blur-md sm:px-5">
+    <header className="pt-safe sticky top-0 z-30 flex items-center gap-2 border-b border-[#E6E8EC] bg-white/95 px-3 py-2.5 backdrop-blur-md sm:px-5">
       {/* Mobile Logo */}
       <Link to="/assistant" className="flex shrink-0 items-center gap-2 lg:hidden">
         <GenieLogo size={34} className="rounded-xl shadow-xs" />
@@ -84,15 +84,15 @@ export function TopBar() {
       {/* 6-City Quick Switcher */}
       <label
         title={user?.address}
-        className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-2.5 py-1.5 text-xs font-bold text-[#2C1A10] transition hover:border-[#D96B1B]"
+        className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-3 py-1.5 text-xs font-bold text-[#161616] transition hover:border-[#F7A623]"
       >
-        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D96B1B]" />
+        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F7A623]" />
         <select
           aria-label="Select City"
           disabled={switchingCity}
           value={user?.city ?? 'Hyderabad'}
           onChange={(e) => void handleCityChange(e.target.value)}
-          className="max-w-[138px] cursor-pointer bg-transparent text-xs font-extrabold text-[#2C1A10] outline-none sm:max-w-[190px]"
+          className="max-w-[138px] cursor-pointer bg-transparent text-xs font-extrabold text-[#161616] outline-none sm:max-w-[190px]"
         >
           {cities.map((c) => (
             <option key={c} value={c}>
@@ -101,25 +101,6 @@ export function TopBar() {
           ))}
         </select>
       </label>
-
-      {/* Quick 6-City Strip (Desktop 2xl) */}
-      <div className="hidden items-center gap-1 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-2 py-1 text-[11px] font-semibold text-[#6F5442] 2xl:flex">
-        {cities.map((c, idx) => (
-          <span key={c} className="inline-flex items-center">
-            {idx > 0 && <span className="mx-1 text-[#D8BC9B]">·</span>}
-            <button
-              type="button"
-              disabled={switchingCity}
-              onClick={() => void handleCityChange(c)}
-              className={`rounded px-1 py-0.5 transition ${
-                user?.city === c ? 'font-extrabold text-[#D96B1B]' : 'hover:text-[#2C1A10]'
-              }`}
-            >
-              {c}
-            </button>
-          </span>
-        ))}
-      </div>
 
       {/* Live City Weather Pill */}
       {weather && (
@@ -131,25 +112,24 @@ export function TopBar() {
               `Suggest something great for ${weather.temperatureC}°C ${weather.condition.toLowerCase()} weather in ${user?.city ?? 'my city'}`,
             );
           }}
-          title={`${suggestions?.headline ?? ''} (${weather.source === 'open-meteo' ? 'Live Open-Meteo weather' : 'Estimated'}) — Click for weather-matched dishes`}
-          className="hidden min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-2.5 py-1.5 text-xs font-bold text-[#2C1A10] transition hover:border-[#D96B1B] hover:bg-[#FCE7CF]/70 md:inline-flex"
+          title={`${suggestions?.headline ?? ''} — Click for weather-matched dishes`}
+          className="hidden min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-3 py-1.5 text-xs font-bold text-[#161616] transition hover:bg-[#FDE1A9] md:inline-flex"
         >
           <WeatherIcon
             className={`h-3.5 w-3.5 shrink-0 ${
-              weather.isRainy ? 'text-sky-700' : weather.isHot ? 'text-[#D96B1B]' : 'text-[#C06A14]'
+              weather.isRainy ? 'text-sky-700' : 'text-[#D9820B]'
             }`}
           />
           <span className="font-extrabold">{weather.temperatureC}°C</span>
-          <span className="hidden text-[11px] font-medium text-[#6F5442] xl:inline">{weather.condition}</span>
+          <span className="hidden text-[11px] font-medium text-[#5C636A] xl:inline">{weather.condition}</span>
         </button>
       )}
 
-      {/* Balanced flexible spacer between location/weather controls and quick actions */}
       <div className="min-w-0 flex-1" />
 
       {/* Quick Actions */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        {/* Group Order Button — visible from every screen */}
+        {/* Group Order Button */}
         <button
           type="button"
           onClick={() => {
@@ -157,9 +137,9 @@ export function TopBar() {
             setGroupOpen(true);
           }}
           title="Start or join a live Group Order with friends"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#9A420A] transition hover:border-[#D96B1B] hover:bg-[#F7D7B5]"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-3 py-1.5 text-[11.5px] font-extrabold text-[#925206] transition hover:border-[#F7A623] hover:bg-[#FDE1A9]"
         >
-          <Users className="h-3.5 w-3.5 shrink-0 text-[#D96B1B]" />
+          <Users className="h-3.5 w-3.5 shrink-0 text-[#D9820B]" />
           <span className="hidden sm:inline">Group Order</span>
         </button>
 
@@ -167,9 +147,9 @@ export function TopBar() {
         <Link
           to="/profile"
           title="Remote Streamable HTTP MCP Server connected at /mcp — click to manage MCP tokens"
-          className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-[#B6E2CA] bg-[#E4F5EC] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#17663E] transition hover:bg-[#D2EEDF] md:inline-flex"
+          className="hidden min-h-[38px] items-center gap-1.5 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-3 py-1.5 text-[11.5px] font-extrabold text-[#3E6816] transition hover:bg-[#E1F3C6] md:inline-flex"
         >
-          <Wifi className="h-3.5 w-3.5 shrink-0 text-[#1E7E4E]" />
+          <Wifi className="h-3.5 w-3.5 shrink-0 text-[#76AD2E]" />
           <span className="hidden lg:inline">MCP Server: Connected</span>
           <span className="lg:hidden">MCP Live</span>
         </Link>
@@ -177,14 +157,14 @@ export function TopBar() {
         {/* Global UI + AI Language Switcher */}
         <label
           title={t('topbar.uiLanguage')}
-          className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-2 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B]"
+          className="inline-flex h-[38px] items-center gap-1 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-2.5 text-xs font-extrabold text-[#161616] transition hover:border-[#8CC63F]"
         >
-          <Globe className="h-3.5 w-3.5 shrink-0 text-[#D96B1B]" />
+          <Globe className="h-3.5 w-3.5 shrink-0 text-[#76AD2E]" />
           <select
             aria-label={t('topbar.uiLanguage')}
             value={uiLanguage}
             onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
-            className="bg-transparent text-xs font-extrabold text-[#2C1A10] outline-none"
+            className="bg-transparent text-xs font-extrabold text-[#161616] outline-none"
           >
             {LANGUAGE_LIST.map((l) => (
               <option key={l.code} value={l.code}>
@@ -194,15 +174,15 @@ export function TopBar() {
           </select>
         </label>
 
-        {/* Cart shortcut — opens Ask Twiggy AI live cart */}
+        {/* Cart shortcut */}
         <Link
           to="/assistant"
           aria-label={t('nav.cart')}
-          className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7D2B9] bg-[#FFFBF5] text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
+          className="relative flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E6E8EC] bg-white text-[#161616] transition hover:border-[#8CC63F] hover:text-[#5F9920]"
         >
           <ShoppingCart className="h-4 w-4" />
           {cart && cart.itemCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D96B1B] px-1 text-[10px] font-extrabold text-white shadow-xs">
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#8CC63F] px-1 text-[10px] font-black text-[#161616] shadow-xs">
               {cart.itemCount}
             </span>
           )}
@@ -214,28 +194,28 @@ export function TopBar() {
             type="button"
             aria-label={t('topbar.notifications')}
             onClick={() => setNotifOpen((v) => !v)}
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7D2B9] bg-[#FFFBF5] text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
+            className="relative flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E6E8EC] bg-white text-[#161616] transition hover:border-[#F7A623]"
           >
             <Bell className="h-4 w-4" />
             {activeCount > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#D96B1B]" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#F7A623]" />
             )}
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#E7D2B9] bg-[#FFFBF5] p-3 shadow-xl">
+            <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#E6E8EC] bg-white p-3 shadow-xl">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-extrabold text-[#2C1A10]">{t('topbar.recentUpdates')}</span>
+                <span className="text-xs font-extrabold text-[#161616]">{t('topbar.recentUpdates')}</span>
                 <button
                   type="button"
                   onClick={() => setNotifOpen(false)}
-                  className="text-[11px] font-bold text-[#6F5442] hover:text-[#2C1A10]"
+                  className="text-[11px] font-bold text-[#5C636A] hover:text-[#161616]"
                 >
                   {t('common.close')}
                 </button>
               </div>
               {recentAlerts.length === 0 ? (
-                <p className="py-4 text-center text-xs text-[#6F5442]">{t('topbar.noOrderUpdates')}</p>
+                <p className="py-4 text-center text-xs text-[#5C636A]">{t('topbar.noOrderUpdates')}</p>
               ) : (
                 <div className="space-y-2">
                   {recentAlerts.map((ord) => (
@@ -243,15 +223,15 @@ export function TopBar() {
                       key={ord.id}
                       to={`/orders/${ord.id}`}
                       onClick={() => setNotifOpen(false)}
-                      className="block rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5 text-xs transition hover:border-[#D96B1B]"
+                      className="block rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] p-2.5 text-xs transition hover:border-[#8CC63F]"
                     >
-                      <div className="flex items-center justify-between font-bold text-[#2C1A10]">
+                      <div className="flex items-center justify-between font-bold text-[#161616]">
                         <span className="font-mono">{ord.id}</span>
-                        <span className="text-[10px] font-extrabold text-[#D96B1B]">
+                        <span className="text-[10px] font-extrabold text-[#5F9920]">
                           {translateOrderStatus(uiLanguage, ord.status)}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-[11px] text-[#6F5442]">
+                      <p className="mt-0.5 truncate text-[11px] text-[#5C636A]">
                         {ord.restaurantNames.join(', ')} · ₹{ord.total}
                       </p>
                     </Link>
@@ -266,7 +246,7 @@ export function TopBar() {
         <Link
           to="/profile"
           title={user?.name ?? t('nav.profile')}
-          className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#D96B1B] to-[#E98A3A] text-xs font-extrabold text-white shadow-xs transition hover:opacity-95"
+          className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-gradient-to-br from-[#F7A623] to-[#FFB83D] text-xs font-black text-[#161616] shadow-xs transition hover:brightness-95"
         >
           {initials || 'TG'}
         </Link>

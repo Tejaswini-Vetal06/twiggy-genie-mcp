@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Check, Copy, Link2, Plus, Share2, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { GroupOrderView, UserProfile } from '../types';
@@ -144,16 +144,16 @@ export function GroupOrderModal({
     : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2C1A10]/55 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#E7D2B9] bg-[#FFFBF5] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#E7D2B9] bg-[#F6E9D7] px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161616]/55 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#E6E8EC] bg-[#FFFFFF] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#E6E8EC] bg-[#FFF4DF] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#D96B1B]" />
+            <Users className="h-4 w-4 text-[#6FA42A]" />
             <div>
-              <h2 className="text-sm font-extrabold text-[#2C1A10]">
+              <h2 className="text-sm font-extrabold text-[#161616]">
                 {group ? `${group.title} (${group.code})` : 'Group Order & Invite Friends'}
               </h2>
-              <p className="text-[11px] font-medium text-[#6F5442]">
+              <p className="text-[11px] font-medium text-[#5C636A]">
                 Real-time shared cart synced over SSE + PostgreSQL
               </p>
             </div>
@@ -161,7 +161,7 @@ export function GroupOrderModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#6F5442] transition hover:bg-[#EFE0CB] hover:text-[#2C1A10]"
+            className="rounded-lg p-1.5 text-[#5C636A] transition hover:bg-[#EFE0CB] hover:text-[#161616]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -170,14 +170,14 @@ export function GroupOrderModal({
         <div className="space-y-4 p-5 text-xs">
           {!group ? (
             <div className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-1">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] p-1">
                 <button
                   type="button"
                   onClick={() => setMode('create')}
                   className={`rounded-lg py-2 text-xs font-extrabold transition ${
                     mode === 'create'
-                      ? 'bg-[#D96B1B] text-white shadow-xs'
-                      : 'text-[#6F5442] hover:text-[#2C1A10]'
+                      ? 'bg-[#6FA42A] text-white shadow-xs'
+                      : 'text-[#5C636A] hover:text-[#161616]'
                   }`}
                 >
                   Create New Group
@@ -187,8 +187,8 @@ export function GroupOrderModal({
                   onClick={() => setMode('join')}
                   className={`rounded-lg py-2 text-xs font-extrabold transition ${
                     mode === 'join'
-                      ? 'bg-[#D96B1B] text-white shadow-xs'
-                      : 'text-[#6F5442] hover:text-[#2C1A10]'
+                      ? 'bg-[#6FA42A] text-white shadow-xs'
+                      : 'text-[#5C636A] hover:text-[#161616]'
                   }`}
                 >
                   Join Friend's Code
@@ -197,27 +197,27 @@ export function GroupOrderModal({
 
               {mode === 'create' ? (
                 <div className="space-y-3">
-                  <p className="text-[#6F5442]">
+                  <p className="text-[#5C636A]">
                     Create a shareable invite link so friends can add their dishes live — every item syncs in real time and loads straight into your cart for MCP checkout.
                   </p>
                   <input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Group order title (e.g. Friday Office Biryani)"
-                    className="h-11 w-full rounded-xl border border-[#DFC4A6] bg-white px-3.5 text-sm font-medium text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                    className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-white px-3.5 text-sm font-medium text-[#161616] outline-none focus:border-[#6FA42A]"
                   />
                   <button
                     type="button"
                     onClick={createGroup}
                     disabled={busy}
-                    className="min-h-[44px] w-full rounded-xl bg-[#D96B1B] py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#B85612] disabled:opacity-50"
+                    className="min-h-[44px] w-full rounded-xl bg-[#6FA42A] py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#5A891E] disabled:opacity-50"
                   >
                     {busy ? 'Creating Group Room...' : 'Create Shareable Group Invite Link'}
                   </button>
                 </div>
               ) : (
                 <form onSubmit={joinExistingGroup} className="space-y-3">
-                  <p className="text-[#6F5442]">
+                  <p className="text-[#5C636A]">
                     Enter a friend's group code (like <code className="font-mono font-bold">GRP1A2B3C</code>) to add your dishes to their shared feast.
                   </p>
                   <input
@@ -225,12 +225,12 @@ export function GroupOrderModal({
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     placeholder="Enter group code (e.g. GRP9A2F1C)"
                     required
-                    className="h-11 w-full rounded-xl border border-[#DFC4A6] bg-white px-3.5 font-mono text-sm font-bold uppercase text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                    className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-white px-3.5 font-mono text-sm font-bold uppercase text-[#161616] outline-none focus:border-[#6FA42A]"
                   />
                   <button
                     type="submit"
                     disabled={busy}
-                    className="min-h-[44px] w-full rounded-xl bg-[#D96B1B] py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#B85612] disabled:opacity-50"
+                    className="min-h-[44px] w-full rounded-xl bg-[#6FA42A] py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#5A891E] disabled:opacity-50"
                   >
                     {busy ? 'Joining...' : 'Join Group Order'}
                   </button>
@@ -240,8 +240,8 @@ export function GroupOrderModal({
           ) : (
             <>
               {/* Shareable Invite Link Bar */}
-              <div className="space-y-2 rounded-2xl border border-[#E8C298] bg-[#FCE7CF]/55 p-3">
-                <div className="flex items-center justify-between text-[11px] font-extrabold text-[#9A420A]">
+              <div className="space-y-2 rounded-2xl border border-[#F5CD7D] bg-[#FFF4DF]/55 p-3">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-[#3E6816]">
                   <span className="inline-flex items-center gap-1.5">
                     <Link2 className="h-3.5 w-3.5" />
                     Friend Invite Link · Code: <span className="font-mono">{group.code}</span>
@@ -251,7 +251,7 @@ export function GroupOrderModal({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate rounded-lg border border-[#E7D2B9] bg-[#FFFBF5] px-2.5 py-1.5 font-mono text-[11px] text-[#2C1A10]">
+                  <span className="min-w-0 flex-1 truncate rounded-lg border border-[#E6E8EC] bg-[#FFFFFF] px-2.5 py-1.5 font-mono text-[11px] text-[#161616]">
                     {shareUrl}
                   </span>
                   <button
@@ -261,7 +261,7 @@ export function GroupOrderModal({
                       setCopied(true);
                       setTimeout(() => setCopied(false), 1800);
                     }}
-                    className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg bg-[#D96B1B] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#B85612]"
+                    className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg bg-[#6FA42A] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#5A891E]"
                   >
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     {copied ? 'Copied!' : 'Copy Link'}
@@ -287,7 +287,7 @@ export function GroupOrderModal({
                     onChange={(e) => {
                       if (e.target.value) setDishId(e.target.value);
                     }}
-                    className="h-10 w-full rounded-xl border border-[#DFC4A6] bg-white px-3 text-xs font-semibold text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                    className="h-10 w-full rounded-xl border border-[#DDE2E8] bg-white px-3 text-xs font-semibold text-[#161616] outline-none focus:border-[#6FA42A]"
                   >
                     {dishOptions.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -302,14 +302,14 @@ export function GroupOrderModal({
                     onChange={(e) => setParticipantName(e.target.value)}
                     placeholder="Friend / Your name"
                     required
-                    className="col-span-5 rounded-xl border border-[#DFC4A6] bg-white px-3 py-2 text-xs font-medium text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                    className="col-span-5 rounded-xl border border-[#DDE2E8] bg-white px-3 py-2 text-xs font-medium text-[#161616] outline-none focus:border-[#6FA42A]"
                   />
                   <input
                     value={dishId}
                     onChange={(e) => setDishId(e.target.value)}
                     placeholder="Dish ID (D0001)"
                     required
-                    className="col-span-3 rounded-xl border border-[#DFC4A6] bg-white px-2.5 py-2 font-mono text-xs font-bold text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                    className="col-span-3 rounded-xl border border-[#DDE2E8] bg-white px-2.5 py-2 font-mono text-xs font-bold text-[#161616] outline-none focus:border-[#6FA42A]"
                   />
                   <input
                     type="number"
@@ -317,13 +317,13 @@ export function GroupOrderModal({
                     max={20}
                     value={qty}
                     onChange={(e) => setQty(Number(e.target.value))}
-                    className="col-span-2 rounded-xl border border-[#DFC4A6] bg-white px-2 py-2 text-center text-xs font-bold text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                    className="col-span-2 rounded-xl border border-[#DDE2E8] bg-white px-2 py-2 text-center text-xs font-bold text-[#161616] outline-none focus:border-[#6FA42A]"
                   />
                   <button
                     type="submit"
                     disabled={busy}
                     title="Add dish to group"
-                    className="col-span-2 inline-flex items-center justify-center rounded-xl bg-[#2C1A10] font-bold text-white transition hover:bg-[#4A3222]"
+                    className="col-span-2 inline-flex items-center justify-center rounded-xl bg-[#161616] font-bold text-white transition hover:bg-[#4A3222]"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -336,9 +336,9 @@ export function GroupOrderModal({
                   {Object.entries(group.participantTotals).map(([name, amt]) => (
                     <span
                       key={name}
-                      className="rounded-full border border-[#E7D2B9] bg-[#FBF3E8] px-2.5 py-1 text-[10.5px] font-bold text-[#2C1A10]"
+                      className="rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-2.5 py-1 text-[10.5px] font-bold text-[#161616]"
                     >
-                      {name}: <span className="font-mono text-[#D96B1B]">₹{amt}</span>
+                      {name}: <span className="font-mono text-[#6FA42A]">₹{amt}</span>
                     </span>
                   ))}
                 </div>
@@ -347,33 +347,33 @@ export function GroupOrderModal({
               {/* Live Items List */}
               <div className="max-h-48 space-y-1.5 overflow-y-auto">
                 {group.items.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#DFC4A6] bg-[#FBF3E8]/60 py-6 text-center text-[#6F5442]">
+                  <div className="rounded-xl border border-dashed border-[#DDE2E8] bg-[#F8F9FB]/60 py-6 text-center text-[#5C636A]">
                     No dishes added yet. Share the link above or pick a dish to kick off the feast!
                   </div>
                 ) : (
                   group.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between rounded-xl border border-[#E7D2B9] bg-white px-3 py-2"
+                      className="flex items-center justify-between rounded-xl border border-[#E6E8EC] bg-white px-3 py-2"
                     >
                       <div>
-                        <div className="font-bold text-[#2C1A10]">
+                        <div className="font-bold text-[#161616]">
                           {item.quantity}× {item.dishName}
                         </div>
-                        <div className="text-[10.5px] text-[#6F5442]">
-                          Added by <span className="font-bold text-[#D96B1B]">{item.participantName}</span> ·{' '}
+                        <div className="text-[10.5px] text-[#5C636A]">
+                          Added by <span className="font-bold text-[#6FA42A]">{item.participantName}</span> ·{' '}
                           {item.restaurantName}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-extrabold text-[#2C1A10]">₹{item.lineTotal}</span>
+                        <span className="font-mono font-extrabold text-[#161616]">₹{item.lineTotal}</span>
                         <button
                           type="button"
                           onClick={async () => {
                             const res = await api.removeGroupItem(group.code, item.id);
                             setGroup(res.group);
                           }}
-                          className="text-[#8F7360] hover:text-[#C0362C]"
+                          className="text-[#848C94] hover:text-[#C0362C]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -384,19 +384,19 @@ export function GroupOrderModal({
               </div>
 
               {group.items.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E7D2B9] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E8EC] pt-3">
                   <div>
-                    <div className="text-[10.5px] font-semibold text-[#6F5442]">
+                    <div className="text-[10.5px] font-semibold text-[#5C636A]">
                       Group Total (incl. delivery & GST)
                     </div>
-                    <div className="font-mono text-base font-extrabold text-[#2C1A10]">₹{group.total}</div>
+                    <div className="font-mono text-base font-extrabold text-[#161616]">₹{group.total}</div>
                   </div>
                   {user && user.id === group.hostUserId && (
                     <button
                       type="button"
                       onClick={loadToCart}
                       disabled={busy}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#D96B1B] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#B85612]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#6FA42A] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#5A891E]"
                     >
                       <ShoppingCart className="h-3.5 w-3.5" />
                       Load Group Feast into My Cart

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Clock,
@@ -123,7 +123,7 @@ export function RestaurantDetailPage() {
       <button
         type="button"
         onClick={() => navigate('/restaurants')}
-        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D96B1B] hover:underline"
+        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6FA42A] hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         {t('restDetail.backToExplore')}
@@ -138,7 +138,7 @@ export function RestaurantDetailPage() {
             alt={restaurant.name}
             className="h-full w-full"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#2C1A10]/85 via-[#2C1A10]/30 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#161616]/85 via-[#161616]/30 to-transparent" />
 
           <button
             type="button"
@@ -155,7 +155,7 @@ export function RestaurantDetailPage() {
               })
             }
             className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border shadow-md transition ${
-              fav ? 'border-[#D96B1B] bg-[#D96B1B] text-white' : 'border-white/70 bg-white/95 text-[#2C1A10]'
+              fav ? 'border-[#6FA42A] bg-[#6FA42A] text-white' : 'border-white/70 bg-white/95 text-[#161616]'
             }`}
             aria-label="Toggle favourite restaurant"
           >
@@ -187,26 +187,26 @@ export function RestaurantDetailPage() {
         </div>
 
         {/* Delivery & Hours Strip */}
-        <div className="grid gap-3 border-t border-[#F3E8E0] bg-[#FBF3E8] px-5 py-4 text-xs sm:grid-cols-3">
-          <div className="flex items-center gap-2 text-[#2C1A10]">
-            <MapPin className="h-4 w-4 shrink-0 text-[#D96B1B]" />
+        <div className="grid gap-3 border-t border-[#F3E8E0] bg-[#F8F9FB] px-5 py-4 text-xs sm:grid-cols-3">
+          <div className="flex items-center gap-2 text-[#161616]">
+            <MapPin className="h-4 w-4 shrink-0 text-[#6FA42A]" />
             <div>
               <div className="font-bold">{restaurant.city}</div>
-              <div className="text-[11px] text-[#6F5442]">
+              <div className="text-[11px] text-[#5C636A]">
                 {t('restDetail.kmAway', { km: restaurant.distanceKm.toFixed(1) })}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-[#2C1A10]">
-            <Clock className="h-4 w-4 shrink-0 text-[#D96B1B]" />
+          <div className="flex items-center gap-2 text-[#161616]">
+            <Clock className="h-4 w-4 shrink-0 text-[#6FA42A]" />
             <div>
               <div className="font-bold">{t('restDetail.hours', { hours: restaurant.openHours })}</div>
-              <div className="text-[11px] text-[#6F5442]">
+              <div className="text-[11px] text-[#5C636A]">
                 ETA {formatEta(restaurant.etaMinutes)} · {formatInr(fee)}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-[#2C1A10]">
+          <div className="flex items-center gap-2 text-[#161616]">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#22A06B]" />
             <div>
               <div className="font-bold">
@@ -215,14 +215,14 @@ export function RestaurantDetailPage() {
                   total: dishes.length,
                 })}
               </div>
-              <div className="text-[11px] text-[#6F5442]">{t('restDetail.guardrailsActive')}</div>
+              <div className="text-[11px] text-[#5C636A]">{t('restDetail.guardrailsActive')}</div>
             </div>
           </div>
         </div>
       </Card>
 
       {restaurant.injectionDetected && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[#FFD2B8] bg-[#FCE7CF] px-4 py-3 text-xs text-[#2C1A10]">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#FFD2B8] bg-[#FFF4DF] px-4 py-3 text-xs text-[#161616]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#22A06B]" />
           <span>{t('restDetail.injectionShield')}</span>
         </div>
@@ -231,12 +231,12 @@ export function RestaurantDetailPage() {
       {/* Search & Menu Category Pills */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F5442]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C636A]" />
           <input
             value={menuQuery}
             onChange={(e) => setMenuQuery(e.target.value)}
             placeholder={t('restDetail.searchMenu')}
-            className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-white pl-10 pr-4 text-sm outline-none focus:border-[#D96B1B]"
+            className="h-10 w-full rounded-xl border border-[#DDE2E8] bg-white pl-10 pr-4 text-sm outline-none focus:border-[#6FA42A]"
           />
         </div>
 
@@ -256,8 +256,8 @@ export function RestaurantDetailPage() {
               onClick={() => setCategoryFilter(f.id)}
               className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                 categoryFilter === f.id
-                  ? 'border-[#D96B1B] bg-[#D96B1B] text-white'
-                  : 'border-[#F0E3DA] bg-white text-[#2C1A10] hover:border-[#FFD2B8]'
+                  ? 'border-[#6FA42A] bg-[#6FA42A] text-white'
+                  : 'border-[#E6E8EC] bg-white text-[#161616] hover:border-[#FFD2B8]'
               }`}
             >
               {f.label}
@@ -324,10 +324,10 @@ export function RestaurantDetailPage() {
                       <RatingPill rating={dish.rating} />
                     </div>
 
-                    <div className="mt-1.5 block truncate text-sm font-extrabold text-[#2C1A10]">
+                    <div className="mt-1.5 block truncate text-sm font-extrabold text-[#161616]">
                       {dish.name}
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-[#6F5442]">{desc}</p>
+                    <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-[#5C636A]">{desc}</p>
 
                     {!dish.safeForUser && dish.blockedReasons[0] && (
                       <div className="mt-1.5 flex items-start gap-1 rounded-lg bg-[#FDEEEE] px-2 py-1 text-[10.5px] font-semibold text-[#E5484D]">
@@ -338,7 +338,7 @@ export function RestaurantDetailPage() {
                   </div>
 
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#F5ECE4] pt-2.5">
-                    <span className="text-sm font-extrabold text-[#2C1A10]">{formatInr(dish.price)}</span>
+                    <span className="text-sm font-extrabold text-[#161616]">{formatInr(dish.price)}</span>
                     <div className="flex items-center gap-2">
                       <Button
                         variant={dish.safeForUser && restaurant.isOpen ? 'primary' : 'danger'}
@@ -359,7 +359,7 @@ export function RestaurantDetailPage() {
 
       {/* Quick Cart Bar */}
       {cart && cart.itemCount > 0 && (
-        <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-2xl bg-[#D96B1B] px-5 py-3.5 text-white shadow-lg lg:bottom-6">
+        <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-2xl bg-[#6FA42A] px-5 py-3.5 text-white shadow-lg lg:bottom-6">
           <div className="flex items-center gap-3 text-xs font-extrabold sm:text-sm">
             <ShoppingCart className="h-4 w-4" />
             <span>
@@ -369,7 +369,7 @@ export function RestaurantDetailPage() {
           <Button
             variant="outline"
             size="sm"
-            className="border-white bg-white text-[#D96B1B] hover:bg-[#FCE7CF]"
+            className="border-white bg-white text-[#6FA42A] hover:bg-[#FFF4DF]"
             onClick={() => navigate('/assistant')}
           >
             {t('restDetail.viewCartCheckout')}

@@ -44,21 +44,21 @@ export function DesktopSidebar() {
     .join('');
 
   return (
-    <aside className="hidden w-[252px] shrink-0 flex-col border-r border-[#E7D2B9] bg-[#F6E9D7] text-[#2C1A10] lg:flex">
-      {/* Heritage Brand Header */}
+    <aside className="hidden w-[252px] shrink-0 flex-col border-r border-[#E6E8EC] bg-white text-[#161616] lg:flex">
+      {/* Mango-Gold Brand Header Strip */}
       <NavLink
         to="/assistant"
-        className="flex items-center gap-3 border-b border-[#E7D2B9] px-4 py-4 transition hover:bg-[#EFE0CB]/60"
+        className="flex items-center gap-3 border-b border-[#F5CD7D]/60 bg-gradient-to-r from-[#F7A623] to-[#FFB83D] px-4 py-4 transition hover:brightness-[0.98]"
       >
-        <GenieLogo size={38} className="shrink-0 rounded-xl shadow-xs ring-1 ring-[#D96B1B]/20" />
+        <GenieLogo size={38} className="shrink-0 rounded-xl shadow-xs ring-2 ring-white/80" />
         <div className="min-w-0">
-          <div className="truncate text-sm font-extrabold tracking-tight text-[#2C1A10]">{t('brand.name')}</div>
-          <div className="truncate text-[11px] font-semibold text-[#B85612]">{t('brand.tagline')}</div>
+          <div className="truncate text-sm font-black tracking-tight text-[#161616]">{t('brand.name')}</div>
+          <div className="truncate text-[11px] font-bold text-[#161616]/80">{t('brand.tagline')}</div>
         </div>
       </NavLink>
 
       {/* Primary Navigation */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+      <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4" aria-label="Main navigation">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -66,10 +66,10 @@ export function DesktopSidebar() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `group flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
+                `group flex min-h-[44px] items-center justify-between rounded-full px-4 py-2.5 text-sm font-extrabold transition ${
                   isActive
-                    ? 'bg-[#D96B1B] text-white shadow-[0_6px_16px_rgba(217,107,27,0.3)]'
-                    : 'text-[#5A3F2E] hover:bg-[#EFE0CB] hover:text-[#2C1A10]'
+                    ? 'bg-[#8CC63F] text-[#161616] shadow-[0_6px_16px_rgba(140,198,63,0.3)]'
+                    : 'text-[#5C636A] hover:bg-[#FFF4DF] hover:text-[#161616]'
                 }`
               }
             >
@@ -78,7 +78,7 @@ export function DesktopSidebar() {
                   <span className="flex items-center gap-3">
                     <Icon
                       className={`h-4 w-4 ${
-                        isActive ? 'text-white' : 'text-[#8F7360] group-hover:text-[#D96B1B]'
+                        isActive ? 'text-[#161616]' : 'text-[#848C94] group-hover:text-[#F7A623]'
                       }`}
                     />
                     <span>{item.label}</span>
@@ -86,7 +86,7 @@ export function DesktopSidebar() {
                   {item.badge !== undefined && item.badge > 0 && (
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
-                        isActive ? 'bg-white text-[#D96B1B]' : 'bg-[#D96B1B] text-white'
+                        isActive ? 'bg-[#161616] text-white' : 'bg-[#F7A623] text-[#161616]'
                       }`}
                     >
                       {item.badge}
@@ -99,23 +99,23 @@ export function DesktopSidebar() {
         })}
       </nav>
 
-      {/* Sidebar Footer: Warm Ivory User Card + Logout + Guardrails Pills */}
+      {/* Sidebar Footer: Crisp User Card + Guardrail Pills */}
       {user && (
-        <div className="space-y-2.5 border-t border-[#E7D2B9] bg-[#F1E1CB]/80 p-3">
-          <div className="rounded-2xl border border-[#E7D2B9] bg-[#FFFBF5] p-3 shadow-2xs">
+        <div className="space-y-2.5 border-t border-[#E6E8EC] bg-[#F8F9FB] p-3">
+          <div className="rounded-2xl border border-[#E6E8EC] bg-white p-3 shadow-2xs">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#D96B1B] to-[#E98A3A] text-xs font-extrabold text-white ring-2 ring-[#FCE7CF]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F7A623] to-[#FFB83D] text-xs font-black text-[#161616] ring-2 ring-[#FFF4DF]">
                 {initials || 'TG'}
               </div>
               <div className="min-w-0">
-                <div className="truncate text-xs font-extrabold text-[#2C1A10]">{user.name}</div>
-                <div className="truncate text-[11px] font-medium text-[#6F5442]">{user.city}</div>
+                <div className="truncate text-xs font-extrabold text-[#161616]">{user.name}</div>
+                <div className="truncate text-[11px] font-medium text-[#5C636A]">{user.city}</div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="mt-2.5 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] py-1.5 text-xs font-bold text-[#5A3F2E] transition hover:border-[#C0362C]/50 hover:bg-[#FDE8E6] hover:text-[#9C2921]"
+              className="mt-2.5 flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] py-1.5 text-xs font-bold text-[#5C636A] transition hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
             >
               <LogOut className="h-3.5 w-3.5" />
               {t('nav.logout')}
@@ -123,22 +123,22 @@ export function DesktopSidebar() {
           </div>
 
           <div className="flex flex-wrap gap-1.5 px-0.5">
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#B6E2CA] bg-[#E4F5EC] px-2 py-0.5 text-[10px] font-extrabold text-[#17663E]">
-              <ShieldCheck className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-2 py-0.5 text-[10px] font-extrabold text-[#3E6816]">
+              <ShieldCheck className="h-3 w-3 text-[#76AD2E]" />
               {t('nav.guardrailsActive')}
             </span>
-            <span className="rounded-lg border border-[#B6E2CA] bg-[#E4F5EC] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#17663E]">
+            <span className="rounded-full border border-[#C6E49A] bg-[#F1F9E4] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#3E6816]">
               {translateDiet(uiLanguage, user.diet)}
             </span>
             {user.allergens.slice(0, 2).map((a) => (
               <span
                 key={a}
-                className="rounded-lg border border-[#F3CF94] bg-[#FEF0D6] px-2 py-0.5 text-[10px] font-extrabold text-[#9A500C]"
+                className="rounded-full border border-[#F5CD7D] bg-[#FFF4DF] px-2 py-0.5 text-[10px] font-extrabold text-[#925206]"
               >
                 No {translateAllergen(uiLanguage, a)}
               </span>
             ))}
-            <span className="rounded-lg border border-[#E8C298] bg-[#FCE7CF] px-2 py-0.5 text-[10px] font-extrabold text-[#9A420A]">
+            <span className="rounded-full border border-[#E6E8EC] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#161616]">
               Budget: {formatInr(user.budget)}
             </span>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -230,12 +230,12 @@ export function OrderTrackingPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6">
       {/* Top Bar: Back + Header Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7D2B9] bg-white px-4 py-3.5 shadow-xs sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E8EC] bg-white px-4 py-3.5 shadow-xs sm:px-5">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => navigate('/orders')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-3 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] px-3 text-xs font-extrabold text-[#161616] transition hover:border-[#6FA42A] hover:text-[#6FA42A]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{t('nav.orders')}</span>
@@ -243,7 +243,7 @@ export function OrderTrackingPage() {
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-base font-extrabold text-[#2C1A10] sm:text-lg">
+              <h1 className="font-mono text-base font-extrabold text-[#161616] sm:text-lg">
                 Order #{order.id}
               </h1>
               {/* Live SSE Connected Emerald Badge */}
@@ -253,7 +253,7 @@ export function OrderTrackingPage() {
                     ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
                     : sseState === 'polling'
                       ? 'border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]'
-                      : 'border-[#E7D2B9] bg-[#F5E8D6] text-[#6F5442]'
+                      : 'border-[#E6E8EC] bg-[#F2F4F6] text-[#5C636A]'
                 }`}
               >
                 <Radio
@@ -272,7 +272,7 @@ export function OrderTrackingPage() {
                         : 'Connecting SSE...'}
               </span>
             </div>
-            <p className="mt-0.5 text-[11.5px] font-medium text-[#8F7360]">
+            <p className="mt-0.5 text-[11.5px] font-medium text-[#848C94]">
               {order.restaurantNames.join(', ')} · {new Date(order.createdAt).toLocaleString()}
             </p>
           </div>
@@ -284,14 +284,14 @@ export function OrderTrackingPage() {
             type="button"
             disabled={syncingMcp}
             onClick={() => void handleTrackViaMcp()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-3 py-1.5 text-xs font-extrabold text-[#B85612] transition hover:bg-[#D96B1B] hover:text-white disabled:opacity-60"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#F5CD7D] bg-[#FFF4DF] px-3 py-1.5 text-xs font-extrabold text-[#5A891E] transition hover:bg-[#6FA42A] hover:text-white disabled:opacity-60"
           >
             <Terminal className="h-3.5 w-3.5" />
             <span>{syncingMcp ? 'Syncing MCP...' : 'Track via MCP'}</span>
           </button>
 
           {/* Estimated Delivery Time Chip */}
-          <div className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#332015] px-3.5 py-1.5 text-xs font-extrabold text-white">
+          <div className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1A1A1A] px-3.5 py-1.5 text-xs font-extrabold text-white">
             <Clock className="h-3.5 w-3.5 text-[#FB923C]" />
             <span>
               {isCancelled
@@ -310,24 +310,24 @@ export function OrderTrackingPage() {
         <div className="space-y-4 lg:col-span-6">
           <Card className="space-y-5">
             {/* ETA Headline & Origin */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7D2B9] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6E8EC] pb-4">
               <div>
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#D96B1B]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#6FA42A]">
                   {isCancelled
                     ? 'Order Cancelled'
                     : isDelivered
                       ? 'Order Completed'
                       : translateOrderStatus(uiLanguage, order.status)}
                 </div>
-                <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#2C1A10]">
+                <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#161616]">
                   {isCancelled
                     ? 'Order was cancelled'
                     : isDelivered
                       ? 'Delivered! Enjoy your meal'
                       : `Arriving in ${order.remainingMinutes} mins`}
                 </h2>
-                <p className="mt-1 text-xs font-semibold text-[#6F5442]">
-                  From <strong className="text-[#2C1A10]">{order.restaurantNames.join(', ')}</strong>
+                <p className="mt-1 text-xs font-semibold text-[#5C636A]">
+                  From <strong className="text-[#161616]">{order.restaurantNames.join(', ')}</strong>
                 </p>
               </div>
 
@@ -335,7 +335,7 @@ export function OrderTrackingPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  leftIcon={<FastForward className="h-3.5 w-3.5 text-[#D96B1B]" />}
+                  leftIcon={<FastForward className="h-3.5 w-3.5 text-[#6FA42A]" />}
                   onClick={async () => {
                     await advanceOrder(order.id);
                     const refreshed = await api.order(order.id);
@@ -348,7 +348,7 @@ export function OrderTrackingPage() {
               )}
             </div>
 
-            {/* 5-Step Horizontal Progress Stepper (Emerald done, #D96B1B active, Slate pending) */}
+            {/* 5-Step Horizontal Progress Stepper (Emerald done, #6FA42A active, Slate pending) */}
             {!isCancelled ? (
               <div className="overflow-x-auto pb-1">
                 <div className="relative grid min-w-[340px] grid-cols-5 gap-1">
@@ -361,14 +361,14 @@ export function OrderTrackingPage() {
                           {idx > 0 && (
                             <span
                               className={`absolute left-0 right-1/2 top-1/2 h-[3px] -translate-y-1/2 ${
-                                idx <= currentIdx ? 'bg-[#16A34A]' : 'bg-[#DFC4A6]'
+                                idx <= currentIdx ? 'bg-[#16A34A]' : 'bg-[#DDE2E8]'
                               }`}
                             />
                           )}
                           {idx < TRACKING_STATUS_ORDER.length - 1 && (
                             <span
                               className={`absolute left-1/2 right-0 top-1/2 h-[3px] -translate-y-1/2 ${
-                                idx < currentIdx ? 'bg-[#16A34A]' : 'bg-[#DFC4A6]'
+                                idx < currentIdx ? 'bg-[#16A34A]' : 'bg-[#DDE2E8]'
                               }`}
                             />
                           )}
@@ -377,8 +377,8 @@ export function OrderTrackingPage() {
                               completed
                                 ? 'border-[#16A34A] bg-[#16A34A] text-white'
                                 : active
-                                  ? 'border-[#D96B1B] bg-[#D96B1B] text-white ring-4 ring-[#FCE7CF]'
-                                  : 'border-[#DFC4A6] bg-white text-[#8F7360]'
+                                  ? 'border-[#6FA42A] bg-[#6FA42A] text-white ring-4 ring-[#FFF4DF]'
+                                  : 'border-[#DDE2E8] bg-white text-[#848C94]'
                             }`}
                           >
                             {completed ? <Check className="h-3.5 w-3.5" /> : idx + 1}
@@ -386,7 +386,7 @@ export function OrderTrackingPage() {
                         </div>
                         <span
                           className={`mt-1.5 text-[10px] font-extrabold leading-tight ${
-                            active ? 'text-[#D96B1B]' : completed ? 'text-[#15803D]' : 'text-[#8F7360]'
+                            active ? 'text-[#6FA42A]' : completed ? 'text-[#15803D]' : 'text-[#848C94]'
                           }`}
                         >
                           {translateOrderStatus(uiLanguage, st)}
@@ -405,21 +405,21 @@ export function OrderTrackingPage() {
 
             {/* Rider Card */}
             {!isCancelled && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7D2B9] bg-[#FBF3E8] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E8EC] bg-[#F8F9FB] p-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#332015] text-xs font-extrabold text-white ring-2 ring-[#E8C298]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1A1A1A] text-xs font-extrabold text-white ring-2 ring-[#F5CD7D]">
                     {rider.initials}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-extrabold text-[#2C1A10]">{rider.name}</span>
+                      <span className="truncate text-sm font-extrabold text-[#161616]">{rider.name}</span>
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10.5px] font-extrabold text-[#15803D]">
                         <Star className="h-3 w-3 fill-[#16A34A] text-[#16A34A]" />
                         {rider.rating}
                       </span>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#6F5442]">
-                      <span className="font-mono font-bold text-[#2C1A10]">{rider.vehicle}</span>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#5C636A]">
+                      <span className="font-mono font-bold text-[#161616]">{rider.vehicle}</span>
                       <span>·</span>
                       <span>
                         {pickupEvent
@@ -435,9 +435,9 @@ export function OrderTrackingPage() {
                   onClick={() =>
                     showToast(`Simulated rider call: ${rider.name} (${rider.phone})`, 'info')
                   }
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DFC4A6] bg-white px-3.5 text-xs font-extrabold text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DDE2E8] bg-white px-3.5 text-xs font-extrabold text-[#161616] transition hover:border-[#6FA42A] hover:text-[#6FA42A]"
                 >
-                  <Phone className="h-3.5 w-3.5 text-[#D96B1B]" />
+                  <Phone className="h-3.5 w-3.5 text-[#6FA42A]" />
                   <span>Call Rider</span>
                 </button>
               </div>
@@ -462,9 +462,9 @@ export function OrderTrackingPage() {
             )}
 
             {/* Itemized Order Summary */}
-            <div className="space-y-3 border-t border-[#E7D2B9] pt-4">
+            <div className="space-y-3 border-t border-[#E6E8EC] pt-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#6F5442]">
+                <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#5C636A]">
                   {t('tracking.orderDetails')}
                 </h3>
                 <Badge tone="neutral">
@@ -477,38 +477,38 @@ export function OrderTrackingPage() {
                 {order.items.map((item) => (
                   <div
                     key={item.dishId}
-                    className="flex items-start justify-between gap-2 border-b border-[#F5E8D6] pb-2 last:border-0"
+                    className="flex items-start justify-between gap-2 border-b border-[#F2F4F6] pb-2 last:border-0"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-[#2C1A10]">
+                      <div className="font-bold text-[#161616]">
                         {item.quantity}× {item.name}
                       </div>
-                      <div className="text-[11px] text-[#8F7360]">{item.restaurantName}</div>
+                      <div className="text-[11px] text-[#848C94]">{item.restaurantName}</div>
                     </div>
-                    <span className="shrink-0 font-mono font-bold text-[#2C1A10]">
+                    <span className="shrink-0 font-mono font-bold text-[#161616]">
                       {formatInr(item.lineTotal)}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="space-y-1 rounded-xl bg-[#FBF3E8] p-3 text-xs">
-                <div className="flex justify-between text-[#6F5442]">
+              <div className="space-y-1 rounded-xl bg-[#F8F9FB] p-3 text-xs">
+                <div className="flex justify-between text-[#5C636A]">
                   <span>{t('cart.itemSubtotal')}</span>
                   <span className="font-mono">{formatInr(order.subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-[#6F5442]">
+                <div className="flex justify-between text-[#5C636A]">
                   <span>Packaging &amp; Delivery + GST</span>
                   <span className="font-mono">{formatInr(order.deliveryFee + order.gst)}</span>
                 </div>
-                <div className="flex justify-between border-t border-[#E7D2B9] pt-2 text-sm font-extrabold text-[#2C1A10]">
+                <div className="flex justify-between border-t border-[#E6E8EC] pt-2 text-sm font-extrabold text-[#161616]">
                   <span>{t('cart.totalAmount')}</span>
                   <span className="font-mono">{formatInr(order.total)}</span>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5 text-xs text-[#6F5442]">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#D96B1B]" />
+              <div className="flex items-start gap-2 rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] p-2.5 text-xs text-[#5C636A]">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#6FA42A]" />
                 <span>{order.deliveryAddress}</span>
               </div>
 
@@ -530,7 +530,7 @@ export function OrderTrackingPage() {
                     <button
                       type="button"
                       disabled
-                      className="flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#E7D2B9] bg-[#F5E8D6] px-4 text-xs font-bold text-[#8F7360]"
+                      className="flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#E6E8EC] bg-[#F2F4F6] px-4 text-xs font-bold text-[#848C94]"
                     >
                       <Lock className="h-3.5 w-3.5" />
                       <span>
@@ -558,22 +558,22 @@ export function OrderTrackingPage() {
           </div>
 
           <Card className="space-y-2.5">
-            <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#6F5442]">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#5C636A]">
               {t('tracking.statusTimeline')}
             </h3>
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
               {order.timeline.map((ev, idx) => (
                 <div
                   key={`${ev.status}-${idx}`}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5 text-xs"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] p-2.5 text-xs"
                 >
                   <div>
-                    <div className="font-extrabold text-[#D96B1B]">
+                    <div className="font-extrabold text-[#6FA42A]">
                       {translateOrderStatus(uiLanguage, ev.status)}
                     </div>
-                    <div className="mt-0.5 text-[#2C1A10]">{ev.note}</div>
+                    <div className="mt-0.5 text-[#161616]">{ev.note}</div>
                   </div>
-                  <span className="shrink-0 font-mono text-[10.5px] text-[#8F7360]">
+                  <span className="shrink-0 font-mono text-[10.5px] text-[#848C94]">
                     {new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -585,12 +585,12 @@ export function OrderTrackingPage() {
 
       {/* POST-ORDER EXCITING OFFER + REFER & EARN ₹100 CELEBRATION CARD */}
       {!isCancelled && orderReward && (
-        <Card className="border-[#E8C298] bg-gradient-to-r from-[#FFFBF5] via-[#FCE7CF]/55 to-[#FEF0D6]/75">
+        <Card className="border-[#F5CD7D] bg-gradient-to-r from-[#FFFFFF] via-[#FFF4DF]/55 to-[#FEF0D6]/75">
           <div className="grid gap-4 md:grid-cols-2">
             {/* Unlocked Post-Order Offer */}
-            <div className="flex flex-col justify-between space-y-2.5 rounded-2xl border border-[#E8C298] bg-[#FFFBF5] p-4">
+            <div className="flex flex-col justify-between space-y-2.5 rounded-2xl border border-[#F5CD7D] bg-[#FFFFFF] p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D96B1B]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6FA42A]">
                   <Gift className="h-4 w-4" />
                   Post-Order Reward Unlocked!
                 </span>
@@ -599,11 +599,11 @@ export function OrderTrackingPage() {
               {orderReward.coupon ? (
                 <>
                   <div>
-                    <div className="text-base font-extrabold text-[#2C1A10]">{orderReward.coupon.title}</div>
-                    <p className="mt-0.5 text-xs text-[#6F5442]">{orderReward.coupon.description}</p>
+                    <div className="text-base font-extrabold text-[#161616]">{orderReward.coupon.title}</div>
+                    <p className="mt-0.5 text-xs text-[#5C636A]">{orderReward.coupon.description}</p>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#DFC4A6] bg-[#FBF3E8] px-3 py-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-sm font-extrabold text-[#D96B1B]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#DDE2E8] bg-[#F8F9FB] px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-sm font-extrabold text-[#6FA42A]">
                       <Tag className="h-3.5 w-3.5" />
                       {orderReward.coupon.code}
                     </span>
@@ -615,7 +615,7 @@ export function OrderTrackingPage() {
                         showToast(`Coupon ${orderReward.coupon!.code} copied!`, 'success');
                         setTimeout(() => setCopiedReward(null), 1800);
                       }}
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#D96B1B] px-3 text-[11px] font-extrabold text-white transition hover:bg-[#B85612]"
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#6FA42A] px-3 text-[11px] font-extrabold text-white transition hover:bg-[#5A891E]"
                     >
                       {copiedReward === 'coupon' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                       {copiedReward === 'coupon' ? 'Copied!' : 'Copy Coupon'}
@@ -623,23 +623,23 @@ export function OrderTrackingPage() {
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-[#6F5442]">
+                <p className="text-xs text-[#5C636A]">
                   Check Group &amp; Rewards to view all your active post-order coupons!
                 </p>
               )}
             </div>
 
             {/* Refer & Earn ₹100 Box */}
-            <div className="flex flex-col justify-between space-y-2.5 rounded-2xl border border-[#E8C298] bg-[#FFFBF5] p-4">
+            <div className="flex flex-col justify-between space-y-2.5 rounded-2xl border border-[#F5CD7D] bg-[#FFFFFF] p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2C1A10]">
-                  <Sparkles className="h-4 w-4 text-[#D96B1B]" />
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#161616]">
+                  <Sparkles className="h-4 w-4 text-[#6FA42A]" />
                   Refer a Friend &amp; Earn {formatInr(orderReward.rewardPerReferralInr)}
                 </span>
               </div>
-              <p className="text-xs text-[#6F5442]">
+              <p className="text-xs text-[#5C636A]">
                 Share your invite link — when a friend signs up with{' '}
-                <span className="font-mono font-extrabold text-[#2C1A10]">{orderReward.referralCode}</span>, BOTH of you earn a flat{' '}
+                <span className="font-mono font-extrabold text-[#161616]">{orderReward.referralCode}</span>, BOTH of you earn a flat{' '}
                 <strong className="text-[#17663E]">₹100 OFF coupon</strong>!
               </p>
               <div className="flex flex-wrap gap-2">
@@ -655,7 +655,7 @@ export function OrderTrackingPage() {
                     showToast('Referral invite link copied!', 'success');
                     setTimeout(() => setCopiedReward(null), 1800);
                   }}
-                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2C1A10] px-3 text-xs font-extrabold text-[#FFFBF5] transition hover:bg-[#4A3222]"
+                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#161616] px-3 text-xs font-extrabold text-[#FFFFFF] transition hover:bg-[#4A3222]"
                 >
                   {copiedReward === 'ref' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedReward === 'ref' ? 'Link Copied!' : 'Copy Invite Link'}

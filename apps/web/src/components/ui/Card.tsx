@@ -16,9 +16,9 @@ export function Card({
 
   return (
     <div
-      className={`rounded-2xl border border-[#E7D2B9] bg-[#FFFBF5] shadow-[0_6px_18px_rgba(74,44,24,0.06)] ${
+      className={`rounded-2xl border border-[#E6E8EC] bg-white shadow-[0_6px_18px_rgba(22,22,22,0.05)] ${
         interactive
-          ? 'transition duration-200 hover:-translate-y-0.5 hover:border-[#D96B1B]/60 hover:shadow-[0_12px_26px_rgba(74,44,24,0.1)]'
+          ? 'transition duration-200 hover:-translate-y-0.5 hover:border-[#F7A623] hover:shadow-[0_12px_26px_rgba(247,166,35,0.14)]'
           : ''
       } ${padClass} ${className}`}
       {...props}

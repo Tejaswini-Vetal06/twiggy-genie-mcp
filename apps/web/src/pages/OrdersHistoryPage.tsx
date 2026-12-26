@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { Clock, Lock, Navigation, RotateCcw, Search, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState } from '../components/ui';
@@ -57,8 +57,8 @@ export function OrdersHistoryPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#2C1A10]">{t('orders.title')}</h1>
-          <p className="text-xs text-[#8F7360]">{t('orders.subtitle')}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#161616]">{t('orders.title')}</h1>
+          <p className="text-xs text-[#848C94]">{t('orders.subtitle')}</p>
         </div>
         <Button variant="primary" size="sm" onClick={() => navigate('/assistant')}>
           {t('common.askTwiggyAi')}
@@ -66,7 +66,7 @@ export function OrdersHistoryPage() {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-2xl border border-[#E7D2B9] bg-white p-1 text-xs font-bold">
+        <div className="inline-flex rounded-2xl border border-[#E6E8EC] bg-white p-1 text-xs font-bold">
           {(
             [
               { id: 'all', label: t('orders.tabAll', { count: orders.length }) },
@@ -79,7 +79,7 @@ export function OrdersHistoryPage() {
               type="button"
               onClick={() => setTab(tabOpt.id)}
               className={`min-h-[38px] rounded-xl px-4 py-1.5 transition ${
-                tab === tabOpt.id ? 'bg-[#D96B1B] text-white' : 'text-[#6F5442] hover:text-[#2C1A10]'
+                tab === tabOpt.id ? 'bg-[#6FA42A] text-white' : 'text-[#5C636A] hover:text-[#161616]'
               }`}
             >
               {tabOpt.label}
@@ -88,12 +88,12 @@ export function OrdersHistoryPage() {
         </div>
 
         <div className="relative sm:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8F7360]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#848C94]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('orders.searchPlaceholder')}
-            className="h-10 w-full rounded-xl border border-[#DFC4A6] bg-white pl-10 pr-3 text-xs text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+            className="h-10 w-full rounded-xl border border-[#DDE2E8] bg-white pl-10 pr-3 text-xs text-[#161616] outline-none focus:border-[#6FA42A]"
           />
         </div>
       </div>
@@ -117,7 +117,7 @@ export function OrdersHistoryPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-extrabold text-[#2C1A10]">Order #{ord.id}</span>
+                      <span className="font-mono text-sm font-extrabold text-[#161616]">Order #{ord.id}</span>
                       <Badge
                         tone={
                           ord.status === 'DELIVERED'
@@ -136,18 +136,18 @@ export function OrdersHistoryPage() {
                         </Badge>
                       )}
                     </div>
-                    <h3 className="mt-1.5 text-sm font-extrabold text-[#2C1A10]">
+                    <h3 className="mt-1.5 text-sm font-extrabold text-[#161616]">
                       {ord.restaurantNames.join(', ')}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#8F7360]">
+                    <p className="mt-0.5 text-xs text-[#848C94]">
                       {new Date(ord.createdAt).toLocaleString()} · {ord.deliveryAddress}
                     </p>
                   </div>
 
                   <div className="text-right">
-                    <div className="font-mono text-lg font-extrabold text-[#2C1A10]">{formatInr(ord.total)}</div>
-                    <div className="flex items-center justify-end gap-1 text-xs font-semibold text-[#6F5442]">
-                      <Clock className="h-3.5 w-3.5 text-[#D96B1B]" />
+                    <div className="font-mono text-lg font-extrabold text-[#161616]">{formatInr(ord.total)}</div>
+                    <div className="flex items-center justify-end gap-1 text-xs font-semibold text-[#5C636A]">
+                      <Clock className="h-3.5 w-3.5 text-[#6FA42A]" />
                       {active
                         ? `~${ord.remainingMinutes} ${t('common.min')}`
                         : t('common.itemsCount', { count: ord.items.length })}
@@ -155,11 +155,11 @@ export function OrdersHistoryPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-3.5 py-2.5 text-xs text-[#2C1A10]">
+                <div className="rounded-xl border border-[#E6E8EC] bg-[#F8F9FB] px-3.5 py-2.5 text-xs text-[#161616]">
                   {ord.items.map((item) => `${item.quantity}× ${item.name} (${formatInr(item.lineTotal)})`).join('  ·  ')}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7D2B9] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E8EC] pt-3">
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant={active ? 'primary' : 'outline'}
@@ -190,7 +190,7 @@ export function OrdersHistoryPage() {
                       {t('tracking.cancelOrder')}
                     </Button>
                   ) : ord.status !== 'CANCELLED' ? (
-                    <span className="inline-flex items-center gap-1 rounded-xl border border-[#E7D2B9] bg-[#F5E8D6] px-3 py-1.5 text-[11px] font-semibold text-[#8F7360]">
+                    <span className="inline-flex items-center gap-1 rounded-xl border border-[#E6E8EC] bg-[#F2F4F6] px-3 py-1.5 text-[11px] font-semibold text-[#848C94]">
                       <Lock className="h-3 w-3" />
                       Cancel locked
                     </span>

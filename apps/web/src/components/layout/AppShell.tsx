@@ -29,7 +29,7 @@ export function AppShell() {
 
   return (
     <div
-      className={`flex bg-[#FBF3E8] text-[#2C1A10] ${
+      className={`flex bg-[#F8F9FB] text-[#161616] ${
         isAssistantPage ? 'h-dvh overflow-hidden' : 'min-h-screen'
       }`}
     >

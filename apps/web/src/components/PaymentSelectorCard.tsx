@@ -39,10 +39,10 @@ export function PaymentSelectorCard({
   const canPlace = method !== null && (method !== 'UPI' || Boolean(upiProofName));
 
   return (
-    <div className="mt-3 space-y-2.5 rounded-xl border border-[#E6DDD0] bg-[#FCF9F4] p-3">
+    <div className="mt-3 space-y-2.5 rounded-2xl border border-[#E6E8EC] bg-[#F8F9FB] p-3">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="font-bold text-[#1F1915]">{t('payment.chooseDemo')}</span>
-        <span className="rounded bg-[#EFE8DD] px-1.5 py-0.5 font-mono text-[10px] text-[#5E5247]">
+        <span className="font-bold text-[#161616]">{t('payment.chooseDemo')}</span>
+        <span className="rounded-full bg-[#FFF4DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#925206]">
           {preview.confirmationId.slice(0, 14)}…
         </span>
       </div>
@@ -55,10 +55,10 @@ export function PaymentSelectorCard({
               key={m.value}
               type="button"
               onClick={() => setMethod(m.value)}
-              className={`flex flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left transition ${
+              className={`flex flex-col items-start gap-0.5 rounded-xl border px-2.5 py-2 text-left transition ${
                 active
-                  ? 'border-[#E0531F] bg-[#FFF1EA] text-[#9A3412]'
-                  : 'border-[#E3D9CB] bg-white text-[#4E433A] hover:border-[#CBBCAE]'
+                  ? 'border-[#8CC63F] bg-[#F1F9E4] text-[#3E6816]'
+                  : 'border-[#E6E8EC] bg-white text-[#5C636A] hover:border-[#F7A623]'
               }`}
             >
               <div className="flex items-center gap-1 text-[11px] font-bold">
@@ -116,10 +116,10 @@ export function PaymentSelectorCard({
           type="button"
           disabled={!canPlace}
           onClick={() => method && onConfirm(method, method === 'UPI' ? upiProofName : undefined)}
-          className={`rounded-lg px-3.5 py-1.5 text-xs font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-45 ${
+          className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
             preview.requiresHighValueReconfirmation
-              ? 'bg-amber-600 hover:bg-amber-700'
-              : 'bg-[#E0531F] hover:bg-[#C64516]'
+              ? 'bg-[#F7A623] text-[#161616] hover:bg-[#E29214]'
+              : 'bg-[#8CC63F] text-[#161616] hover:bg-[#76AD2E] hover:text-white'
           }`}
         >
           {!method

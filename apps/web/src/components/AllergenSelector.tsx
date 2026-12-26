@@ -51,9 +51,8 @@ export function AllergenSelector({
 
   return (
     <div className="space-y-2">
-      {label && <span className="block text-xs font-bold text-[#2C1A10]">{label}</span>}
+      {label && <span className="block text-xs font-bold text-[#161616]">{label}</span>}
 
-      {/* Preset + Custom Selected Pills */}
       <div className="flex flex-wrap gap-1.5">
         {allChips.map((a) => {
           const active = selected.includes(a);
@@ -66,21 +65,20 @@ export function AllergenSelector({
               onClick={() => toggle(a)}
               className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                 active
-                  ? 'border-[#C0362C] bg-[#FDE8E6] text-[#9C2921]'
-                  : 'border-[#E7D2B9] bg-[#FBF3E8] text-[#6F5442] hover:border-[#D96B1B]'
+                  ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]'
+                  : 'border-[#E6E8EC] bg-[#F2F4F6] text-[#5C636A] hover:border-[#F7A623]'
               }`}
               title={active ? `Remove ${displayLabel}` : `Block ${displayLabel}`}
             >
               {active ? `✕ ${displayLabel}` : displayLabel}
               {isCustom && active && (
-                <span className="ml-1 rounded bg-[#9C2921]/10 px-1 text-[9px] uppercase">custom</span>
+                <span className="ml-1 rounded bg-[#991B1B]/10 px-1 text-[9px] uppercase">custom</span>
               )}
             </button>
           );
         })}
       </div>
 
-      {/* Custom Allergy Input */}
       <div className="flex items-center gap-1.5">
         <input
           type="text"
@@ -94,24 +92,24 @@ export function AllergenSelector({
           }}
           placeholder="Add any allergy (e.g. mushroom, garlic, coconut, sesame)..."
           className={`${
-            compact ? 'h-8 text-xs' : 'h-9 text-xs'
-          } min-w-0 flex-1 rounded-xl border border-[#DFC4A6] bg-white px-3 text-[#2C1A10] outline-none placeholder:text-[#8F7360] focus:border-[#D96B1B]`}
+            compact ? 'h-9 text-xs' : 'h-10 text-xs'
+          } min-w-0 flex-1 rounded-full border border-[#E2E5EA] bg-[#ECEEF0] px-3.5 text-[#161616] outline-none placeholder:text-[#7A828A] focus:border-[#8CC63F] focus:bg-white`}
         />
         <button
           type="button"
           onClick={addCustom}
           disabled={draft.trim().length < 2}
           className={`${
-            compact ? 'h-8 px-2.5' : 'h-9 px-3'
-          } inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#D96B1B] text-xs font-extrabold text-white transition hover:bg-[#B85612] disabled:cursor-not-allowed disabled:opacity-45`}
+            compact ? 'h-9 px-3.5' : 'h-10 px-4'
+          } inline-flex shrink-0 items-center gap-1 rounded-full bg-[#8CC63F] text-xs font-extrabold text-[#161616] transition hover:bg-[#76AD2E] hover:text-white disabled:cursor-not-allowed disabled:opacity-45`}
         >
           <Plus className="h-3.5 w-3.5" />
           Add
         </button>
       </div>
 
-      <p className="flex items-center gap-1 text-[10.5px] font-medium text-[#6F5442]">
-        <ShieldAlert className="h-3 w-3 shrink-0 text-[#D96B1B]" />
+      <p className="flex items-center gap-1 text-[10.5px] font-medium text-[#5C636A]">
+        <ShieldAlert className="h-3 w-3 shrink-0 text-[#F7A623]" />
         Twiggy Genie &amp; MCP enforce every custom allergy you add here automatically.
       </p>
     </div>

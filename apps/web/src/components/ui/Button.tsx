@@ -5,19 +5,19 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#D96B1B] text-white shadow-[0_6px_18px_rgba(217,107,27,0.26)] hover:bg-[#B85612] active:scale-[0.98]',
+    'bg-[#8CC63F] text-[#161616] shadow-[0_6px_16px_rgba(140,198,63,0.3)] hover:bg-[#76AD2E] hover:text-white active:scale-[0.98]',
   secondary:
-    'bg-[#FCE7CF] text-[#9A420A] border border-[#E8C298] hover:bg-[#F7D7B5] active:scale-[0.98]',
+    'bg-[#FFF4DF] text-[#925206] border border-[#F5CD7D] hover:bg-[#FDE1A9] active:scale-[0.98]',
   outline:
-    'bg-[#FFFBF5] text-[#2C1A10] border border-[#DFC4A6] hover:border-[#D96B1B] hover:text-[#B85612] active:scale-[0.98]',
-  ghost: 'bg-transparent text-[#6F5442] hover:bg-[#F5E8D6] hover:text-[#2C1A10]',
-  danger: 'bg-[#FDE8E6] text-[#9C2921] border border-[#F5B7B1] hover:bg-[#FAD2CE] active:scale-[0.98]',
+    'bg-white text-[#161616] border border-[#E2E5EA] hover:border-[#8CC63F] hover:text-[#3E6816] active:scale-[0.98]',
+  ghost: 'bg-transparent text-[#5C636A] hover:bg-[#F2F4F6] hover:text-[#161616]',
+  danger: 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] hover:bg-[#FEE2E2] active:scale-[0.98]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[36px] px-3 text-xs rounded-xl gap-1.5',
-  md: 'min-h-[42px] px-4 text-sm rounded-xl gap-2',
-  lg: 'min-h-[46px] px-6 text-sm rounded-2xl gap-2',
+  sm: 'min-h-[36px] px-3.5 text-xs rounded-full gap-1.5',
+  md: 'min-h-[42px] px-5 text-sm rounded-full gap-2',
+  lg: 'min-h-[46px] px-6 text-sm rounded-full gap-2',
 };
 
 export function Button({
@@ -40,7 +40,7 @@ export function Button({
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center font-bold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center font-extrabold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     >
       {loading ? (

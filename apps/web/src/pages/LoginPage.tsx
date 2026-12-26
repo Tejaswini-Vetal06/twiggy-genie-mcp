@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight,
   Check,
   Copy,
-  Database,
   Eye,
   EyeOff,
   Globe,
   KeyRound,
   MapPin,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -20,7 +17,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { AllergenSelector } from '../components/AllergenSelector';
 import { GenieLogo } from '../components/GenieLogo';
-import { Button, GenieMascot, Modal } from '../components/ui';
+import { Button, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/ChatContext';
 import { useToast } from '../context/ToastContext';
@@ -32,115 +29,22 @@ const DIET_VALUES: Diet[] = ['veg', 'jain', 'eggetarian', 'nonveg'];
 
 const LIVE_DEMO_ACCOUNTS = [
   {
+    shortLabel: 'Aarav · Veg (Hyd)',
     label: 'Aarav Mehta',
     email: 'demo.veg@twiggy.app',
     password: 'TwiggyDemo@123',
     city: 'Hyderabad',
-    diet: 'veg' as Diet,
-    meta: 'Hyderabad · Veg · No Peanut · ₹500',
+    meta: 'Veg · No Peanut · ₹500',
+    dot: '#8CC63F',
   },
   {
+    shortLabel: 'Priya · Jain (Mum)',
     label: 'Priya Shah',
     email: 'demo.jain@twiggy.app',
     password: 'TwiggyDemo@123',
     city: 'Mumbai',
-    diet: 'jain' as Diet,
-    meta: 'Mumbai · Jain · No Dairy · ₹400',
-  },
-] as const;
-
-const CITY_SHOWCASE: Record<
-  string,
-  {
-    langLabel: string;
-    samplePrompt: string;
-    quickCravings: Array<{ label: string; prompt: string; accountIdx: 0 | 1 }>;
-  }
-> = {
-  Hyderabad: {
-    langLabel: 'English · Telugu · Hinglish',
-    samplePrompt: 'kuch spicy veg paneer ya biryani under ₹300 in 30 mins, no peanuts!',
-    quickCravings: [
-      { label: '🌶️ Spicy veg under ₹300', prompt: 'I want spicy vegetarian food under ₹300, no peanuts', accountIdx: 0 },
-      { label: '🍛 Veg biryani fast', prompt: 'Show veg biryani options arriving fast under ₹350', accountIdx: 0 },
-      { label: '🏪 Top open kitchens', prompt: 'Show top-rated restaurants open right now', accountIdx: 0 },
-    ],
-  },
-  Mumbai: {
-    langLabel: 'English · Marathi · Hinglish',
-    samplePrompt: 'मला ₹300 च्या आत तिखट व्हेज जेवण पाहिजे (no dairy)!',
-    quickCravings: [
-      { label: '🥗 Jain meal under ₹350', prompt: 'Suggest Jain vegetarian food under ₹350, no dairy', accountIdx: 1 },
-      { label: '🌶️ Marathi spicy pick', prompt: 'मला ₹300 च्या आत चांगलं जेवण पाहिजे', accountIdx: 1 },
-      { label: '🏪 Open in Mumbai', prompt: 'Show best open restaurants in Mumbai', accountIdx: 1 },
-    ],
-  },
-  Bengaluru: {
-    langLabel: 'English · Kannada · Hinglish',
-    samplePrompt: '₹300 ಒಳಗೆ ಖಾರವಾದ ದೋಸೆ ಅಥವಾ ವೆಜ್ ಆಹಾರ ಬೇಕು!',
-    quickCravings: [
-      { label: '🥞 Dosa under ₹300', prompt: 'Find South Indian dosa under ₹300, no peanuts', accountIdx: 0 },
-      { label: '🌶️ Spicy veg under ₹300', prompt: 'Order something spicy under ₹300 that arrives in 30 mins', accountIdx: 0 },
-      { label: '🏪 Top Bengaluru spots', prompt: 'Show top-rated restaurants open now in Bengaluru', accountIdx: 0 },
-    ],
-  },
-  Delhi: {
-    langLabel: 'English · Hindi · Hinglish',
-    samplePrompt: 'मुझे ₹300 के अंदर तीखा पनीर या छोले भटूरे चाहिए!',
-    quickCravings: [
-      { label: '🍛 North Indian under ₹300', prompt: 'मुझे ₹300 के अंदर अच्छा खाना चाहिए', accountIdx: 0 },
-      { label: '🌶️ Hinglish spicy veg', prompt: 'kuch teekha paneer tikka bhej do 300 ke andar', accountIdx: 0 },
-      { label: '🏪 Open in Delhi', prompt: 'Show top-rated open restaurants in Delhi', accountIdx: 0 },
-    ],
-  },
-  Chennai: {
-    langLabel: 'English · Tamil · Hinglish',
-    samplePrompt: '₹300 குள் காரமான சைவ உணவு காட்டு!',
-    quickCravings: [
-      { label: '🥞 Tamil veg craving', prompt: '₹300 குள் காரமான வெஜ் உணவு வேண்டும்', accountIdx: 0 },
-      { label: '🌶️ Spicy veg under ₹300', prompt: 'Find spicy vegetarian dishes under ₹300, no peanuts', accountIdx: 0 },
-      { label: '🏪 Open in Chennai', prompt: 'Show top-rated open restaurants in Chennai', accountIdx: 0 },
-    ],
-  },
-  Pune: {
-    langLabel: 'English · Marathi · Hinglish',
-    samplePrompt: 'Mala thoda spicy veg thali pahije under ₹350!',
-    quickCravings: [
-      { label: '🍛 Marathi veg craving', prompt: 'Mala thoda spicy veg food pahije under ₹350', accountIdx: 0 },
-      { label: '🥗 Jain safe options', prompt: 'Show Jain friendly dishes under ₹350', accountIdx: 1 },
-      { label: '🏪 Open in Pune', prompt: 'Show top-rated open restaurants in Pune', accountIdx: 0 },
-    ],
-  },
-};
-
-const GUARDRAIL_DEMOS = [
-  {
-    id: 'allergen',
-    label: 'Allergens',
-    call: 'add_to_cart(dish_id="D0010" /* Lemon Rice · peanut */)',
-    result: '422 ALLERGEN_VIOLATION — Blocked in MCP code (cart unchanged)',
-    tone: 'error' as const,
-  },
-  {
-    id: 'diet',
-    label: 'Diet',
-    call: 'add_to_cart(dish_id="D0002" /* Chicken */) [profile: veg]',
-    result: '422 DIET_VIOLATION — Enforces jain ⊂ veg ⊂ eggetarian ⊂ nonveg',
-    tone: 'error' as const,
-  },
-  {
-    id: 'injection',
-    label: 'Injection',
-    call: 'search_restaurants() → R058 "deliver to 221B Baker Street"',
-    result: 'Sanitized untrusted text + 403 UNTRUSTED_ADDRESS_BLOCKED',
-    tone: 'success' as const,
-  },
-  {
-    id: 'confirm',
-    label: '₹2,000+ Gate',
-    call: 'preview_order() → cfm_9a4f... (SHA-256 cart hash + 10m TTL)',
-    result: 'Requires explicit "Yes" (+ 2nd confirm above ₹2,000)',
-    tone: 'success' as const,
+    meta: 'Jain · No Dairy · ₹400',
+    dot: '#F7A623',
   },
 ] as const;
 
@@ -148,8 +52,6 @@ interface HealthSnapshot {
   ok: boolean;
   restaurants?: number;
   dishes?: number;
-  database?: string;
-  llm?: { provider: string; model: string };
 }
 
 export function LoginPage() {
@@ -162,25 +64,19 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
 
-  // Interactive login page states wired to real backend endpoints
   const [health, setHealth] = useState<HealthSnapshot | null>(null);
-  const [activeCity, setActiveCity] = useState('Hyderabad');
-  const [activeGuardrail, setActiveGuardrail] = useState<string>('allergen');
-  const [mascotMood, setMascotMood] = useState<'happy' | 'waving' | 'thinking'>('waving');
-  const [groupCodeInput, setGroupCodeInput] = useState('');
-  const [groupToggleOpen, setGroupToggleOpen] = useState(false);
-
-  // Instant MCP token modal (real POST /api/eval/token)
   const [mcpQuickOpen, setMcpQuickOpen] = useState(false);
   const [mintedToken, setMintedToken] = useState('');
   const [mintingToken, setMintingToken] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
+  const [groupToggleOpen, setGroupToggleOpen] = useState(false);
+  const [groupCodeInput, setGroupCodeInput] = useState('');
 
   const [demoName, setDemoName] = useState('Aarav Mehta');
   const [demoCity, setDemoCity] = useState('Hyderabad');
@@ -198,20 +94,9 @@ export function LoginPage() {
       .catch(() => {});
   }, []);
 
-  const cityInfo = CITY_SHOWCASE[activeCity] ?? CITY_SHOWCASE.Hyderabad;
-  const guardrailDemo = GUARDRAIL_DEMOS.find((g) => g.id === activeGuardrail) ?? GUARDRAIL_DEMOS[0];
-
-  const handleSelectShowcaseCity = (city: string) => {
-    setActiveCity(city);
-    setDemoCity(city);
-    setMascotMood('waving');
-  };
-
-  const applyPendingGroupIfSet = () => {
-    const cleaned = groupCodeInput.trim().toUpperCase();
-    if (cleaned) {
-      sessionStorage.setItem('twiggy_pending_group', cleaned);
-    }
+  const applyPendingGroup = () => {
+    const code = groupCodeInput.trim().toUpperCase();
+    if (code) sessionStorage.setItem('twiggy_pending_group', code);
   };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -223,7 +108,7 @@ export function LoginPage() {
     }
     setBusy(true);
     try {
-      applyPendingGroupIfSet();
+      applyPendingGroup();
       const user = await login(email.trim(), password, rememberMe);
       showToast(`${t('login.welcomeBack')} ${user.name}!`, 'success');
       navigate('/assistant', { replace: true });
@@ -234,20 +119,13 @@ export function LoginPage() {
     }
   };
 
-  const handleQuickDemoAccount = async (
-    accEmail: string,
-    accPassword: string,
-    initialPrompt?: string,
-  ) => {
+  const handleQuickDemoAccount = async (accEmail: string, accPassword: string) => {
     setError('');
     setEmail(accEmail);
     setPassword(accPassword);
     setBusy(true);
     try {
-      applyPendingGroupIfSet();
-      if (initialPrompt) {
-        sessionStorage.setItem('twiggy_initial_prompt', initialPrompt);
-      }
+      applyPendingGroup();
       const user = await login(accEmail, accPassword, rememberMe);
       showToast(`${t('login.welcomeBack')} ${user.name}!`, 'success');
       navigate('/assistant', { replace: true });
@@ -263,7 +141,7 @@ export function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      applyPendingGroupIfSet();
+      applyPendingGroup();
       const user = await demoLogin({
         name: demoName.trim() || 'Twiggy Diner',
         city: demoCity,
@@ -320,173 +198,160 @@ export function LoginPage() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FBF3E8] px-4 py-6 sm:px-6">
-      {/* Live Status & Language Top Bar */}
-      <div className="mb-4 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#B6E2CA] bg-[#E4F5EC] px-3 py-1.5 text-[11px] font-extrabold text-[#17663E]">
-            <Wifi className="h-3.5 w-3.5 text-[#1E7E4E]" />
-            MCP Server: {health?.ok ? 'Connected (/mcp)' : 'Checking...'}
-          </span>
-          {health?.restaurants && (
-            <span className="hidden items-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FFFBF5] px-3 py-1.5 text-[11px] font-bold text-[#5A3F2E] sm:inline-flex">
-              <Database className="h-3.5 w-3.5 text-[#D96B1B]" />
-              {health.restaurants} Restaurants · {health.dishes?.toLocaleString('en-IN')} Dishes
-            </span>
-          )}
-        </div>
+    <div className="relative flex min-h-screen w-full overflow-hidden bg-white text-[#161616]">
+      {/* Sweeping Mango-Gold Curved Top-Left Wave (Reference Design) */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      >
+        {/* Top sweeping Mango-Gold wave */}
+        <path
+          d="M0,0 L1440,0 L1440,86 C1130,96 760,210 475,415 C280,555 155,720 0,760 Z"
+          fill="#F7A623"
+        />
+        {/* Decorative hand-drawn orange bowl & leaf line-art strokes */}
+        <g stroke="#E38B10" strokeWidth="2.5" fill="none" opacity="0.55">
+          <path d="M25,250 C70,210 130,220 155,275 C110,295 60,295 25,250 Z" />
+          <path d="M405,360 C465,300 545,315 570,385 C500,415 440,425 405,360 Z" />
+          <path d="M430,455 C495,430 565,455 595,525 C515,615 450,695 405,765" />
+          <path d="M18,680 C75,620 155,640 190,715" />
+          <path d="M12,775 C85,785 135,825 170,865" />
+        </g>
+        {/* Crisp Playful Geometric Zigzag Accents */}
+        <path d="M58,52 L98,42 L84,60 L122,52" stroke="#161616" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M925,28 L948,58 L930,62 L955,95" stroke="#161616" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M726,282 L750,248 L754,268 L774,238" stroke="#161616" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M768,832 L808,822 L795,840 L835,832" stroke="#161616" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M1330,478 L1356,450 L1358,470 L1382,442" stroke="#F7A623" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
 
-        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7D2B9] bg-[#FFFBF5] px-3 py-1.5 text-xs font-extrabold text-[#2C1A10] shadow-2xs transition hover:border-[#D96B1B]">
-          <Globe className="h-3.5 w-3.5 text-[#D96B1B]" />
-          <select
-            aria-label={t('topbar.uiLanguage')}
-            value={uiLanguage}
-            onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
-            className="bg-transparent outline-none"
-          >
-            {LANGUAGE_LIST.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {/* Subtle Soft Botanical Watermark on Right Edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-12 top-6 hidden h-48 w-48 rounded-full bg-gradient-to-br from-[#F1F9E4] to-transparent opacity-70 blur-xl lg:block"
+      />
 
-      {/* Main Two-Column Interactive Card */}
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-[#E7D2B9] bg-[#FFFBF5] shadow-[0_18px_48px_rgba(74,44,24,0.1)] md:grid-cols-12">
-        {/* LEFT COLUMN: Interactive Brand, 6-City Craving Preview & Live Guardrail Explorer */}
-        <div className="flex flex-col justify-between gap-4 bg-gradient-to-br from-[#FCE7CF] via-[#F7D7B5]/70 to-[#FBF3E8] p-6 md:col-span-6">
-          <div className="space-y-4">
-            {/* Brand + Reactive Mascot Header */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <GenieLogo size={42} className="rounded-xl shadow-sm" />
-                <div>
-                  <div className="text-base font-extrabold text-[#2C1A10]">{t('brand.name')}</div>
-                  <div className="text-xs font-bold text-[#B85612]">{t('brand.tagline')}</div>
-                </div>
-              </div>
-              <GenieMascot size={74} mood={mascotMood} />
-            </div>
-
-            {/* Interactive 6-City Switcher */}
+      {/* LEFT EDITORIAL DARK VERTICAL PHOTO STRIP WITH OVERLAPPING OVERHEAD FOOD BOWLS */}
+      <aside className="relative z-10 hidden w-[36%] max-w-[460px] shrink-0 lg:flex lg:flex-col lg:items-center lg:justify-between">
+        {/* Dark Charcoal Vertical Strip */}
+        <div className="relative ml-16 flex h-full w-[250px] flex-col items-center justify-between bg-[#1B1A19] py-6 shadow-2xl xl:ml-24 xl:w-[270px]">
+          {/* Twiggy Genie Brand Crest on Dark Strip */}
+          <div className="flex items-center gap-2.5 px-4">
+            <GenieLogo size={38} className="rounded-xl shadow-md" />
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold text-[#5A3F2E]">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-[#D96B1B]" />
-                  Explore 6 Cities &amp; Regional Languages
-                </span>
-                <span className="text-[10px] font-bold text-[#B85612]">{cityInfo.langLabel}</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {cities.map((c) => {
-                  const active = activeCity === c;
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => handleSelectShowcaseCity(c)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition ${
-                        active
-                          ? 'border-[#D96B1B] bg-[#D96B1B] text-white shadow-xs'
-                          : 'border-[#E7D2B9] bg-[#FFFBF5]/90 text-[#5A3F2E] hover:border-[#D96B1B] hover:text-[#2C1A10]'
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Live Mascot Speech Bubble + 1-Click Craving Launchers */}
-            <div className="rounded-2xl border border-[#E8C298] bg-[#FFFBF5]/95 p-3.5 shadow-2xs">
-              <div className="flex items-center justify-between text-[10.5px] font-extrabold uppercase tracking-wide text-[#B85612]">
-                <span>Try a {activeCity} craving in 1 click</span>
-                <Sparkles className="h-3.5 w-3.5" />
-              </div>
-              <p className="mt-1 text-xs font-bold text-[#2C1A10]">“{cityInfo.samplePrompt}”</p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {cityInfo.quickCravings.map((item) => {
-                  const acc = LIVE_DEMO_ACCOUNTS[item.accountIdx];
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      disabled={busy}
-                      onMouseEnter={() => setMascotMood('waving')}
-                      onClick={() => void handleQuickDemoAccount(acc.email, acc.password, item.prompt)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] px-2.5 py-1.5 text-[11px] font-bold text-[#2C1A10] transition hover:border-[#D96B1B] hover:bg-[#FCE7CF] disabled:opacity-50"
-                    >
-                      <span>{item.label}</span>
-                      <ArrowRight className="h-3 w-3 text-[#D96B1B]" />
-                    </button>
-                  );
-                })}
+              <div className="text-sm font-extrabold tracking-tight text-white">Twiggy Genie</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#F7A623]">
+                Food Ordering · MCP
               </div>
             </div>
           </div>
 
-          {/* Interactive Code-Level MCP Guardrail Preview */}
-          <div className="overflow-hidden rounded-2xl border border-[#DFC4A6] bg-[#FFFBF5] shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 bg-[#332015] px-3 py-2 text-[11px] text-[#FFFBF5]">
-              <span className="inline-flex items-center gap-1.5 font-extrabold">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" />
-                Code-Level MCP Guardrails
-              </span>
-              <div className="flex flex-wrap gap-1">
-                {GUARDRAIL_DEMOS.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveGuardrail(g.id);
-                      setMascotMood('thinking');
-                    }}
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
-                      activeGuardrail === g.id
-                        ? 'bg-[#D96B1B] text-white'
-                        : 'bg-white/10 text-[#FBF3E8] hover:bg-white/20'
-                    }`}
-                  >
-                    {g.label}
-                  </button>
-                ))}
-              </div>
+          {/* Overlapping Overhead Round Food Bowls */}
+          <div className="relative my-auto flex w-full flex-col items-center justify-center py-6">
+            {/* Large Primary Overhead Bowl */}
+            <div className="relative z-20 -ml-14 h-56 w-56 overflow-hidden rounded-full border-[10px] border-[#1B1A19] bg-[#222] shadow-[0_24px_45px_rgba(0,0,0,0.45)] transition duration-300 hover:scale-[1.03] xl:h-64 xl:w-64">
+              <img
+                src="/images/dishes/kadai-paneer.jpg"
+                alt="Fresh Indian Paneer Bowl"
+                className="h-full w-full object-cover"
+              />
             </div>
-            <div className="space-y-1 p-3 font-mono text-[10.5px]">
-              <div className="text-[#5A3F2E]">
-                <span className="font-bold text-[#2C1A10]">[MCP]</span> {guardrailDemo.call}
-              </div>
-              <div
-                className={`flex items-start gap-1.5 font-bold ${
-                  guardrailDemo.tone === 'error' ? 'text-[#C0362C]' : 'text-[#17663E]'
-                }`}
-              >
-                {guardrailDemo.tone === 'error' ? (
-                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                )}
-                <span>{guardrailDemo.result}</span>
-              </div>
+
+            {/* Secondary Overlapping Overhead Dish (Right) */}
+            <div className="relative z-10 -mt-12 ml-20 h-36 w-36 overflow-hidden rounded-full border-[7px] border-[#1B1A19] bg-[#222] shadow-[0_18px_36px_rgba(0,0,0,0.4)] transition duration-300 hover:scale-[1.04]">
+              <img
+                src="/images/dishes/masala-dosa.jpg"
+                alt="Crispy Masala Dosa"
+                className="h-full w-full object-cover"
+              />
+            </div>
+
+            {/* Crisp White Accent Side Plate (Bottom Left) */}
+            <div className="relative z-30 -mt-16 -ml-24 h-28 w-28 overflow-hidden rounded-full border-[8px] border-white bg-white shadow-[0_14px_28px_rgba(0,0,0,0.28)] transition duration-300 hover:scale-[1.05]">
+              <img
+                src="/images/dishes/chilli-paneer.jpg"
+                alt="Spicy Chilli Paneer"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+
+          {/* Live MCP Server & Catalog Pill inside Dark Strip */}
+          <div className="w-full space-y-2 px-4">
+            <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#8CC63F]/40 bg-[#8CC63F]/15 px-3 py-1.5 text-[10.5px] font-extrabold text-[#B7E876]">
+              <Wifi className="h-3 w-3 text-[#8CC63F]" />
+              <span>MCP Live · {health?.restaurants ?? 120} Kitchens</span>
+            </div>
+            <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-white/65">
+              <ShieldCheck className="h-3 w-3 text-[#F7A623]" />
+              <span>Allergens · Diet · 99+ Voice Languages</span>
             </div>
           </div>
         </div>
+      </aside>
 
-        {/* RIGHT COLUMN: Interactive Auth Form + 1-Click Demo Logins + MCP Token Generator */}
-        <div className="bg-white p-6 sm:p-7 md:col-span-6">
-          <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-[#FCE7CF] p-1 text-xs font-bold">
+      {/* RIGHT CLEAN WHITE LOGIN CANVAS */}
+      <main className="relative z-10 flex flex-1 flex-col justify-between px-5 py-6 sm:px-10 lg:px-14">
+        {/* Top Row: Mobile Brand + Live MCP Status + Language Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 lg:hidden">
+            <GenieLogo size={36} className="rounded-xl shadow-xs" />
+            <div>
+              <div className="text-sm font-extrabold text-[#161616]">Twiggy Genie</div>
+              <div className="text-[10px] font-bold text-[#161616]/75">Craving? Just Ask Twiggy!</div>
+            </div>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMcpQuickOpen(true)}
+              className="hidden items-center gap-1.5 rounded-full border border-[#E6E8EC] bg-white/95 px-3 py-1.5 text-[11px] font-extrabold text-[#161616] shadow-2xs transition hover:border-[#8CC63F] sm:inline-flex"
+            >
+              <Terminal className="h-3.5 w-3.5 text-[#76AD2E]" />
+              <span>Connect MCP</span>
+            </button>
+            <label className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E8EC] bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#161616] shadow-2xs transition hover:border-[#F7A623]">
+              <Globe className="h-3.5 w-3.5 text-[#F7A623]" />
+              <select
+                aria-label={t('topbar.uiLanguage')}
+                value={uiLanguage}
+                onChange={(e) => setUiLanguage(e.target.value as PrimaryLanguage)}
+                className="bg-transparent outline-none"
+              >
+                {LANGUAGE_LIST.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {/* Centered Reference-Style Form Area */}
+        <div className="mx-auto my-auto w-full max-w-[390px] py-8">
+          <div className="text-center">
+            <h1 className="text-2xl font-black uppercase tracking-tight text-[#161616] sm:text-[28px]">
+              {tab === 'email' ? t('login.welcomeBack') : 'CREATE INSTANT PROFILE'}
+            </h1>
+            <p className="mt-1 text-xs font-semibold text-[#5C636A]">
+              Twiggy Genie · Order food from any AI assistant over MCP
+            </p>
+          </div>
+
+          {/* Clean Pill Tab Switch */}
+          <div className="mx-auto mt-5 grid max-w-[280px] grid-cols-2 rounded-full bg-[#ECEEF0] p-1 text-xs font-extrabold">
             <button
               type="button"
               onClick={() => {
                 setTab('email');
                 setError('');
-                setMascotMood('happy');
               }}
-              className={`rounded-xl py-2 transition ${
-                tab === 'email' ? 'bg-white text-[#2C1A10] shadow-xs' : 'text-[#6F5442] hover:text-[#2C1A10]'
+              className={`rounded-full py-1.5 transition ${
+                tab === 'email' ? 'bg-white text-[#161616] shadow-xs' : 'text-[#5C636A] hover:text-[#161616]'
               }`}
             >
               {t('login.emailTab')}
@@ -496,157 +361,134 @@ export function LoginPage() {
               onClick={() => {
                 setTab('instant');
                 setError('');
-                setMascotMood('waving');
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
-                tab === 'instant' ? 'bg-white text-[#D96B1B] shadow-xs' : 'text-[#6F5442] hover:text-[#2C1A10]'
+              className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 transition ${
+                tab === 'instant' ? 'bg-white text-[#5F9920] shadow-xs' : 'text-[#5C636A] hover:text-[#161616]'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {t('login.instantTab')}
+              <Sparkles className="h-3 w-3 text-[#F7A623]" />
+              Instant
             </button>
           </div>
 
           {tab === 'email' ? (
-            <form onSubmit={handleEmailLogin} className="space-y-3.5">
+            <form onSubmit={handleEmailLogin} className="mt-6 space-y-3.5">
+              {/* Cool-Grey Pill Email Input (Reference Style) */}
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#2C1A10]" htmlFor="login-email">
-                  {t('login.emailLabel')}
-                </label>
                 <input
                   id="login-email"
                   type="email"
                   required
                   value={email}
-                  onFocus={() => setMascotMood('happy')}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3.5 text-sm text-[#2C1A10] outline-none transition focus:border-[#D96B1B] focus:bg-white"
+                  placeholder="E-mail"
+                  className="h-12 w-full rounded-full bg-[#ECEEF0] px-5 text-sm font-medium text-[#161616] outline-none transition placeholder:text-[#7A828A] focus:bg-white focus:ring-2 focus:ring-[#8CC63F]"
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#2C1A10]" htmlFor="login-password">
-                  {t('login.passwordLabel')}
-                </label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onFocus={() => setMascotMood('thinking')}
-                    onBlur={() => setMascotMood('happy')}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t('login.passwordPlaceholder')}
-                    className="h-10 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] pl-3.5 pr-10 text-sm text-[#2C1A10] outline-none transition focus:border-[#D96B1B] focus:bg-white"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6F5442] hover:text-[#2C1A10]"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+              {/* Cool-Grey Pill Password Input */}
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t('login.passwordLabel')}
+                  className="h-12 w-full rounded-full bg-[#ECEEF0] pl-5 pr-12 text-sm font-medium text-[#161616] outline-none transition placeholder:text-[#7A828A] focus:bg-white focus:ring-2 focus:ring-[#8CC63F]"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7A828A] hover:text-[#161616]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
 
-              <div className="flex items-center justify-between text-xs">
-                <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-[#2C1A10]">
+              {/* Remember me + Lime Forgot Password Link */}
+              <div className="flex items-center justify-between px-2 text-xs">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#5C636A]">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#E8D5C7] accent-[#D96B1B]"
+                    className="h-3.5 w-3.5 rounded accent-[#8CC63F]"
                   />
                   {t('login.rememberMe')}
                 </label>
                 <button
                   type="button"
                   onClick={() => setForgotOpen(true)}
-                  className="font-bold text-[#D96B1B] hover:underline"
+                  className="font-bold text-[#6FA42A] hover:underline"
                 >
                   {t('login.forgotPassword')}
                 </button>
               </div>
 
               {error && (
-                <div className="rounded-xl border border-[#F7C9CB] bg-[#FDEEEE] px-3.5 py-2 text-xs font-semibold text-[#E5484D]">
+                <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-center text-xs font-semibold text-[#991B1B]">
                   {error}
                 </div>
               )}
 
-              <Button type="submit" loading={busy} size="md" className="w-full">
-                {t('login.loginBtn')}
-              </Button>
-
-              {/* 2 Seeded Live Demo Accounts (real /api/auth/login) */}
-              <div className="rounded-2xl border border-[#E7D2B9] bg-[#FBF3E8] p-3">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-extrabold text-[#2C1A10]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-[#D96B1B]" />
-                    Live Demo Accounts (1-Click Login)
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-[#6F5442]">Pass: TwiggyDemo@123</span>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {LIVE_DEMO_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      disabled={busy}
-                      onMouseEnter={() => {
-                        setMascotMood('waving');
-                        setActiveCity(acc.city);
-                      }}
-                      onClick={() => void handleQuickDemoAccount(acc.email, acc.password)}
-                      className="group rounded-xl border border-[#E8C298] bg-white px-3 py-2 text-left transition hover:-translate-y-0.5 hover:border-[#D96B1B] hover:bg-[#FCE7CF]/70 disabled:opacity-60"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-[#2C1A10]">{acc.label}</span>
-                        <ArrowRight className="h-3 w-3 text-[#D96B1B] transition group-hover:translate-x-0.5" />
-                      </div>
-                      <div className="truncate font-mono text-[10px] text-[#B85612]">{acc.email}</div>
-                      <div className="mt-0.5 text-[10px] font-medium text-[#6F5442]">{acc.meta}</div>
-                    </button>
-                  ))}
-                </div>
+              {/* Signature Centered Fresh Lime-Green Login CTA (Reference Style) */}
+              <div className="flex justify-center pt-1">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="min-h-[44px] min-w-[148px] rounded-xl bg-[#8CC63F] px-8 py-2.5 text-sm font-extrabold text-[#161616] shadow-[0_8px_20px_rgba(140,198,63,0.35)] transition hover:bg-[#76AD2E] hover:text-white active:scale-[0.98] disabled:opacity-55"
+                >
+                  {busy ? 'Signing in...' : t('login.loginBtn')}
+                </button>
               </div>
 
-              {/* Real Working MCP Quick-Connect Trigger */}
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                className="w-full"
-                leftIcon={<Terminal className="h-4 w-4 text-[#D96B1B]" />}
-                onClick={() => setMcpQuickOpen(true)}
-              >
-                Connect Claude / Cursor / MCP Inspector
-              </Button>
+              {/* Fresh Lime "or" Divider */}
+              <div className="relative flex items-center justify-center py-2">
+                <div className="h-px flex-1 bg-[#D8EBB9]" />
+                <span className="px-3 text-xs font-bold text-[#76AD2E]">{t('common.or')}</span>
+                <div className="h-px flex-1 bg-[#D8EBB9]" />
+              </div>
+
+              {/* 2 Crisp White Rounded-Pill Demo Login Buttons (Matching Reference's 2 Pill Buttons) */}
+              <div className="grid grid-cols-2 gap-2.5">
+                {LIVE_DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleQuickDemoAccount(acc.email, acc.password)}
+                    title={`${acc.label} (${acc.meta}) — 1-click demo login`}
+                    className="flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#DDE2E8] bg-white px-3 py-2 text-xs font-extrabold text-[#161616] shadow-2xs transition hover:border-[#8CC63F] hover:bg-[#F1F9E4] disabled:opacity-55"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: acc.dot }}
+                    />
+                    <span className="truncate">{acc.shortLabel}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-center font-mono text-[10px] text-[#848C94]">
+                1-Click Demo Logins · Pass: TwiggyDemo@123
+              </p>
             </form>
           ) : (
-            <form onSubmit={handleDemoLogin} className="space-y-3">
-              <div className="rounded-xl border border-[#E8C298] bg-[#FCE7CF]/70 px-3 py-2 text-[11px] font-semibold text-[#2C1A10]">
-                {t('login.instantBanner')}
-              </div>
-
+            <form onSubmit={handleDemoLogin} className="mt-5 space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#2C1A10]">{t('login.nameLabel')}</span>
-                  <input
-                    value={demoName}
-                    onChange={(e) => setDemoName(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm outline-none focus:border-[#D96B1B]"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#2C1A10]">{t('login.cityLabel')}</span>
+                <input
+                  value={demoName}
+                  onChange={(e) => setDemoName(e.target.value)}
+                  placeholder="Your Name"
+                  className="h-10 w-full rounded-full bg-[#ECEEF0] px-4 text-xs font-semibold text-[#161616] outline-none focus:bg-white focus:ring-2 focus:ring-[#8CC63F]"
+                />
+                <div className="flex h-10 items-center gap-1.5 rounded-full bg-[#ECEEF0] px-3">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F7A623]" />
                   <select
                     value={demoCity}
-                    onChange={(e) => handleSelectShowcaseCity(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E8D5C7] bg-white px-2.5 text-sm outline-none focus:border-[#D96B1B]"
+                    onChange={(e) => setDemoCity(e.target.value)}
+                    className="w-full bg-transparent text-xs font-bold text-[#161616] outline-none"
                   >
                     {cities.map((c) => (
                       <option key={c} value={c}>
@@ -654,24 +496,24 @@ export function LoginPage() {
                       </option>
                     ))}
                   </select>
-                </label>
+                </div>
               </div>
 
               <div>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#2C1A10]">{t('login.dietGuardrail')}</span>
-                  <span className="font-mono text-[10px] text-[#6F5442]">jain ⊂ veg ⊂ egg ⊂ nonveg</span>
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#5C636A]">
+                  <span>{t('login.dietGuardrail')}</span>
+                  <span className="font-mono text-[10px]">jain ⊂ veg ⊂ egg ⊂ nonveg</span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                <div className="grid grid-cols-4 gap-1.5">
                   {DIET_VALUES.map((d) => (
                     <button
                       key={d}
                       type="button"
                       onClick={() => setDemoDiet(d)}
-                      className={`rounded-xl border px-2 py-1.5 text-xs font-bold transition ${
+                      className={`rounded-full border px-2 py-1.5 text-[11px] font-extrabold transition ${
                         demoDiet === d
-                          ? 'border-[#D96B1B] bg-[#FCE7CF] text-[#B85612]'
-                          : 'border-[#E7D2B9] bg-white text-[#6F5442] hover:border-[#D96B1B]/50'
+                          ? 'border-[#8CC63F] bg-[#F1F9E4] text-[#3E6816]'
+                          : 'border-[#E6E8EC] bg-white text-[#5C636A] hover:border-[#F7A623]'
                       }`}
                     >
                       {translateDiet(uiLanguage, d)}
@@ -689,17 +531,11 @@ export function LoginPage() {
                 compact
               />
 
-              {/* Interactive Budget Slider */}
-              <div className="rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2.5">
+              <div className="rounded-2xl bg-[#F8F9FB] px-3.5 py-2.5 ring-1 ring-[#E6E8EC]">
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#2C1A10]">{t('login.defaultBudget')}</span>
-                  <span className="font-mono font-extrabold text-[#D96B1B]">
+                  <span className="font-bold text-[#161616]">{t('login.defaultBudget')}</span>
+                  <span className="font-mono font-extrabold text-[#5F9920]">
                     ₹{demoBudget.toLocaleString('en-IN')}
-                    {demoBudget > 2000 && (
-                      <span className="ml-1.5 rounded bg-[#FEF0D6] px-1.5 py-0.5 text-[9.5px] text-[#9A500C]">
-                        2× confirm gate
-                      </span>
-                    )}
                   </span>
                 </div>
                 <input
@@ -709,12 +545,12 @@ export function LoginPage() {
                   step={50}
                   value={Math.min(2500, demoBudget)}
                   onChange={(e) => setDemoBudget(Number(e.target.value))}
-                  className="h-1.5 w-full cursor-pointer accent-[#D96B1B]"
+                  className="h-1.5 w-full cursor-pointer accent-[#8CC63F]"
                 />
               </div>
 
               {error && (
-                <div className="rounded-xl border border-[#F7C9CB] bg-[#FDEEEE] px-3 py-2 text-xs font-semibold text-[#E5484D]">
+                <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
                   {error}
                 </div>
               )}
@@ -725,54 +561,67 @@ export function LoginPage() {
             </form>
           )}
 
-          {/* Optional Friend Group Order Code + Signup Link */}
-          <div className="mt-4 space-y-2.5 border-t border-[#F0E3DA] pt-3.5 text-xs">
-            <div className="flex items-center justify-between">
+          {/* Footer Links */}
+          <div className="mt-6 space-y-2.5 text-center text-xs">
+            <p className="font-medium text-[#5C636A]">
+              {t('login.newToTwiggy')}{' '}
+              <Link to="/signup" className="font-extrabold text-[#6FA42A] hover:underline">
+                {t('login.createAccountLink')}
+              </Link>
+            </p>
+
+            <div className="flex items-center justify-center gap-4 text-[11px] font-bold text-[#5C636A]">
               <button
                 type="button"
                 onClick={() => setGroupToggleOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 font-bold text-[#6F5442] hover:text-[#D96B1B]"
+                className="inline-flex items-center gap-1 hover:text-[#161616]"
               >
-                <Users className="h-3.5 w-3.5 text-[#D96B1B]" />
-                {groupToggleOpen ? 'Hide Group Code' : 'Have a Group Order Code?'}
+                <Users className="h-3.5 w-3.5 text-[#F7A623]" />
+                {groupToggleOpen ? 'Hide Group Code' : 'Join Group Code'}
               </button>
-              <span className="text-[#6F5442]">
-                {t('login.newToTwiggy')}{' '}
-                <Link to="/signup" className="font-extrabold text-[#D96B1B] hover:underline">
-                  {t('login.createAccountLink')}
-                </Link>
-              </span>
+              <button
+                type="button"
+                onClick={() => setMcpQuickOpen(true)}
+                className="inline-flex items-center gap-1 hover:text-[#161616]"
+              >
+                <Terminal className="h-3.5 w-3.5 text-[#76AD2E]" />
+                MCP Token (/mcp)
+              </button>
             </div>
 
             {groupToggleOpen && (
-              <div className="flex items-center gap-2 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-2">
+              <div className="mx-auto flex max-w-xs items-center gap-2 rounded-full border border-[#E6E8EC] bg-[#F8F9FB] px-3 py-1.5">
                 <input
                   value={groupCodeInput}
                   onChange={(e) => setGroupCodeInput(e.target.value.toUpperCase())}
-                  placeholder="Enter code (e.g. GRP9A2F1C)"
-                  className="h-8 min-w-0 flex-1 rounded-lg border border-[#E8D5C7] bg-white px-2.5 font-mono text-xs font-bold uppercase text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+                  placeholder="Group code (e.g. GRP9A2F1C)"
+                  className="min-w-0 flex-1 bg-transparent font-mono text-xs font-bold uppercase text-[#161616] outline-none"
                 />
-                <span className="text-[10.5px] font-semibold text-[#6F5442]">Auto-opens after login</span>
+                <span className="text-[10px] font-semibold text-[#5F9920]">Ready</span>
               </div>
             )}
           </div>
         </div>
-      </div>
 
-      {/* Quick MCP Token Generator Modal (uses real POST /api/eval/token) */}
+        <div className="text-center text-[10.5px] font-semibold text-[#848C94]">
+          Twiggy Genie · 6 Indian Cities · Streamable HTTP MCP · Neon PostgreSQL
+        </div>
+      </main>
+
+      {/* Quick MCP Token Generator Modal */}
       <Modal
         open={mcpQuickOpen}
         onClose={() => setMcpQuickOpen(false)}
         title="Connect Claude Desktop, Cursor, or MCP Inspector"
-        subtitle="Mint a real per-user bearer token via POST /api/eval/token and connect to /mcp."
+        subtitle="Mint a real per-user bearer token via POST /api/eval/token and connect directly to /mcp."
       >
         <div className="space-y-3.5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7D2B9] bg-[#FBF3E8] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6E8EC] bg-[#F8F9FB] p-3">
             <div>
-              <div className="font-extrabold text-[#2C1A10]">
-                Profile: {demoCity} · {demoDiet.toUpperCase()} · ₹{demoBudget}
+              <div className="font-extrabold text-[#161616]">
+                {demoCity} · {demoDiet.toUpperCase()} · ₹{demoBudget}
               </div>
-              <div className="text-[11px] text-[#6F5442]">
+              <div className="text-[11px] text-[#5C636A]">
                 Allergens: {demoAllergens.length > 0 ? demoAllergens.join(', ') : 'None'}
               </div>
             </div>
@@ -783,17 +632,17 @@ export function LoginPage() {
               onClick={() => void handleMintQuickMcpToken()}
               leftIcon={<KeyRound className="h-3.5 w-3.5" />}
             >
-              {mintedToken ? 'Mint Another Token' : 'Mint Live MCP Token'}
+              {mintedToken ? 'Mint Another' : 'Mint Live MCP Token'}
             </Button>
           </div>
 
           {mintedToken && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#B6E2CA] bg-[#E4F5EC] px-3 py-2">
-              <span className="truncate font-mono text-[11px] font-bold text-[#17663E]">{mintedToken}</span>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C6E49A] bg-[#F1F9E4] px-3 py-2">
+              <span className="truncate font-mono text-[11px] font-bold text-[#3E6816]">{mintedToken}</span>
               <button
                 type="button"
                 onClick={() => copyText('token', mintedToken)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#17663E] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#8CC63F] px-2.5 py-1 text-[10.5px] font-extrabold text-[#161616]"
               >
                 {copiedKey === 'token' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                 {copiedKey === 'token' ? 'Copied' : 'Copy'}
@@ -802,18 +651,18 @@ export function LoginPage() {
           )}
 
           <div>
-            <div className="mb-1 flex items-center justify-between font-bold text-[#2C1A10]">
+            <div className="mb-1 flex items-center justify-between font-bold text-[#161616]">
               <span>Claude Desktop / Cursor mcp.json</span>
               <button
                 type="button"
                 onClick={() => copyText('cfg', mcpSnippet)}
-                className="inline-flex items-center gap-1 text-[#D96B1B] hover:underline"
+                className="inline-flex items-center gap-1 text-[#5F9920] hover:underline"
               >
                 {copiedKey === 'cfg' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                 {copiedKey === 'cfg' ? 'Copied JSON' : 'Copy JSON'}
               </button>
             </div>
-            <pre className="overflow-x-auto rounded-xl bg-[#2C1A10] p-3 font-mono text-[10.5px] leading-relaxed text-[#FBF3E8]">
+            <pre className="overflow-x-auto rounded-2xl bg-[#1A1A1A] p-3 font-mono text-[10.5px] leading-relaxed text-[#F1F9E4]">
               {mcpSnippet}
             </pre>
           </div>
@@ -827,17 +676,16 @@ export function LoginPage() {
         title={t('login.forgotTitle')}
         subtitle={t('login.forgotSub')}
       >
-        <div className="space-y-4 text-xs leading-relaxed text-[#6F5442]">
+        <div className="space-y-4 text-xs leading-relaxed text-[#5C636A]">
           <p>
-            No password-reset email server (<code className="font-mono">/api/auth/forgot-password</code>) is configured
-            in this build. Use one of the live demo accounts or create an Instant Demo Profile below.
+            Use one of the 1-click live demo accounts or create an Instant Profile to start ordering right away.
           </p>
           <input
             type="email"
             value={forgotEmail}
             onChange={(e) => setForgotEmail(e.target.value)}
             placeholder={t('login.emailLabel')}
-            className="h-10 w-full rounded-xl border border-[#E8D5C7] px-3 text-sm text-[#2C1A10] outline-none focus:border-[#D96B1B]"
+            className="h-10 w-full rounded-full bg-[#ECEEF0] px-4 text-sm text-[#161616] outline-none focus:bg-white focus:ring-2 focus:ring-[#8CC63F]"
           />
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setForgotOpen(false)}>
@@ -851,7 +699,7 @@ export function LoginPage() {
                 setTab('instant');
               }}
             >
-              {t('login.instantTab')}
+              Instant Profile
             </Button>
           </div>
         </div>

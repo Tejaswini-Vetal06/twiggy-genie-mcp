@@ -27,8 +27,8 @@ export function OrderTrackerCard({
   const latestNote = order.timeline[order.timeline.length - 1]?.note;
 
   return (
-    <div className="mt-3 overflow-hidden rounded-2xl border border-[#E7D2B9] bg-[#FFFBF5] shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7D2B9] bg-[#332015] px-3.5 py-2.5 text-[#FFFBF5]">
+    <div className="mt-3 overflow-hidden rounded-2xl border border-[#E6E8EC] bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E8EC] bg-[#1A1A1A] px-3.5 py-2.5 text-white">
         <div className="flex items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${
@@ -159,7 +159,7 @@ export function OrderTrackerCard({
             <button
               type="button"
               onClick={() => onOpenFullTracker(order.id)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#D96B1B] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#B85612]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#8CC63F] px-3.5 py-1.5 text-[11px] font-extrabold text-[#161616] transition hover:bg-[#76AD2E] hover:text-white"
             >
               <Navigation className="h-3.5 w-3.5" />
               Open Live Map Tracker

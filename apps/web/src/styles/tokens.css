@@ -1,57 +1,61 @@
 :root {
-  /* Heritage Warm Cream & Parchment Sidebar / Navigation Surface */
-  --tg-sidebar: #f6e9d7;
-  --tg-sidebar-elevated: #fffbf5;
-  --tg-sidebar-hover: #efe0cb;
-  --tg-sidebar-border: #e7d2b9;
-  --tg-sidebar-text: #2c1a10;
-  --tg-sidebar-muted: #6f5442;
+  /* Mango-Gold, Fresh Lime & Crisp White Theme (Twiggy Genie) */
+  --tg-sidebar: #ffffff;
+  --tg-sidebar-elevated: #fffaf0;
+  --tg-sidebar-hover: #fff4df;
+  --tg-sidebar-border: #eceef2;
+  --tg-sidebar-text: #161616;
+  --tg-sidebar-muted: #5c636a;
 
-  /* Primary Brand Accent — Heritage Burnt Orange */
-  --tg-primary: #d96b1b;
-  --tg-primary-hover: #b85612;
-  --tg-primary-soft: #fce7cf;
-  --tg-secondary: #f7d7b5;
+  /* Primary Brand Accents — Vibrant Lime CTA & Mango-Gold Brand */
+  --tg-primary: #8cc63f;
+  --tg-primary-hover: #76ad2e;
+  --tg-primary-ink: #161616;
+  --tg-primary-soft: #f1f9e4;
+  --tg-mango: #f7a623;
+  --tg-mango-hover: #e29214;
+  --tg-mango-soft: #fff4df;
+  --tg-secondary: #fde1a9;
 
-  /* Primary Workspace Surface — Warm Cream & Ivory */
-  --tg-bg: #fbf3e8;
-  --tg-surface: #fffbf5;
-  --tg-surface-muted: #f5e8d6;
-  --tg-accent: #fce7cf;
+  /* Crisp White Workspace Surfaces */
+  --tg-bg: #f8f9fb;
+  --tg-surface: #ffffff;
+  --tg-surface-muted: #eceef0;
+  --tg-accent: #fff4df;
 
   /* Chat & Trace Surfaces */
-  --tg-chat-user-bg: #fce7cf;
-  --tg-chat-user-border: #e8c298;
-  --tg-chat-assistant-bg: #fffbf5;
-  --tg-trace-header: #332015;
+  --tg-chat-user-bg: #fff4df;
+  --tg-chat-user-border: #f5cd7d;
+  --tg-chat-assistant-bg: #ffffff;
+  --tg-trace-header: #1a1a1a;
 
-  /* Deep Brown Typography (WCAG AA+ on cream & ivory) */
-  --tg-text: #2c1a10;
-  --tg-text-secondary: #6f5442;
-  --tg-text-tertiary: #8f7360;
+  /* Crisp Jet Charcoal Typography (WCAG AAA on white) */
+  --tg-text: #161616;
+  --tg-text-secondary: #5c636a;
+  --tg-text-tertiary: #848c94;
 
   /* Semantic Guardrail & Status Tokens */
-  --tg-success: #1e7e4e;
-  --tg-success-strong: #17663e;
-  --tg-success-bg: #e4f5ec;
-  --tg-warning: #c06a14;
-  --tg-warning-strong: #9a500c;
-  --tg-warning-bg: #fef0d6;
-  --tg-error: #c0362c;
-  --tg-error-strong: #9c2921;
-  --tg-error-bg: #fde8e6;
+  --tg-success: #5f9920;
+  --tg-success-strong: #3e6816;
+  --tg-success-bg: #f1f9e4;
+  --tg-warning: #d9820b;
+  --tg-warning-strong: #925206;
+  --tg-warning-bg: #fff6e0;
+  --tg-error: #dc2626;
+  --tg-error-strong: #991b1b;
+  --tg-error-bg: #fef2f2;
 
-  /* Warm Sand Borders, Radii & Elevation */
-  --tg-border: #e7d2b9;
-  --tg-border-strong: #d8bc9b;
+  /* Clean Hairline Borders, Radii & Elevation */
+  --tg-border: #e6e8ec;
+  --tg-border-strong: #d4d8df;
   --tg-radius-sm: 0.625rem;
   --tg-radius-md: 0.875rem;
   --tg-radius-lg: 1.25rem;
   --tg-radius-xl: 1.5rem;
-  --tg-shadow-xs: 0 1px 2px rgba(44, 26, 16, 0.05);
-  --tg-shadow-sm: 0 6px 18px rgba(74, 44, 24, 0.07);
-  --tg-shadow-md: 0 12px 30px rgba(74, 44, 24, 0.11);
-  --tg-shadow-glow: 0 8px 22px rgba(217, 107, 27, 0.28);
+  --tg-shadow-xs: 0 1px 2px rgba(22, 22, 22, 0.04);
+  --tg-shadow-sm: 0 6px 18px rgba(22, 22, 22, 0.06);
+  --tg-shadow-md: 0 14px 32px rgba(22, 22, 22, 0.1);
+  --tg-shadow-glow: 0 8px 22px rgba(140, 198, 63, 0.34);
 
   /* Typography */
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;

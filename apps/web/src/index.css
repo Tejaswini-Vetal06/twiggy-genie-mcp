@@ -17,7 +17,6 @@
   }
 }
 
-/* Safe-area helpers for notched mobile viewports */
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
@@ -26,7 +25,6 @@
   padding-top: env(safe-area-inset-top);
 }
 
-/* Custom warm sand scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -37,12 +35,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d8bc9b;
+  background: #d4d8df;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b9936d;
+  background: #f7a623;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -93,7 +91,7 @@
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #f5e8d6 25%, #ead7be 50%, #f5e8d6 75%);
+  background: linear-gradient(90deg, #f1f3f5 25%, #e6e8ec 50%, #f1f3f5 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite linear;
 }

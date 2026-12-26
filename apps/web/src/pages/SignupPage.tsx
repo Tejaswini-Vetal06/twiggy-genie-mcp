@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Eye, EyeOff, Globe, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AllergenSelector } from '../components/AllergenSelector';
@@ -87,10 +87,10 @@ export function SignupPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FBF3E8] px-4 py-8 sm:px-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8F9FB] px-4 py-8 sm:px-6">
       <div className="mb-4 flex w-full max-w-2xl justify-end">
-        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#F0E3DA] bg-white px-3 py-1.5 text-xs font-extrabold text-[#2C1A10] shadow-2xs">
-          <Globe className="h-3.5 w-3.5 text-[#D96B1B]" />
+        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E8EC] bg-white px-3 py-1.5 text-xs font-extrabold text-[#161616] shadow-2xs">
+          <Globe className="h-3.5 w-3.5 text-[#6FA42A]" />
           <select
             aria-label={t('topbar.uiLanguage')}
             value={uiLanguage}
@@ -106,13 +106,13 @@ export function SignupPage() {
         </label>
       </div>
 
-      <div className="w-full max-w-2xl rounded-3xl border border-[#F0E3DA] bg-white p-6 shadow-[0_18px_48px_rgba(36,36,36,0.08)] sm:p-8">
+      <div className="w-full max-w-2xl rounded-3xl border border-[#E6E8EC] bg-white p-6 shadow-[0_18px_48px_rgba(36,36,36,0.08)] sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3E8E0] pb-5">
           <div className="flex items-center gap-3">
             <GenieLogo size={42} className="rounded-xl shadow-xs" />
             <div>
-              <h1 className="text-xl font-extrabold text-[#2C1A10]">{t('signup.title')}</h1>
-              <p className="text-xs text-[#6F5442]">{t('signup.subtitle')}</p>
+              <h1 className="text-xl font-extrabold text-[#161616]">{t('signup.title')}</h1>
+              <p className="text-xs text-[#5C636A]">{t('signup.subtitle')}</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF8F1] px-3 py-1 text-xs font-bold text-[#22A06B]">
@@ -123,45 +123,45 @@ export function SignupPage() {
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('signup.fullName')}</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('signup.fullName')}</span>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Priya Sharma"
-                className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3.5 text-sm outline-none focus:border-[#D96B1B] focus:bg-white"
+                className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3.5 text-sm outline-none focus:border-[#6FA42A] focus:bg-white"
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('login.emailLabel')}</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('login.emailLabel')}</span>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="priya@example.com"
-                className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3.5 text-sm outline-none focus:border-[#D96B1B] focus:bg-white"
+                className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3.5 text-sm outline-none focus:border-[#6FA42A] focus:bg-white"
               />
             </label>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="block sm:col-span-1">
-              <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('signup.mobile')}</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('signup.mobile')}</span>
               <input
                 type="tel"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3.5 text-sm outline-none focus:border-[#D96B1B] focus:bg-white"
+                className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3.5 text-sm outline-none focus:border-[#6FA42A] focus:bg-white"
               />
             </label>
             <label className="block sm:col-span-1">
-              <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('login.cityLabel')}</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('login.cityLabel')}</span>
               <select
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3 text-sm outline-none focus:border-[#D96B1B]"
+                className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3 text-sm outline-none focus:border-[#6FA42A]"
               >
                 {cities.map((c) => (
                   <option key={c} value={c}>
@@ -171,33 +171,33 @@ export function SignupPage() {
               </select>
             </label>
             <label className="block sm:col-span-1">
-              <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('login.defaultBudget')}</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('login.defaultBudget')}</span>
               <input
                 type="number"
                 min={50}
                 max={50000}
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value) || 500)}
-                className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3.5 text-sm outline-none focus:border-[#D96B1B]"
+                className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3.5 text-sm outline-none focus:border-[#6FA42A]"
               />
             </label>
           </div>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">
+            <span className="mb-1.5 block text-xs font-bold text-[#161616]">
               Friend&apos;s Referral Code <span className="font-semibold text-[#1E7E4E]">(Optional — Both earn ₹100 OFF!)</span>
             </span>
             <input
               value={referralCode}
               onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
               placeholder="e.g. TWG-AARA1234"
-              className="h-11 w-full rounded-xl border border-[#DFC4A6] bg-[#FBF3E8] px-3.5 font-mono text-sm font-bold uppercase text-[#2C1A10] outline-none focus:border-[#D96B1B] focus:bg-white"
+              className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3.5 font-mono text-sm font-bold uppercase text-[#161616] outline-none focus:border-[#6FA42A] focus:bg-white"
             />
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-[#2C1A10]" htmlFor="signup-password">
+              <label className="mb-1.5 block text-xs font-bold text-[#161616]" htmlFor="signup-password">
                 {t('login.passwordLabel')}
               </label>
               <div className="relative">
@@ -209,19 +209,19 @@ export function SignupPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t('signup.minChars')}
-                  className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] pl-3.5 pr-10 text-sm outline-none focus:border-[#D96B1B] focus:bg-white"
+                  className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] pl-3.5 pr-10 text-sm outline-none focus:border-[#6FA42A] focus:bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPwd((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6F5442]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5C636A]"
                 >
                   {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('signup.confirmPassword')}</span>
+              <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('signup.confirmPassword')}</span>
               <input
                 type={showPwd ? 'text' : 'password'}
                 required
@@ -229,13 +229,13 @@ export function SignupPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder={t('signup.reenterPassword')}
-                className="h-11 w-full rounded-xl border border-[#E8D5C7] bg-[#FBF3E8] px-3.5 text-sm outline-none focus:border-[#D96B1B] focus:bg-white"
+                className="h-11 w-full rounded-xl border border-[#DDE2E8] bg-[#F8F9FB] px-3.5 text-sm outline-none focus:border-[#6FA42A] focus:bg-white"
               />
             </label>
           </div>
 
           <div>
-            <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('signup.dietPreference')}</span>
+            <span className="mb-1.5 block text-xs font-bold text-[#161616]">{t('signup.dietPreference')}</span>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {DIET_VALUES.map((d) => (
                 <button
@@ -244,12 +244,12 @@ export function SignupPage() {
                   onClick={() => setDiet(d)}
                   className={`rounded-xl border p-2.5 text-left transition ${
                     diet === d
-                      ? 'border-[#D96B1B] bg-[#FCE7CF]'
-                      : 'border-[#F0E3DA] bg-white hover:border-[#FFD2B8]'
+                      ? 'border-[#6FA42A] bg-[#FFF4DF]'
+                      : 'border-[#E6E8EC] bg-white hover:border-[#FFD2B8]'
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-[#2C1A10]">{translateDiet(uiLanguage, d)}</div>
-                  <div className="text-[10.5px] text-[#6F5442]">{translateDietDesc(uiLanguage, d)}</div>
+                  <div className="text-xs font-extrabold text-[#161616]">{translateDiet(uiLanguage, d)}</div>
+                  <div className="text-[10.5px] text-[#5C636A]">{translateDietDesc(uiLanguage, d)}</div>
                 </button>
               ))}
             </div>
@@ -263,19 +263,19 @@ export function SignupPage() {
             uiLanguage={uiLanguage}
           />
 
-          <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[#2C1A10]">
+          <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[#161616]">
             <input
               type="checkbox"
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="h-4 w-4 rounded border-[#E8D5C7] accent-[#D96B1B]"
+              className="h-4 w-4 rounded border-[#DDE2E8] accent-[#6FA42A]"
             />
             <span>
               {t('signup.acceptTermsPrefix')}{' '}
               <button
                 type="button"
                 onClick={() => setTermsOpen(true)}
-                className="font-bold text-[#D96B1B] hover:underline"
+                className="font-bold text-[#6FA42A] hover:underline"
               >
                 {t('signup.termsLink')}
               </button>{' '}
@@ -294,16 +294,16 @@ export function SignupPage() {
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-[#6F5442]">
+        <p className="mt-5 text-center text-xs text-[#5C636A]">
           {t('signup.alreadyHave')}{' '}
-          <Link to="/login" className="font-extrabold text-[#D96B1B] hover:underline">
+          <Link to="/login" className="font-extrabold text-[#6FA42A] hover:underline">
             {t('signup.loginHere')}
           </Link>
         </p>
       </div>
 
       <Modal open={termsOpen} onClose={() => setTermsOpen(false)} title={t('settings.termsTitle')}>
-        <div className="space-y-3 text-xs leading-relaxed text-[#6F5442]">
+        <div className="space-y-3 text-xs leading-relaxed text-[#5C636A]">
           <p>{t('settings.termsDesc')}</p>
           <div className="flex justify-end">
             <Button
