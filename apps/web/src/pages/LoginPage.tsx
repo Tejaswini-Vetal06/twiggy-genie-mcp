@@ -49,6 +49,69 @@ const LIVE_DEMO_ACCOUNTS = [
   },
 ] as const;
 
+const BEST_DISHES_SHOWCASE = [
+  {
+    name: 'Kadai Paneer',
+    subtitle: 'Rich spiced gravy · Veg',
+    price: '₹260',
+    rating: '4.8',
+    tag: 'Bestseller',
+    image: '/images/dishes/kadai-paneer.jpg',
+    veg: true,
+    prompt: 'Find me Kadai Paneer under ₹300, no peanuts',
+  },
+  {
+    name: 'Crispy Masala Dosa',
+    subtitle: 'South Indian · ~22 min',
+    price: '₹180',
+    rating: '4.7',
+    tag: 'Fast',
+    image: '/images/dishes/masala-dosa.jpg',
+    veg: true,
+    prompt: 'Find me Masala Dosa under ₹250 arriving fast',
+  },
+  {
+    name: 'Chilli Paneer',
+    subtitle: 'Wok tossed · Spicy Veg',
+    price: '₹240',
+    rating: '4.8',
+    tag: 'Spicy',
+    image: '/images/dishes/chilli-paneer.jpg',
+    veg: true,
+    prompt: 'I want spicy Chilli Paneer under ₹300, no peanuts',
+  },
+  {
+    name: 'Dal Makhani',
+    subtitle: 'Slow-cooked · North Indian',
+    price: '₹250',
+    rating: '4.8',
+    tag: 'Top Rated',
+    image: '/images/dishes/dal-makhani.jpg',
+    veg: true,
+    prompt: 'Show me Dal Makhani under ₹300',
+  },
+  {
+    name: 'Chole Bhature',
+    subtitle: 'Punjabi classic · Veg',
+    price: '₹190',
+    rating: '4.7',
+    tag: 'Popular',
+    image: '/images/dishes/chole-bhature.jpg',
+    veg: true,
+    prompt: 'Find me Chole Bhature under ₹250',
+  },
+  {
+    name: 'Warm Gulab Jamun',
+    subtitle: 'Sweet dessert · Veg',
+    price: '₹120',
+    rating: '4.9',
+    tag: 'Dessert',
+    image: '/images/dishes/gulab-jamun.jpg',
+    veg: true,
+    prompt: 'Show me Gulab Jamun or sweet desserts under ₹200',
+  },
+] as const;
+
 interface HealthSnapshot {
   ok: boolean;
   restaurants?: number;
@@ -120,13 +183,16 @@ export function LoginPage() {
     }
   };
 
-  const handleQuickDemoAccount = async (accEmail: string, accPassword: string) => {
+  const handleQuickDemoAccount = async (accEmail: string, accPassword: string, initialPrompt?: string) => {
     setError('');
     setEmail(accEmail);
     setPassword(accPassword);
     setBusy(true);
     try {
       applyPendingGroup();
+      if (initialPrompt) {
+        sessionStorage.setItem('twiggy_initial_prompt', initialPrompt);
+      }
       const user = await login(accEmail, accPassword, rememberMe);
       showToast(`${t('login.welcomeBack')} ${user.name}!`, 'success');
       navigate('/assistant', { replace: true });
@@ -224,62 +290,101 @@ export function LoginPage() {
         <path d="M1330,478 L1356,450 L1358,470 L1382,442" stroke="#F7A623" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
 
-      {/* LEFT EDITORIAL DARK VERTICAL STRIP WITH OVERHEAD FOOD BOWLS & BOLD STATS */}
-      <aside className="relative z-10 hidden w-[38%] max-w-[480px] shrink-0 lg:flex lg:flex-col lg:items-center lg:justify-between">
-        <div className="relative ml-14 flex h-full w-[268px] flex-col items-center justify-between bg-[#161616] py-6 shadow-[0_24px_64px_rgba(0,0,0,0.38)] xl:ml-20 xl:w-[290px]">
-          {/* Bold Brand Crest */}
-          <div className="flex items-center gap-3 px-4">
-            <GenieLogo size={42} className="rounded-xl shadow-md ring-2 ring-[#F7A623]/40" />
+      {/* LEFT INTERACTIVE BEST DISHES SHOWCASE ON SWEEPING MANGO-GOLD & WHITE CANVAS */}
+      <aside className="relative z-10 hidden w-[46%] max-w-[600px] shrink-0 flex-col justify-between p-7 lg:flex xl:p-10">
+        {/* Top Brand + Live MCP Status */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2 shadow-sm ring-1 ring-black/5 backdrop-blur-xs">
+            <GenieLogo size={38} className="rounded-xl shadow-xs" />
             <div>
-              <div className="text-base font-black tracking-tight text-white">TWIGGY GENIE</div>
-              <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F7A623]">
+              <div className="text-sm font-black tracking-tight text-[#161616]">TWIGGY GENIE</div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#5F9920]">
                 Food Ordering · MCP
               </div>
             </div>
           </div>
 
-          {/* 3 Overlapping Overhead Indian Food Bowls */}
-          <div className="relative my-auto flex w-full flex-col items-center justify-center py-4">
-            <div className="relative z-20 -ml-14 h-56 w-56 overflow-hidden rounded-full border-[10px] border-[#161616] bg-[#222] shadow-[0_26px_50px_rgba(0,0,0,0.5)] transition duration-300 hover:scale-[1.03] xl:h-64 xl:w-64">
-              <img
-                src="/images/dishes/kadai-paneer.jpg"
-                alt="Fresh Kadai Paneer Bowl"
-                className="h-full w-full object-cover"
-              />
-            </div>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-extrabold text-[#3E6816] shadow-sm ring-1 ring-[#C6E49A]">
+            <Wifi className="h-3.5 w-3.5 text-[#76AD2E]" />
+            <span>
+              MCP Live · {health?.restaurants ?? 120} Kitchens · {(health?.dishes ?? 3000).toLocaleString('en-IN')} Dishes
+            </span>
+          </div>
+        </div>
 
-            <div className="relative z-10 -mt-12 ml-20 h-36 w-36 overflow-hidden rounded-full border-[7px] border-[#161616] bg-[#222] shadow-[0_18px_36px_rgba(0,0,0,0.45)] transition duration-300 hover:scale-[1.04]">
-              <img
-                src="/images/dishes/masala-dosa.jpg"
-                alt="Crispy Masala Dosa"
-                className="h-full w-full object-cover"
-              />
-            </div>
-
-            <div className="relative z-30 -mt-16 -ml-24 h-28 w-28 overflow-hidden rounded-full border-[8px] border-white bg-white shadow-[0_14px_28px_rgba(0,0,0,0.3)] transition duration-300 hover:scale-[1.05]">
-              <img
-                src="/images/dishes/chilli-paneer.jpg"
-                alt="Spicy Chilli Paneer"
-                className="h-full w-full object-cover"
-              />
+        {/* Center: Today's Best Dishes Grid (1-Click Order with Twiggy Genie) */}
+        <div className="my-auto py-5">
+          <div className="mb-3.5 flex items-end justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#161616] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F7A623]">
+                <Sparkles className="h-3 w-3" /> Today&apos;s Best Dishes
+              </span>
+              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-[#161616]">
+                Craving? Tap any dish to ask Twiggy!
+              </h2>
             </div>
           </div>
 
-          {/* Bold Competition Proof Pills */}
-          <div className="w-full space-y-2 px-4">
-            <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#8CC63F]/50 bg-[#8CC63F]/15 px-3 py-1.5 text-[11px] font-extrabold text-[#B7E876]">
-              <Wifi className="h-3.5 w-3.5 text-[#8CC63F]" />
-              <span>MCP Live · {health?.restaurants ?? 120} Kitchens · {(health?.dishes ?? 3000).toLocaleString('en-IN')} Dishes</span>
+          <div className="grid grid-cols-2 gap-3">
+            {BEST_DISHES_SHOWCASE.map((dish) => (
+              <button
+                key={dish.name}
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void handleQuickDemoAccount(
+                    LIVE_DEMO_ACCOUNTS[0].email,
+                    LIVE_DEMO_ACCOUNTS[0].password,
+                    dish.prompt,
+                  )
+                }
+                className="group flex items-center gap-3 rounded-2xl border border-white/80 bg-white/95 p-2.5 text-left shadow-[0_10px_26px_rgba(22,22,22,0.09)] backdrop-blur-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#8CC63F] hover:shadow-[0_14px_30px_rgba(140,198,63,0.22)] disabled:opacity-60"
+              >
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#FFF4DF] shadow-xs">
+                  <img
+                    src={dish.image}
+                    alt={dish.name}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-110"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F9E4] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#3E6816]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#5F9920]" />
+                      {dish.tag}
+                    </span>
+                    <span className="text-[10.5px] font-extrabold text-[#D9820B]">★ {dish.rating}</span>
+                  </div>
+                  <div className="mt-1 truncate text-xs font-black text-[#161616] group-hover:text-[#5F9920]">
+                    {dish.name}
+                  </div>
+                  <div className="truncate text-[10px] font-medium text-[#5C636A]">{dish.subtitle}</div>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="font-mono text-xs font-extrabold text-[#161616]">{dish.price}</span>
+                    <span className="rounded-full bg-[#8CC63F] px-2 py-0.5 text-[9.5px] font-black text-[#161616] transition group-hover:bg-[#76AD2E] group-hover:text-white">
+                      Ask AI →
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Competition Proof Strip */}
+        <div className="grid grid-cols-2 gap-2.5 text-xs font-extrabold">
+          <div className="flex items-center gap-2 rounded-2xl border border-[#C6E49A] bg-white/95 px-3.5 py-2.5 text-[#161616] shadow-xs">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#5F9920]" />
+            <div>
+              <div className="text-[11px] font-black">0-Violation Guardrails</div>
+              <div className="text-[10px] font-semibold text-[#5C636A]">Allergens · Diet · Prompt-Injection</div>
             </div>
-            <div className="grid grid-cols-2 gap-1.5 text-center text-[10px] font-extrabold">
-              <div className="rounded-xl bg-white/8 px-2 py-1.5 text-white/90">
-                <ShieldCheck className="mx-auto mb-0.5 h-3.5 w-3.5 text-[#8CC63F]" />
-                0-Violation Guardrails
-              </div>
-              <div className="rounded-xl bg-white/8 px-2 py-1.5 text-white/90">
-                <Mic className="mx-auto mb-0.5 h-3.5 w-3.5 text-[#F7A623]" />
-                99+ Voice Languages
-              </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl border border-[#F5CD7D] bg-white/95 px-3.5 py-2.5 text-[#161616] shadow-xs">
+            <Mic className="h-4 w-4 shrink-0 text-[#F7A623]" />
+            <div>
+              <div className="text-[11px] font-black">99+ Voice Languages</div>
+              <div className="text-[10px] font-semibold text-[#5C636A]">Hands-free Talk to Genie</div>
             </div>
           </div>
         </div>

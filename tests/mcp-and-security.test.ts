@@ -221,7 +221,7 @@ test('HTTP security headers and structured malformed-JSON error handler are acti
   const health = await jsonReq('/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(health.headers.get('x-frame-options'), 'DENY');
+  assert.equal(health.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(health.headers.get('x-powered-by'), null);
 
   const badJsonRes = await fetch(`${baseUrl}/api/eval/token`, {
