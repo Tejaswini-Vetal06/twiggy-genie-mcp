@@ -16,6 +16,10 @@ interface AuthContextValue {
   tokens: Array<{ prefix: string; label: string; createdAt: string; revokedAt: string | null }>;
   refreshMe: () => Promise<void>;
   login: (email: string, password: string, remember?: boolean) => Promise<UserProfile>;
+  googleLogin: (
+    credential: string,
+    options?: { city?: string; diet?: Diet; allergens?: string[]; budget?: number; remember?: boolean },
+  ) => Promise<{ user: UserProfile; isNewUser: boolean }>;
   signup: (
     payload: {
       email: string;
@@ -97,6 +101,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  const googleLogin = useCallback(
+    async (
+      credential: string,
+      options?: { city?: string; diet?: Diet; allergens?: string[]; budget?: number; remember?: boolean },
+    ) => {
+      const res = await api.googleLogin({
+        credential,
+        city: options?.city,
+        diet: options?.diet,
+        allergens: options?.allergens,
+        budget: options?.budget,
+      });
+      setStoredToken(res.token, options?.remember ?? true);
+      setStoredSessionId(null);
+      setUser(res.user);
+      return { user: res.user, isNewUser: res.isNewUser };
+    },
+    [],
+  );
+
   const signup = useCallback(
     async (
       payload: {
@@ -162,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         tokens,
         refreshMe,
         login,
+        googleLogin,
         signup,
         demoLogin,
         updateProfile,

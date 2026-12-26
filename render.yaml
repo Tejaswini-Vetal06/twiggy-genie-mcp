@@ -25,5 +25,7 @@ services:
         value: openai/gpt-oss-120b
       - key: GEMINI_API_KEY
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       - key: ENABLE_LIVE_WEATHER
         value: "true"

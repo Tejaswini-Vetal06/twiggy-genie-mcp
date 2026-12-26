@@ -233,3 +233,12 @@ test('HTTP security headers and structured malformed-JSON error handler are acti
   const badData = (await badJsonRes.json()) as { error: string };
   assert.equal(badData.error, 'INVALID_JSON');
 });
+
+test('Google OAuth endpoint enforces server-side config and never fakes authentication', async () => {
+  const res = await jsonReq('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential: 'fake.id.token.value.1234567890' }),
+  });
+  // Without GOOGLE_CLIENT_ID configured it returns 503; with it configured a fake token returns 401
+  assert.ok(res.status === 503 || res.status === 401, `Expected 503 or 401 for unconfigured/fake Google token, got ${res.status}`);
+});

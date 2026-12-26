@@ -289,6 +289,7 @@ export interface MetaInfo {
   diets: Diet[];
   llm: { provider: string; model: string };
   voice?: { serverStt: boolean };
+  auth?: { googleEnabled: boolean; googleClientId: string | null };
   publicBaseUrl: string;
 }
 

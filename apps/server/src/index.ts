@@ -22,7 +22,7 @@ import { CommerceError, startOrderSimulator } from './services/commerce.js';
 function createAuthRateLimiter(maxPerMinute = 120): express.RequestHandler {
   const hits = new Map<string, { count: number; resetAt: number }>();
   return (req, res, next) => {
-    if (req.method !== 'POST' || (req.path !== '/login' && req.path !== '/signup')) {
+    if (req.method !== 'POST' || (req.path !== '/login' && req.path !== '/signup' && req.path !== '/google')) {
       next();
       return;
     }
@@ -122,6 +122,10 @@ export async function createTwiggyApp(options?: {
         diets: ['veg', 'jain', 'eggetarian', 'nonveg'],
         llm: { provider: llm.provider, model: llm.model },
         voice: { serverStt: isServerSttAvailable() },
+        auth: {
+          googleEnabled: Boolean(config.googleClientId),
+          googleClientId: config.googleClientId || null,
+        },
         publicBaseUrl: config.publicBaseUrl,
       });
     } catch (err) {

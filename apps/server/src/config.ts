@@ -29,6 +29,7 @@ const envSchema = z.object({
   ORDER_SIM_INTERVAL_MS: z.coerce.number().int().min(1000).max(3_600_000).default(12000),
   CONFIRMATION_TTL_MINUTES: z.coerce.number().int().min(1).max(120).default(10),
   ENABLE_LIVE_WEATHER: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().trim().default(''),
   LLM_PROVIDER: z.string().trim().default('auto'),
   GEMINI_API_KEY: z.string().trim().default(''),
   GEMINI_MODEL: z.string().trim().default('gemini-2.5-flash'),
@@ -76,6 +77,7 @@ export const config = {
   orderSimIntervalMs: env.ORDER_SIM_INTERVAL_MS,
   confirmationTtlMinutes: env.CONFIRMATION_TTL_MINUTES,
   enableLiveWeather: env.ENABLE_LIVE_WEATHER !== 'false',
+  googleClientId: env.GOOGLE_CLIENT_ID,
   llm: {
     provider: env.LLM_PROVIDER.toLowerCase(),
     geminiApiKey: env.GEMINI_API_KEY,

@@ -98,6 +98,17 @@ export const api = {
     ),
   login: (email: string, password: string) =>
     apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  googleLogin: (payload: {
+    credential: string;
+    city?: string;
+    diet?: Diet;
+    allergens?: string[];
+    budget?: number;
+  }) =>
+    apiFetch<{ token: string; user: UserProfile; isNewUser: boolean }>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   logout: () => apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', body: '{}' }),
   demoProfile: (payload: { diet: Diet; allergens: string[]; city: string; budget: number; name?: string }) =>
     apiFetch<{ token: string; user: UserProfile }>('/api/eval/token', { method: 'POST', body: JSON.stringify(payload) }),
