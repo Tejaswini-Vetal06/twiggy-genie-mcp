@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bell,
   Cloud,
@@ -7,6 +7,7 @@ import {
   MapPin,
   ShoppingCart,
   Sun,
+  Users,
   Wifi,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,6 +18,7 @@ import { useToast } from '../../context/ToastContext';
 import { LANGUAGE_LIST, translateOrderStatus } from '../../i18n';
 import type { PrimaryLanguage } from '../../i18n/translations';
 import { GenieLogo } from '../GenieLogo';
+import { GroupOrderModal } from '../GroupOrderModal';
 
 const DEFAULT_CITIES = ['Mumbai', 'Delhi', 'Bengaluru', 'Pune', 'Chennai', 'Hyderabad'];
 
@@ -29,7 +31,19 @@ export function TopBar() {
   const navigate = useNavigate();
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [pendingGroupCode, setPendingGroupCode] = useState<string | null>(null);
   const [switchingCity, setSwitchingCity] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    const pending = sessionStorage.getItem('twiggy_pending_group');
+    if (pending) {
+      sessionStorage.removeItem('twiggy_pending_group');
+      setPendingGroupCode(pending);
+      setGroupOpen(true);
+    }
+  }, [user]);
 
   const cities = meta?.cities.map((c) => c.name) ?? DEFAULT_CITIES;
   const recentAlerts = orders.slice(0, 4);
@@ -135,6 +149,20 @@ export function TopBar() {
 
       {/* Quick Actions */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Group Order Button — visible from every screen */}
+        <button
+          type="button"
+          onClick={() => {
+            setPendingGroupCode(null);
+            setGroupOpen(true);
+          }}
+          title="Start or join a live Group Order with friends"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#9A420A] transition hover:border-[#D96B1B] hover:bg-[#F7D7B5]"
+        >
+          <Users className="h-3.5 w-3.5 shrink-0 text-[#D96B1B]" />
+          <span className="hidden sm:inline">Group Order</span>
+        </button>
+
         {/* MCP Server Connected Badge */}
         <Link
           to="/profile"
@@ -166,9 +194,9 @@ export function TopBar() {
           </select>
         </label>
 
-        {/* Cart shortcut */}
+        {/* Cart shortcut — opens Ask Twiggy AI live cart */}
         <Link
-          to="/cart"
+          to="/assistant"
           aria-label={t('nav.cart')}
           className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7D2B9] bg-[#FFFBF5] text-[#2C1A10] transition hover:border-[#D96B1B] hover:text-[#D96B1B]"
         >
@@ -243,6 +271,22 @@ export function TopBar() {
           {initials || 'TG'}
         </Link>
       </div>
+
+      {groupOpen && (
+        <GroupOrderModal
+          user={user}
+          initialCode={pendingGroupCode}
+          onLoadedToCart={() => {
+            void refreshCart();
+            showToast('Group order loaded into your cart!', 'success');
+            navigate('/assistant');
+          }}
+          onClose={() => {
+            setGroupOpen(false);
+            setPendingGroupCode(null);
+          }}
+        />
+      )}
     </header>
   );
 }

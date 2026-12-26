@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
 import {
   Briefcase,
+  Compass,
   CreditCard,
-  Heart,
-  HelpCircle,
   Home,
   LogOut,
   MapPin,
   Package,
   Plus,
-  Settings,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Trash2,
   Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AllergenSelector } from '../components/AllergenSelector';
 import { GroupOrderModal } from '../components/GroupOrderModal';
 import { ConnectAssistantPanel } from '../components/McpConnectModal';
 import { Badge, Button, Card, Modal } from '../components/ui';
@@ -171,12 +171,11 @@ export function ProfilePage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-3">
         {[
+          { to: '/assistant', label: t('nav.assistant'), icon: Sparkles },
+          { to: '/restaurants', label: t('nav.restaurants'), icon: Compass },
           { to: '/orders', label: t('nav.orders'), icon: Package },
-          { to: '/favourites', label: t('nav.favourites'), icon: Heart },
-          { to: '/settings', label: t('nav.settings'), icon: Settings },
-          { to: '/settings#support', label: t('nav.helpSupport'), icon: HelpCircle },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -290,31 +289,13 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              <div>
-                <span className="mb-1.5 block font-bold text-[#2C1A10]">{t('profile.blockedAllergens')}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {availableAllergens.map((a) => {
-                    const active = allergens.includes(a);
-                    const label = translateAllergen(uiLanguage, a);
-                    return (
-                      <button
-                        key={a}
-                        type="button"
-                        onClick={() =>
-                          setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]))
-                        }
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                          active
-                            ? 'border-[#E5484D] bg-[#FDEEEE] text-[#E5484D]'
-                            : 'border-[#F0E3DA] bg-[#FBF3E8] text-[#6F5442]'
-                        }`}
-                      >
-                        {active ? `✕ ${label}` : label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <AllergenSelector
+                label={t('profile.blockedAllergens')}
+                selected={allergens}
+                onChange={setAllergens}
+                presets={availableAllergens}
+                uiLanguage={uiLanguage}
+              />
 
               <Button type="submit" loading={saving} size="md">
                 {t('profile.saveChanges')}
@@ -472,7 +453,7 @@ export function ProfilePage() {
           onLoadedToCart={() => {
             void refreshCart();
             showToast(t('nav.cart'), 'success');
-            navigate('/cart');
+            navigate('/assistant');
           }}
           onClose={() => setGroupOpen(false)}
         />

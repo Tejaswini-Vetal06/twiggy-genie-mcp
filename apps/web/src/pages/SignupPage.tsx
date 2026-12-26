@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Globe, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AllergenSelector } from '../components/AllergenSelector';
 import { GenieLogo } from '../components/GenieLogo';
 import { Button, Modal } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/ChatContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
-import { LANGUAGE_LIST, translateAllergen, translateDiet, translateDietDesc } from '../i18n';
+import { LANGUAGE_LIST, translateDiet, translateDietDesc } from '../i18n';
 import type { PrimaryLanguage } from '../i18n/translations';
 import type { Diet } from '../types';
 
@@ -254,31 +255,13 @@ export function SignupPage() {
             </div>
           </div>
 
-          <div>
-            <span className="mb-1.5 block text-xs font-bold text-[#2C1A10]">{t('signup.allergensOptional')}</span>
-            <div className="flex flex-wrap gap-1.5">
-              {availableAllergens.map((a) => {
-                const active = allergens.includes(a);
-                const label = translateAllergen(uiLanguage, a);
-                return (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() =>
-                      setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]))
-                    }
-                    className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
-                      active
-                        ? 'border-[#E5484D] bg-[#FDEEEE] text-[#E5484D]'
-                        : 'border-[#F0E3DA] bg-[#FBF3E8] text-[#6F5442]'
-                    }`}
-                  >
-                    {active ? `✕ ${label}` : label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <AllergenSelector
+            label={t('signup.allergensOptional')}
+            selected={allergens}
+            onChange={setAllergens}
+            presets={availableAllergens}
+            uiLanguage={uiLanguage}
+          />
 
           <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[#2C1A10]">
             <input

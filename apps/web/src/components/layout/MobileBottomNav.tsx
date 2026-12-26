@@ -1,4 +1,4 @@
-import { Compass, Package, ShoppingCart, Sparkles, User } from 'lucide-react';
+import { Compass, Package, Sparkles, User } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useChat, useI18n } from '../../context/ChatContext';
@@ -12,9 +12,8 @@ export function MobileBottomNav() {
   const activeOrders = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
 
   const items = [
+    { to: '/assistant', label: t('common.askTwiggy'), icon: Sparkles, center: true, badge: cart?.itemCount || 0 },
     { to: '/restaurants', label: t('nav.exploreShort'), icon: Compass },
-    { to: '/cart', label: t('nav.cart'), icon: ShoppingCart, badge: cart?.itemCount || 0 },
-    { to: '/assistant', label: t('common.askTwiggy'), icon: Sparkles, center: true },
     { to: '/orders', label: t('nav.ordersShort'), icon: Package, badge: activeOrders },
     { to: '/profile', label: t('nav.profile'), icon: User },
   ];
@@ -22,7 +21,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="pb-safe fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#E7D2B9] bg-[#FFFBF5]/95 px-1.5 pt-1.5 shadow-[0_-4px_18px_rgba(74,44,24,0.08)] backdrop-blur-md lg:hidden"
+      className="pb-safe fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-[#E7D2B9] bg-[#FFFBF5]/95 px-1.5 pt-1.5 shadow-[0_-4px_18px_rgba(74,44,24,0.08)] backdrop-blur-md lg:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon;

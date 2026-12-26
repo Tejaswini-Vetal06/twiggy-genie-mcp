@@ -300,11 +300,7 @@ export function RestaurantDetailPage() {
                 key={dish.id}
                 className={`flex gap-4 ${!dish.safeForUser ? 'border-[#F7C9CB] bg-[#FFF9F9]' : ''}`}
               >
-                <Link
-                  to={`/dishes/${dish.id}?restaurant=${encodeURIComponent(restaurant.id)}`}
-                  state={{ dish, restaurant }}
-                  className="shrink-0"
-                >
+                <div className="shrink-0">
                   <FoodImage
                     nameOrCuisine={dish.name}
                     fallbackCuisine={restaurant.cuisine}
@@ -312,7 +308,7 @@ export function RestaurantDetailPage() {
                     alt={dish.name}
                     className="h-28 w-28 rounded-2xl"
                   />
-                </Link>
+                </div>
 
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div>
@@ -328,13 +324,9 @@ export function RestaurantDetailPage() {
                       <RatingPill rating={dish.rating} />
                     </div>
 
-                    <Link
-                      to={`/dishes/${dish.id}?restaurant=${encodeURIComponent(restaurant.id)}`}
-                      state={{ dish, restaurant }}
-                      className="mt-1.5 block truncate text-sm font-extrabold text-[#2C1A10] hover:text-[#D96B1B]"
-                    >
+                    <div className="mt-1.5 block truncate text-sm font-extrabold text-[#2C1A10]">
                       {dish.name}
-                    </Link>
+                    </div>
                     <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-[#6F5442]">{desc}</p>
 
                     {!dish.safeForUser && dish.blockedReasons[0] && (
@@ -348,13 +340,6 @@ export function RestaurantDetailPage() {
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#F5ECE4] pt-2.5">
                     <span className="text-sm font-extrabold text-[#2C1A10]">{formatInr(dish.price)}</span>
                     <div className="flex items-center gap-2">
-                      <Link
-                        to={`/dishes/${dish.id}?restaurant=${encodeURIComponent(restaurant.id)}`}
-                        state={{ dish, restaurant }}
-                        className="text-xs font-bold text-[#6F5442] hover:text-[#D96B1B]"
-                      >
-                        {t('common.customize')}
-                      </Link>
                       <Button
                         variant={dish.safeForUser && restaurant.isOpen ? 'primary' : 'danger'}
                         size="sm"
@@ -385,7 +370,7 @@ export function RestaurantDetailPage() {
             variant="outline"
             size="sm"
             className="border-white bg-white text-[#D96B1B] hover:bg-[#FCE7CF]"
-            onClick={() => navigate('/cart')}
+            onClick={() => navigate('/assistant')}
           >
             {t('restDetail.viewCartCheckout')}
           </Button>

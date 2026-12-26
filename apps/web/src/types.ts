@@ -288,6 +288,7 @@ export interface MetaInfo {
   allergens: string[];
   diets: Diet[];
   llm: { provider: string; model: string };
+  voice?: { serverStt: boolean };
   publicBaseUrl: string;
 }
 

@@ -1,11 +1,16 @@
 node_modules/
 dist/
+coverage/
+playwright-report/
 data/*.db
 data/*.db-wal
 data/*.db-shm
 data/*.zip
 .env
 .env.local
+.env.*.local
+*.pem
+*.key
 evals/latest-report.json
 docs/Twiggy_Genie_Walkthrough.pdf
 *.log

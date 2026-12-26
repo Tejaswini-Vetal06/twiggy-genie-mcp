@@ -1,12 +1,8 @@
 import {
   Compass,
-  Gift,
-  Heart,
   LogOut,
   Package,
-  Settings,
   ShieldCheck,
-  ShoppingCart,
   Sparkles,
   User,
 } from 'lucide-react';
@@ -14,7 +10,6 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useChat, useI18n } from '../../context/ChatContext';
-import { usePreferences } from '../../context/PreferencesContext';
 import { translateAllergen, translateDiet } from '../../i18n';
 import { formatInr } from '../../utils/format';
 import { GenieLogo } from '../GenieLogo';
@@ -26,21 +21,15 @@ export function DesktopSidebar() {
   const { cart } = useCart();
   const { orders } = useChat();
   const { uiLanguage, t } = useI18n();
-  const { favouriteRestaurants, favouriteDishes } = usePreferences();
   const navigate = useNavigate();
 
   const activeOrderCount = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
-  const favCount = favouriteRestaurants.length + favouriteDishes.length;
 
   const navItems = [
-    { to: '/assistant', label: t('nav.assistant'), icon: Sparkles },
+    { to: '/assistant', label: t('nav.assistant'), icon: Sparkles, badge: cart?.itemCount || 0 },
     { to: '/restaurants', label: t('nav.restaurants'), icon: Compass },
-    { to: '/cart', label: t('nav.cart'), icon: ShoppingCart, badge: cart?.itemCount || 0 },
     { to: '/orders', label: t('nav.orders'), icon: Package, badge: activeOrderCount },
-    { to: '/favourites', label: t('nav.favourites'), icon: Heart, badge: favCount },
-    { to: '/rewards', label: 'Group & Rewards', icon: Gift },
     { to: '/profile', label: t('nav.profile'), icon: User },
-    { to: '/settings', label: t('nav.settings'), icon: Settings },
   ];
 
   const handleLogout = async () => {

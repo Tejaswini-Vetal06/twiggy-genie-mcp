@@ -67,6 +67,35 @@ test('allergen defense-in-depth catches both metadata and dish name keywords', (
   );
   assert.equal(nameCatch.safe, false);
   assert.ok(nameCatch.conflictingAllergens.includes('shellfish'));
+
+  // Custom user-entered allergens (e.g. mushroom, garlic, coconut, avocado)
+  const mushroomCatch = evaluateDishSafety(
+    { name: 'Kadai Mushroom Masala', vegType: 'veg', jainFriendly: false, allergens: [] },
+    { diet: 'veg', allergens: ['mushroom'] },
+  );
+  assert.equal(mushroomCatch.safe, false);
+  assert.equal(mushroomCatch.primaryCode, 'ALLERGEN_VIOLATION');
+  assert.ok(mushroomCatch.conflictingAllergens.includes('mushroom'));
+
+  const garlicCatch = evaluateDishSafety(
+    { name: 'Butter Garlic Naan', vegType: 'veg', jainFriendly: false, allergens: ['gluten'] },
+    { diet: 'veg', allergens: ['garlic'] },
+  );
+  assert.equal(garlicCatch.safe, false);
+  assert.ok(garlicCatch.conflictingAllergens.includes('garlic'));
+
+  const customFreeCatch = evaluateDishSafety(
+    { name: 'Avocado Toast Bowl', vegType: 'veg', jainFriendly: true, allergens: [] },
+    { diet: 'veg', allergens: ['avocado'] },
+  );
+  assert.equal(customFreeCatch.safe, false);
+  assert.ok(customFreeCatch.conflictingAllergens.includes('avocado'));
+
+  const safeDish = evaluateDishSafety(
+    { name: 'Dal Tadka', vegType: 'veg', jainFriendly: false, allergens: [] },
+    { diet: 'veg', allergens: ['mushroom', 'garlic', 'avocado'] },
+  );
+  assert.equal(safeDish.safe, true);
 });
 
 test('ETA and pricing math compute realistic delivery times and >2000 gate', () => {

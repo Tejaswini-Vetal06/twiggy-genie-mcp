@@ -9,13 +9,21 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
       - key: DATASET_DIR
         value: /app/data/raw/twiggy_genie_v1
       - key: AUTH_SECRET
         generateValue: true
+      - key: PUBLIC_BASE_URL
+        sync: false
       - key: LLM_PROVIDER
         value: auto
-      - key: GEMINI_API_KEY
-        sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ENABLE_LIVE_WEATHER
+        value: "true"

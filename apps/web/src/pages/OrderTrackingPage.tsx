@@ -636,13 +636,6 @@ export function OrderTrackingPage() {
                   <Sparkles className="h-4 w-4 text-[#D96B1B]" />
                   Refer a Friend &amp; Earn {formatInr(orderReward.rewardPerReferralInr)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/rewards')}
-                  className="text-[11px] font-bold text-[#D96B1B] hover:underline"
-                >
-                  All Offers →
-                </button>
               </div>
               <p className="text-xs text-[#6F5442]">
                 Share your invite link — when a friend signs up with{' '}

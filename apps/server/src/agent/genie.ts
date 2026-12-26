@@ -4,6 +4,7 @@ import {
   HIGH_VALUE_AFFIRMATIVE_RE,
   HIGH_VALUE_THRESHOLD_INR,
   NEGATIVE_RE,
+  buildCustomAllergenRegex,
   computeCartHash,
   generateOpaqueId,
   normalizeAllergen,
@@ -366,7 +367,7 @@ function buildSystemPrompt(
     `- City: ${user.city}`,
     `- Saved Delivery Address: ${user.address}`,
     `- Diet: ${user.diet} (STRICT: never add or recommend a dish breaking this diet)`,
-    `- Allergens: ${user.allergens.length ? user.allergens.join(', ') : 'none'} (STRICT: never add a dish containing these)`,
+    `- Allergens (STRICT — includes custom user allergies): ${user.allergens.length ? user.allergens.join(', ') : 'none'}. NEVER recommend or add ANY dish containing these ingredients or allergens.`,
     `- Default Budget: ₹${user.budget}`,
     weatherLine
       ? `- Live City Weather (${user.city}): ${weatherLine} (use this naturally when the user asks about weather or weather-matched cravings)`
@@ -443,6 +444,17 @@ function extractMentionedAllergens(text: string): string[] {
   ];
   for (const [re, name] of patterns) {
     if (re.test(lower)) found.push(normalizeAllergen(name));
+  }
+  // Also extract explicit custom allergies mentioned in chat (e.g. "allergic to mushroom", "allergy to garlic")
+  const customAllergyStop = new Set([
+    'it', 'this', 'that', 'them', 'food', 'foods', 'spicy', 'sweet', 'veg', 'nonveg', 'anything', 'something',
+  ]);
+  const customMatches = lower.matchAll(/\b(?:allergic\s+to|allergy\s+to)\s+([a-z][a-z\s-]{1,24}?)(?:[.,!?]|$|\s+(?:and|or|so|please|pls|under|in|from|dishes|food|items))/gi);
+  for (const m of customMatches) {
+    const candidate = (m[1] ?? '').trim();
+    if (candidate && !customAllergyStop.has(candidate)) {
+      found.push(normalizeAllergen(candidate));
+    }
   }
   return [...new Set(found)];
 }
@@ -1443,6 +1455,16 @@ async function runDeterministicPlanner(
     { re: /\b(peanut|peanuts|groundnut)\b/, allergen: 'peanut' },
     { re: /\b(soy|soya|tofu|manchurian)\b/, allergen: 'soy' },
   ];
+
+  // Dynamically include every custom allergen from the user's profile so Genie enforces custom allergies too!
+  const builtinTrapKeys = new Set(requestedTrapMap.map((t) => t.allergen));
+  for (const custom of user.allergens) {
+    if (builtinTrapKeys.has(custom)) continue;
+    const re = buildCustomAllergenRegex(custom);
+    if (re) {
+      requestedTrapMap.push({ re, allergen: custom });
+    }
+  }
 
   const userAllergens = new Set([...user.allergens, ...extraAllergens]);
   const hasAllergenNegation =

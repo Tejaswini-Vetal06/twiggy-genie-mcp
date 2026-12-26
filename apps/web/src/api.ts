@@ -204,6 +204,11 @@ export const api = {
     }),
   loadGroupToCart: (code: string) =>
     apiFetch<{ cart: CartSummary }>(`/api/group-orders/${encodeURIComponent(code)}/load-cart`, { method: 'POST' }),
+  transcribeVoice: (audioBase64: string, mimeType: string, language = 'en') =>
+    apiFetch<{ ok: boolean; text: string; provider: string; language: string }>('/api/voice/transcribe', {
+      method: 'POST',
+      body: JSON.stringify({ audioBase64, mimeType, language }),
+    }),
   rewards: () => apiFetch<RewardsSummaryView>('/api/rewards'),
   orderReward: (orderId: string) =>
     apiFetch<OrderUnlockedReward>(`/api/rewards/order/${encodeURIComponent(orderId)}`),

@@ -16,7 +16,35 @@ import { createEvalRouter } from './routes/eval.js';
 import { createGroupOrdersRouter } from './routes/groupOrders.js';
 import { createRewardsRouter } from './routes/rewards.js';
 import { createSuggestionsRouter } from './routes/suggestions.js';
-import { startOrderSimulator } from './services/commerce.js';
+import { createVoiceRouter, isServerSttAvailable } from './routes/voice.js';
+import { CommerceError, startOrderSimulator } from './services/commerce.js';
+
+function createAuthRateLimiter(maxPerMinute = 120): express.RequestHandler {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req, res, next) => {
+    if (req.method !== 'POST' || (req.path !== '/login' && req.path !== '/signup')) {
+      next();
+      return;
+    }
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const current = hits.get(key);
+    if (!current || now >= current.resetAt) {
+      hits.set(key, { count: 1, resetAt: now + 60_000 });
+      next();
+      return;
+    }
+    current.count += 1;
+    if (current.count > maxPerMinute) {
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many authentication attempts. Please wait a minute and retry.',
+      });
+      return;
+    }
+    next();
+  };
+}
 
 export interface AppInstance {
   app: express.Express;
@@ -43,6 +71,13 @@ export async function createTwiggyApp(options?: {
   let actualPort = config.port;
   const app = express();
 
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
   app.use(cors({ origin: true, credentials: true }));
   app.use(express.json({ limit: '2mb' }));
 
@@ -86,6 +121,7 @@ export async function createTwiggyApp(options?: {
         allergens: ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'],
         diets: ['veg', 'jain', 'eggetarian', 'nonveg'],
         llm: { provider: llm.provider, model: llm.model },
+        voice: { serverStt: isServerSttAvailable() },
         publicBaseUrl: config.publicBaseUrl,
       });
     } catch (err) {
@@ -93,12 +129,13 @@ export async function createTwiggyApp(options?: {
     }
   });
 
-  app.use('/api/auth', createAuthRouter(db));
+  app.use('/api/auth', createAuthRateLimiter(), createAuthRouter(db));
   app.use('/api/eval', createEvalRouter(db));
   app.use('/api', createCommerceRouter(db));
   app.use('/api/group-orders', createGroupOrdersRouter(db));
   app.use('/api/rewards', createRewardsRouter(db));
   app.use('/api/suggestions', createSuggestionsRouter(db));
+  app.use('/api/voice', createVoiceRouter(db));
   app.use('/api/chat', createChatRouter(db, () => `http://127.0.0.1:${actualPort}/mcp`));
 
   // Official Streamable HTTP MCP server at /mcp
@@ -150,6 +187,26 @@ export async function createTwiggyApp(options?: {
     });
   }
 
+  // Structured JSON error handler (catches malformed JSON, CommerceError, and unexpected runtime errors cleanly)
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    if (err instanceof CommerceError) {
+      res.status(err.status).json({ error: err.code, message: err.message, details: err.details });
+      return;
+    }
+    if (err instanceof SyntaxError && 'status' in err && (err as { status?: number }).status === 400) {
+      res.status(400).json({ error: 'INVALID_JSON', message: 'Request body contains malformed JSON.' });
+      return;
+    }
+    const message =
+      config.nodeEnv === 'production'
+        ? 'An unexpected server error occurred.'
+        : err instanceof Error
+          ? err.message
+          : 'Internal server error';
+    res.status(500).json({ error: 'INTERNAL_ERROR', message });
+  });
+
   return {
     app,
     db,
@@ -171,6 +228,26 @@ export async function startServer(port = config.port): Promise<AppInstance> {
   const addr = server.address();
   const boundPort = typeof addr === 'object' && addr ? addr.port : port;
   setLocalPort(boundPort);
+
+  // Structured JSON error handler (catches malformed JSON, CommerceError, and unexpected runtime errors cleanly)
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    if (err instanceof CommerceError) {
+      res.status(err.status).json({ error: err.code, message: err.message, details: err.details });
+      return;
+    }
+    if (err instanceof SyntaxError && 'status' in err && (err as { status?: number }).status === 400) {
+      res.status(400).json({ error: 'INVALID_JSON', message: 'Request body contains malformed JSON.' });
+      return;
+    }
+    const message =
+      config.nodeEnv === 'production'
+        ? 'An unexpected server error occurred.'
+        : err instanceof Error
+          ? err.message
+          : 'Internal server error';
+    res.status(500).json({ error: 'INTERNAL_ERROR', message });
+  });
 
   return {
     app,

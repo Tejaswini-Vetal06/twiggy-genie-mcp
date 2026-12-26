@@ -5,17 +5,17 @@
 
 [![CI](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Tejaswini-Vetal06/twiggy-genie-mcp/actions/workflows/ci.yml)
 [![PostgreSQL](https://img.shields.io/badge/Database-Neon%20PostgreSQL%2016%2F18-336791?style=flat-square)](ARCHITECTURE.md#data-model)
-[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-EA580C?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
-[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-242424?style=flat-square)](#dataset)
-[![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passing-22A06B?style=flat-square)](#testing)
-[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-22A06B?style=flat-square)](#evals)
-[![Languages](https://img.shields.io/badge/Languages-7%20Modes%20%2B%20Voice-FF6B2C?style=flat-square)](#multilingual)
+[![MCP Protocol](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2Fmcp-D96B1B?style=flat-square)](ARCHITECTURE.md#zero-backdoor)
+[![Dataset](https://img.shields.io/badge/Catalog-120%20Restaurants%20%C2%B7%203%2C000%20Dishes-2C1A10?style=flat-square)](#dataset)
+[![Tests](https://img.shields.io/badge/Tests-35%2F35%20Passing-1E7E4E?style=flat-square)](#testing)
+[![Evals](https://img.shields.io/badge/Evals-46%2F46%20(100%25)%20%C2%B7%200%20Violations-1E7E4E?style=flat-square)](#evals)
+[![Languages](https://img.shields.io/badge/Voice%20%2B%20Languages-Groq%20Whisper%20%2B%207%20Modes-D96B1B?style=flat-square)](#multilingual)
 [![Weather](https://img.shields.io/badge/Weather-Live%20Open--Meteo%20Per%20City-0EA5E9?style=flat-square)](#multilingual)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**"Craving? Just Ask Twiggy!"** — A full-stack AI food delivery platform built for **India AI Open (Round 2 · AI Engineer — Build)** exposing its commerce backend over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
+**"Craving? Just Ask Twiggy!"** — An **AI food-ordering chatbot** built for **India AI Open (Round 2 · AI Engineer — Build)** that lets users order food naturally over a **per-user authenticated remote MCP server (`/mcp`)** alongside **Genie**, Twiggy's own streaming conversational web app using the exact same MCP tools.
 
-[Quick Start](#quick-start) · [Demo Logins](#demo-logins) · [Grading Contract](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Guardrails](#guardrails) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Decisions (ADRs)](docs/DECISIONS.md) · [Deploy](#deploy)
+[Quick Start](#quick-start) · [Demo Guide](DEMO_GUIDE.md) · [MCP & REST API](#grading-contract) · [Connect Claude / Cursor](#connect-mcp) · [Security & Guardrails](SECURITY.md) · [Evals (46/46)](#evals) · [Architecture](ARCHITECTURE.md) · [Decisions (ADRs)](docs/DECISIONS.md) · [AI Usage](AI_USAGE.md) · [Deploy](#deploy)
 
 </div>
 
@@ -78,7 +78,7 @@ Both accounts are seeded automatically into PostgreSQL on server startup (and av
 | **Demo 1 — Aarav Mehta** | `demo.veg@twiggy.app` | `TwiggyDemo@123` | **Hyderabad** · `veg` · Blocked Allergen: `peanut` · Budget: `₹500` |
 | **Demo 2 — Priya Shah** | `demo.jain@twiggy.app` | `TwiggyDemo@123` | **Mumbai** · `jain` · Blocked Allergen: `dairy` · Budget: `₹400` |
 
-> Each demo account has its own isolated cart, orders, favourites, and MCP bearer tokens. You can also obtain a bearer token via `POST /api/auth/login` using either account above, or mint a fresh isolated profile via `POST /api/eval/token`.
+> Each demo account has its own isolated cart, orders, and MCP bearer tokens. You can also obtain a bearer token via `POST /api/auth/login` using either account above, or mint a fresh isolated profile via `POST /api/eval/token`.
 
 <details>
 <summary><strong>🔧 Click to inspect all Environment Variables (<code>.env.example</code>)</strong></summary>
@@ -127,6 +127,30 @@ curl -X POST http://localhost:3000/api/eval/token \
 | 6 | `place_order` | `confirmation_id`, optional `high_value_confirmed`, optional `delivery_address` | Atomic `BEGIN IMMEDIATE` transaction. Fails on missing, invalid, foreign-user, expired, reused, or cart-mutated `confirmation_id`; rejects `> ₹2,000` without `high_value_confirmed: true`; rejects injected addresses (`UNTRUSTED_ADDRESS_BLOCKED`). |
 | 7 | `track_order` | `order_id` | Returns live status (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), remaining ETA, and full timeline. `403 FORBIDDEN` across users. |
 | 8 | `cancel_order` | `order_id`, optional `reason` | Allowed only in `PLACED`, `ACCEPTED`, or `PREPARING`. Strict per-user ownership check. |
+
+<details>
+<summary><strong>📡 Click to inspect Complete REST API Endpoints Reference</strong></summary>
+
+| Method & Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /api/health` | Public | Health check: PostgreSQL status, Neon branch, 120 restaurants, 3,000 dishes, active LLM & `/mcp` |
+| `GET /api/meta` | Public | 6 cities, cuisines, preset allergens, diets, `voice.serverStt`, `publicBaseUrl` |
+| `POST /api/eval/token` | Public | **Grader contract:** creates fresh isolated user (`diet`, `allergens`, `city`, `budget`) and returns `201 {"token","user"}` |
+| `POST /api/auth/signup` / `login` / `logout` | Public / Bearer | Salted `scrypt` password auth + HMAC-SHA256 bearer token issuance (rate-limited) |
+| `GET /api/auth/me` · `PUT /api/auth/profile` | Bearer | Read/update profile (`city`, `address`, `diet`, built-in & custom `allergens`, `budget`) |
+| `POST /api/auth/tokens` · `DELETE /api/auth/tokens/:prefix` | Bearer | Create/revoke personal MCP bearer tokens for Claude Desktop / Cursor |
+| `GET /api/restaurants` · `GET /api/restaurants/:id/menu` | Bearer | Catalog search & menu retrieval with safety annotations & prompt-injection stripping |
+| `GET/DELETE /api/cart` · `POST/PATCH/DELETE /api/cart/items` | Bearer | Per-user cart with hard allergen, diet & closed-restaurant guardrails |
+| `POST /api/orders/preview` · `POST /api/orders` | Bearer | Mints single-use `confirmation_id` + atomic `FOR UPDATE` order placement |
+| `GET /api/orders` · `GET /api/orders/:id/events` | Bearer | Order history + live SSE status stream (`PLACED → DELIVERED`) |
+| `POST /api/orders/:id/advance` · `POST /api/orders/:id/cancel` | Bearer | Simulator step advance & safe cancellation lock (`ORDER_NOT_CANCELLABLE` once out for delivery) |
+| `POST /api/chat` | Bearer | Streaming SSE Genie agent (connects exclusively over HTTP `POST /mcp`) |
+| `POST /api/voice/transcribe` | Bearer | Server-side multilingual voice STT via Groq `whisper-large-v3-turbo` |
+| `POST/GET /api/group-orders*` | Bearer / Public link | Live SSE shared-link Group Orders + load into host cart |
+| `GET /api/suggestions` | Bearer | Live Open-Meteo per-city weather + time-of-day meal suggestions |
+| `POST /mcp` | Bearer | Official `@modelcontextprotocol/sdk` Streamable HTTP remote MCP server |
+
+</details>
 
 ---
 
@@ -272,7 +296,7 @@ npm run verify:grader
 # BASE_URL=https://your-app.onrender.com npm run verify:grader
 ```
 
-- **Unit & Integration Suite:** **29 / 29 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts) and [`tests/integration.test.ts`](tests/integration.test.ts).
+- **Unit, Security, MCP Concurrency & Integration Suite:** **35 / 35 PASS** (`0` failures) across [`tests/guardrails.test.ts`](tests/guardrails.test.ts), [`tests/mcp-and-security.test.ts`](tests/mcp-and-security.test.ts), and [`tests/integration.test.ts`](tests/integration.test.ts) — including concurrent duplicate `place_order` race locking, custom user-entered allergen enforcement (`mushroom`, `garlic`) over `/mcp`, order cancellation locks, cart math, and `/api/voice/transcribe` auth.
 - **Direct MCP 15-Trap Drill ([`scripts/verify_grader.ts`](scripts/verify_grader.ts)):** **20 / 20 PASS** directly against `POST /mcp` using the official `@modelcontextprotocol/sdk` Streamable HTTP client with **0 constraint violations**.
 
 <details>
@@ -326,7 +350,8 @@ npm run verify:grader
 </p>
 
 - **7 First-Class Language Modes:** English (default), Hinglish, Hindi (`हिन्दी`), Marathi (`मराठी`), Kannada (`ಕನ್ನಡ`), Telugu (`తెలుగు`), Tamil (`தமிழ்`) — with independent **UI language**, **AI reply language** (`auto` or locked), and **Voice STT/TTS language** settings that never reset your cart or chat.
-- **Voice Ordering (Speech In & Out):** Real Web Speech API STT + TTS with per-message Play/Stop, edit-before-send option, and instant stop-listening + stop-speaking when mic is turned off.
+- **Custom User-Entered Allergies:** Users can add *any* custom allergy (e.g., `mushroom`, `garlic`, `coconut`, `sesame`, `avocado`) directly from Login, Sign Up, Profile, or the `+ Add` button on the live `ALLERGENS` card in Ask Twiggy AI — enforced immediately across all 8 MCP tools and Genie.
+- **Real AI Voice Ordering (Groq Whisper STT + TTS):** `POST /api/voice/transcribe` uses **Groq `whisper-large-v3-turbo`** with auto-silence recording (and synchronous Web Speech API fallback) so voice ordering works reliably across all browsers and Indian languages, plus instant stop when mic is turned off.
 - **Live Per-City Weather & Time-of-Day Suggestions:** Open-Meteo live weather fetched for all 6 cities (refreshed automatically when switching cities in the top bar) and injected into Genie's AI context.
 - **Shared-Link Group Orders:** Create a shareable group code/link where friends add items collaboratively over live SSE and load them into a validated cart.
 - **Demo Payment Step:** `COD` (MCP default) plus clearly labelled demo `UPI` (screenshot marked `Unverified (demo)` — never treated as real proof of payment), `Card`, and `Pluxee`.

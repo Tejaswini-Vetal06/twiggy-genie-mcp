@@ -252,10 +252,10 @@ export async function getDb(options?: DbConnectOptions): Promise<TwiggyDb> {
     console.warn('[twiggy-pg] Migration pool client error (auto-recovering):', err.message);
   });
   try {
-    if (schema !== 'public') {
-      await migrationPool.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
-    }
     const migrationDb = createPoolWrapper(migrationPool, schema);
+    if (schema !== 'public') {
+      await createPoolWrapper(migrationPool, 'public').exec(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+    }
     await initSchema(migrationDb);
   } finally {
     await migrationPool.end();

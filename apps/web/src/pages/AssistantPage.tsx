@@ -23,13 +23,16 @@ import {
   Square,
   Sun,
   Trash2,
+  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { AllergenSelector } from '../components/AllergenSelector';
 import { GenieLogo } from '../components/GenieLogo';
+import { GroupOrderModal } from '../components/GroupOrderModal';
 import { OrderTrackerCard } from '../components/OrderTrackerCard';
 import { PaymentSelectorCard } from '../components/PaymentSelectorCard';
 import { ToolTraceList } from '../components/ToolTrace';
@@ -95,8 +98,8 @@ function formatMessageTime(iso?: string): string {
 }
 
 export function AssistantPage() {
-  const { user } = useAuth();
-  const { cart, updateQty, removeItem } = useCart();
+  const { user, meta, updateProfile } = useAuth();
+  const { cart, updateQty, removeItem, refreshCart } = useCart();
   const {
     sessionId,
     messages,
@@ -127,6 +130,10 @@ export function AssistantPage() {
   const [input, setInput] = useState('');
   const [voiceDraftReady, setVoiceDraftReady] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [allergiesOpen, setAllergiesOpen] = useState(false);
+  const [draftAllergens, setDraftAllergens] = useState<string[]>([]);
+  const [savingAllergens, setSavingAllergens] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [previewingCart, setPreviewingCart] = useState(false);
   const [selectedQtyByDish, setSelectedQtyByDish] = useState<Record<string, number>>({});
@@ -163,6 +170,15 @@ export function AssistantPage() {
       clearPendingVoiceDraft();
     }
   }, [pendingVoiceDraft, clearPendingVoiceDraft]);
+
+  useEffect(() => {
+    if (!user || sending || messages.length > 0) return;
+    const initialPrompt = sessionStorage.getItem('twiggy_initial_prompt');
+    if (initialPrompt) {
+      sessionStorage.removeItem('twiggy_initial_prompt');
+      void sendMessage(initialPrompt);
+    }
+  }, [user, sending, messages.length, sendMessage]);
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -314,6 +330,16 @@ export function AssistantPage() {
               >
                 {voice.ttsEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setGroupOpen(true)}
+                leftIcon={<Users className="h-3.5 w-3.5" />}
+                title="Start or join a live Group Order link"
+              >
+                <span className="hidden sm:inline">Group Order</span>
+              </Button>
 
               <Button
                 variant="outline"
@@ -499,12 +525,6 @@ export function AssistantPage() {
                                           </option>
                                         ))}
                                       </select>
-                                      <Link
-                                        to={`/dishes/${opt.dishId}?restaurant=${encodeURIComponent(opt.restaurantId)}`}
-                                        className="text-[11px] font-bold text-[#6F5442] hover:text-[#D96B1B] hover:underline"
-                                      >
-                                        {t('common.customize')}
-                                      </Link>
                                     </div>
                                     <Button
                                       variant="primary"
@@ -601,7 +621,7 @@ export function AssistantPage() {
 
           {/* Composer */}
           <div className="border-t border-[#E7D2B9] bg-white px-4 py-3">
-            {(voice.listening || voice.speaking || voice.error || voiceDraftReady) && (
+            {(voice.listening || voice.transcribing || voice.speaking || voice.error || voiceDraftReady) && (
               <div className="mx-auto mb-2 max-w-3xl space-y-1.5">
                 {voice.listening && (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEE2E2] px-3 py-2 text-xs font-bold text-[#B91C1C]">
@@ -617,6 +637,12 @@ export function AssistantPage() {
                     >
                       {t('common.stop')}
                     </button>
+                  </div>
+                )}
+                {!voice.listening && voice.transcribing && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[#E8C298] bg-[#FCE7CF] px-3 py-2 text-xs font-bold text-[#B85612]">
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#D96B1B] border-t-transparent" />
+                    <span>Understanding your voice with AI Whisper ({voice.speechLang})...</span>
                   </div>
                 )}
                 {!voice.listening && voice.speaking && (
@@ -722,9 +748,6 @@ export function AssistantPage() {
             Live Cart &amp; Guardrails
           </h2>
           <div className="flex items-center gap-2">
-            <Link to="/cart" className="text-xs font-bold text-[#D96B1B] hover:underline">
-              {t('assistant.fullCart')}
-            </Link>
             <button
               type="button"
               onClick={() => setMobilePanelOpen(false)}
@@ -784,7 +807,7 @@ export function AssistantPage() {
                 </div>
               </div>
 
-              {/* 3. ALLERGENS Card (Warm Amber / Crimson on conflict) */}
+              {/* 3. ALLERGENS Card (Warm Amber / Crimson on conflict) + Live Edit/Add Custom Allergy */}
               <div
                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
                   blockedConflictsCount > 0
@@ -816,6 +839,17 @@ export function AssistantPage() {
                       : '0 conflicts'}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftAllergens([...user.allergens]);
+                    setAllergiesOpen(true);
+                  }}
+                  className="shrink-0 rounded-lg border border-[#D97706]/30 bg-white px-2 py-1 text-[10.5px] font-extrabold text-[#B85612] transition hover:border-[#D96B1B] hover:bg-[#FCE7CF]"
+                  title="Add or edit custom allergies enforced by Twiggy Genie & MCP"
+                >
+                  + Add
+                </button>
               </div>
 
               {/* 4. BUDGET Card (Warm Amber / Crimson on >₹2,000 gate) */}
@@ -1098,6 +1132,64 @@ export function AssistantPage() {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      </Modal>
+      {/* Group Order Modal */}
+      {groupOpen && (
+        <GroupOrderModal
+          user={user}
+          onLoadedToCart={() => {
+            void refreshCart();
+            showToast('Group order loaded into your cart! Click Confirm Order to checkout.', 'success');
+          }}
+          onClose={() => setGroupOpen(false)}
+        />
+      )}
+
+      {/* Live Custom Allergies Modal */}
+      <Modal
+        open={allergiesOpen}
+        onClose={() => setAllergiesOpen(false)}
+        title="Manage Your Allergies"
+        subtitle="Add any preset or custom allergy — Twiggy Genie & all 8 MCP tools enforce them immediately."
+      >
+        <div className="space-y-4 text-xs">
+          <AllergenSelector
+            selected={draftAllergens}
+            onChange={setDraftAllergens}
+            presets={meta?.allergens}
+            uiLanguage={uiLanguage}
+          />
+          <div className="flex justify-end gap-2 border-t border-[#F0E3DA] pt-3">
+            <Button variant="outline" size="sm" onClick={() => setAllergiesOpen(false)}>
+              {t('common.close')}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={savingAllergens}
+              onClick={async () => {
+                setSavingAllergens(true);
+                try {
+                  await updateProfile({ allergens: draftAllergens });
+                  await refreshCart();
+                  setAllergiesOpen(false);
+                  showToast(
+                    draftAllergens.length > 0
+                      ? `Allergy guardrails active: blocking ${draftAllergens.map((a) => a.replace(/_/g, ' ')).join(', ')}`
+                      : 'Allergy restrictions cleared',
+                    'success',
+                  );
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Failed to save allergies', 'error');
+                } finally {
+                  setSavingAllergens(false);
+                }
+              }}
+            >
+              Save Allergies
+            </Button>
           </div>
         </div>
       </Modal>

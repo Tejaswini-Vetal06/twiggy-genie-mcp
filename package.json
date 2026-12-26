@@ -16,7 +16,7 @@
     "build:web": "npm run build --workspace=@twiggy/web",
     "start": "node apps/server/dist/index.js",
     "seed": "tsx apps/server/src/db/seed.ts",
-    "test": "node --import tsx --test tests/guardrails.test.ts tests/integration.test.ts",
+    "test": "node --import tsx --test tests/guardrails.test.ts tests/mcp-and-security.test.ts tests/integration.test.ts",
     "eval": "tsx evals/run_eval.ts",
     "verify:grader": "tsx scripts/verify_grader.ts",
     "typecheck": "npm run build --workspace=@twiggy/shared && tsc -p apps/server/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit"

@@ -100,7 +100,7 @@ interface ChatContextValue {
 const ChatContext = createContext<ChatContextValue | null>(null);
 
 export function ChatProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, meta } = useAuth();
   const { setCartDirectly, refreshCart } = useCart();
   const { showToast } = useToast();
 
@@ -394,14 +394,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   );
 
   const voice = useVoice(
-    (transcript, meta) => {
-      if (meta.editBeforeSend) {
+    (transcript, metaInfo) => {
+      if (metaInfo.editBeforeSend) {
         setPendingVoiceDraft(transcript);
       } else {
         void sendMessage(transcript);
       }
     },
     effectiveVoiceLang,
+    Boolean(meta?.voice?.serverStt),
   );
   const speakMessageRef = useRef(voice.speakMessage);
   speakMessageRef.current = voice.speakMessage;

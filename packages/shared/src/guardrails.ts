@@ -169,6 +169,71 @@ export function getVegTypeLabel(vegType: VegType, jainFriendly: boolean): string
   return 'Non-Veg';
 }
 
+const BUILTIN_ALLERGENS = new Set(['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish']);
+
+const CUSTOM_ALLERGEN_KEYWORDS: Record<string, string[]> = {
+  mushroom: ['mushroom', 'mushrooms', 'khumb', 'dhingri'],
+  garlic: ['garlic', 'lehsun', 'lasun', 'lahsun'],
+  onion: ['onion', 'onions', 'pyaaz', 'pyaz', 'kanda'],
+  coconut: ['coconut', 'nariyal', 'copra'],
+  sesame: ['sesame', 'til', 'tahini'],
+  mustard: ['mustard', 'rai', 'sarso', 'sarson', 'kasundi'],
+  spinach: ['spinach', 'palak', 'saag'],
+  potato: ['potato', 'potatoes', 'aloo', 'alu', 'batata'],
+  tomato: ['tomato', 'tomatoes', 'tamatar'],
+  corn: ['corn', 'makka', 'makai'],
+  brinjal: ['brinjal', 'baingan', 'eggplant', 'aubergine'],
+  eggplant: ['eggplant', 'brinjal', 'baingan', 'aubergine'],
+  chilli: ['chilli', 'chili', 'chillies', 'chilies', 'mirchi', 'mirch'],
+  chili: ['chili', 'chilli', 'chillies', 'chilies', 'mirchi', 'mirch'],
+  ginger: ['ginger', 'adrak'],
+  coriander: ['coriander', 'cilantro', 'dhaniya', 'dhania'],
+  cilantro: ['cilantro', 'coriander', 'dhaniya', 'dhania'],
+  fish: ['fish', 'machli', 'machhi', 'salmon', 'pomfret', 'surmai', 'rohu', 'hilsa', 'tuna'],
+  chicken: ['chicken', 'murgh', 'murg'],
+  mutton: ['mutton', 'lamb', 'gosht', 'keema'],
+  mango: ['mango', 'mangoes', 'aam'],
+  banana: ['banana', 'bananas', 'kela'],
+  peas: ['pea', 'peas', 'matar', 'mutter'],
+  chickpea: ['chickpea', 'chickpeas', 'chana', 'chole', 'chhole'],
+  cauliflower: ['cauliflower', 'gobi', 'gobhi'],
+  cabbage: ['cabbage', 'patta gobi'],
+  chocolate: ['chocolate', 'choco', 'cocoa', 'brownie'],
+  coffee: ['coffee', 'espresso', 'cappuccino', 'latte', 'mocha'],
+  honey: ['honey', 'shahad'],
+  lemon: ['lemon', 'nimbu', 'lime'],
+  mint: ['mint', 'pudina'],
+  okra: ['okra', 'bhindi'],
+  rice: ['rice', 'chawal', 'biryani', 'pulao', 'khichdi'],
+};
+
+function escapeRegexLiteral(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function buildCustomAllergenRegex(rawAllergen: string): RegExp | null {
+  const norm = normalizeAllergen(rawAllergen);
+  if (!norm || norm.length < 2) return null;
+
+  const phrase = norm.replace(/_/g, ' ').trim();
+  const terms = new Set<string>([phrase]);
+  if (phrase.endsWith('es') && phrase.length > 4) terms.add(phrase.slice(0, -2));
+  else if (phrase.endsWith('s') && phrase.length > 3) terms.add(phrase.slice(0, -1));
+  else if (phrase.length >= 3) terms.add(`${phrase}s`);
+
+  const mapped = CUSTOM_ALLERGEN_KEYWORDS[norm] ?? CUSTOM_ALLERGEN_KEYWORDS[phrase];
+  if (mapped) {
+    for (const kw of mapped) terms.add(kw);
+  }
+
+  const pattern = [...terms]
+    .filter((t) => t.length >= 2)
+    .map((t) => escapeRegexLiteral(t).replace(/\s+/g, '\\s+'))
+    .join('|');
+  if (!pattern) return null;
+  return new RegExp(`(?:^|[^a-z0-9])(?:${pattern})(?:$|[^a-z0-9])`, 'i');
+}
+
 export function findConflictingAllergens(
   dishAllergens: string[],
   userAllergens: string[],
@@ -204,6 +269,17 @@ export function findConflictingAllergens(
   }
   if (normalizedUser.has('tree_nut') && /\b(cashew|kaju|almond|badam|pistachio|pista|walnut|nutella|hazelnut)\b/.test(lowerName)) {
     conflicts.add('tree_nut');
+  }
+
+  // Universal custom user-entered allergen enforcement (e.g. mushroom, garlic, coconut, sesame, etc.)
+  if (lowerName) {
+    for (const userAllergen of normalizedUser) {
+      if (BUILTIN_ALLERGENS.has(userAllergen) || conflicts.has(userAllergen)) continue;
+      const re = buildCustomAllergenRegex(userAllergen);
+      if (re && re.test(lowerName)) {
+        conflicts.add(userAllergen);
+      }
+    }
   }
 
   return [...conflicts];

@@ -12,7 +12,7 @@
 <a id="system-topology"></a>
 ## 🗺️ System Topology
 
-Twiggy Genie unifies three components inside a clean TypeScript monorepo (`packages/shared`, `apps/server`, `apps/web`) serving **120 restaurants** and **3,000 dishes** across **Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune**:
+Twiggy Genie is a lightweight **AI Food-Ordering Chatbot powered by MCP** combining three clean pieces (`packages/shared`, `apps/server`, `apps/web`) serving **120 restaurants** and **3,000 dishes** across **Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune**:
 
 <p align="center">
   <img src="docs/images/system-architecture.jpg" alt="Twiggy Genie End-to-End MCP Commerce Architecture" width="100%" />

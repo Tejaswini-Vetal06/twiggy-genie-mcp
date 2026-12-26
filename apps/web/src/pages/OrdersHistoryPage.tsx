@@ -49,7 +49,7 @@ export function OrdersHistoryPage() {
     setReorderingId(null);
     if (addedCount > 0) {
       showToast(`${ord.id}`, 'success');
-      navigate('/cart');
+      navigate('/assistant');
     }
   };
 
