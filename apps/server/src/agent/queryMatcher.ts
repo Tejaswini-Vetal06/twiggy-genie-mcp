@@ -366,8 +366,10 @@ const MULTILINGUAL_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(oota|bhojanam|saapadu|khabar)\b/gi, ' lunch '],
   [/\b(mishti|sweetu|goad)\b/gi, ' dessert '],
   [/\b(khaara|kaaram|jhal)\b/gi, ' spicy '],
-  [/\b(madhe|madhle|madhye|moddhe|ke\s*andar|chya\s*aat|lopu|olage)\b/gi, ' under '],
-  [/\b(taka|rupaye|rupaya|rupees|rupee)\b/gi, ' rs '],
+  [/\b(madhe|madhle|madhye|moddhe|ke\s*andar|ni\s*andar|chya\s*aat|lopu|olage|de\s*andar)\b/gi, ' under '],
+  [/\b(taka|rupaye|rupaya|rupiya|rupiye|rupees|rupee)\b/gi, ' rs '],
+  [/\b(joiye|joie|chahida|chaahida|venam|quiero|veux|möchte)\b/gi, ' want '],
+  [/\b(khavanu|jamaan|bhojan|khaana|khana|comida|nourriture|essen)\b/gi, ' food '],
 ];
 
 export function normalizeUserText(raw: string): string {
@@ -550,6 +552,8 @@ const NON_FOOD_STOPWORDS = new Set([
   'ok', 'okay', 'yes', 'yeah', 'yep', 'haan', 'sure', 'help', 'idk', 'whatever', 'they', 'surprise', 'hungry', 'bhook',
   'mujhe', 'mera', 'meri', 'mere', 'aaj', 'abhi', 'kya', 'kaun', 'koi', 'wala', 'wali', 'wale', 'batao', 'bata', 'bataiye', 'sujhao',
   'de', 'dedo', 'pe', 'par', 'tak', 'kitna', 'kitne', 'kahan', 'liye', 'saath', 'track', 'cancel', 'swap', 'make',
+  'mane', 'maru', 'tamne', 'che', 'chhe', 'rupiya', 'khavanu', 'joiye', 'mainu', 'menu', 'chahida', 'enikku',
+  'venam', 'khabar', 'amar', 'amake', 'quiero', 'para', 'por', 'favor', 'avec', 'sans', 'pour', 'bitte', 'und',
   'actually', 'basically', 'honestly', 'really', 'simply', 'maybe', 'probably', 'very', 'too', 'much', 'rather', 'cold', 'warm',
   'hone', 'hona', 'honi', 'mein', 'andar', 'achha', 'bina', 'toh', 'nako', 'naahi', 'nahin', 'hain', 'hogi', 'hoga',
   'kar', 'karna', 'karni', 'karne', 'mann', 'khaane', 'khane', 'moongphali', 'shengdane', 'illa', 'ledu', 'illai',
